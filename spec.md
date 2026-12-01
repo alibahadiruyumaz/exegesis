@@ -1,0 +1,126 @@
+# Exegesis: Ürün ve Mühendislik Spesifikasyonu (v0.1, çalışma adı)
+
+Durum: Taslak. Sahip: Ali Bahadır. Tarih: 1 Aralık 2026.
+Bu belgedeki "açık sorular" bölümü kapanmadan v1.0 ilan edilmez.
+
+## 1. Amaç
+Türkçe mevzuat metinleri üzerinde, her cevabı madde atfıyla veren ve kaynakta olmayan soruda cevap vermeyi reddeden bir soru-cevap sistemi geliştirmek. İkinci amaç: sistemin kalitesini sayıyla kanıtlamak (eval raporu) ve bunu üretim mühendisliği standartlarında (test, CI, güvenlik, belgeler) teslim etmek.
+
+## 2. Kullanıcı ve senaryo
+Birincil kullanıcı: mevzuat hakkında hızlı, kaynaklı bilgi arayan sıradan kullanıcı.
+Örnek: "Deneme süresi en fazla ne kadar olabilir?" -> cevap + madde atfı (kanun no, madde no, ilgili metin).
+Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
+
+## 3. Kapsam
+**Kapsam içi:** 3 kanun (4857, 6502, 6698); Türkçe; REST API; tek sayfa web arayüzü; CLI (`ingest`, `eval`); Docker Compose; canlı demo.
+
+**Kapsam dışı (non-goals):**
+- Agent, MCP, araç çağırma (Ay 2 projesi)
+- Mobil istemci
+- Kullanıcı hesabı, giriş, rol yönetimi
+- Hukuki tavsiye, içtihat, yönetmelik ve tebliğler
+- Çok dilli destek, sesli arayüz
+- Kendi LLM'ini eğitme veya fine-tune etme
+
+## 4. Fonksiyonel gereksinimler
+- **FR-1 Ingestion (CLI):** Elle indirilen resmî kanun metinleri (`data/raw/`) ayrıştırılır, parçalanır, gömülür ve PostgreSQL'e yazılır. Tekrar çalıştırma idempotenttir (aynı hash tekrar yazılmaz).
+- **FR-2 Madde bazlı parçalama:** Her madde bir parçadır; uzun maddeler fıkra bazında alt parçalara bölünür. Metadata: `kanun_no`, `kanun_adi`, `madde_no`, `bolum`, `fikra_no`, `kaynak_tarihi`, `metin_hash`.
+- **FR-3 Hibrit arama:** PostgreSQL tam metin araması (Türkçe yapılandırma) ve pgvector vektör araması, Reciprocal Rank Fusion (RRF) ile birleştirilir.
+- **FR-4 Soru API'si:** `POST /ask` girdi `{question}`, çıktı `{answer, citations[{kanun_no, madde_no, snippet}], refused, request_id}`.
+- **FR-5 Atıf doğrulama:** Cevaptaki her madde atfı, getirilen parçalar içinde bulunmalıdır. Aksi halde cevap bir kez yeniden üretilir; yine tutarsızsa "doğrulanamadı" döndürülür.
+- **FR-6 Ret mantığı:** Getirilen parçalar eşik altındaysa veya model "kaynakta yok" derse `refused=true` döner.
+- **FR-7 Sorumluluk reddi:** Her cevapta "hukuki tavsiye değildir" notu bulunur.
+- **FR-8 Eval CLI:** `exegesis eval --config {fixed|article|hybrid}` JSON ve Markdown rapor üretir.
+- **FR-9 Web arayüzü:** Soru kutusu, cevap, atıf listesi, madde metni açılır paneli. Çıktılar kaçışlanır.
+- **FR-10 Sağlık ucu:** `GET /health`.
+
+## 5. Fonksiyonel olmayan gereksinimler
+- Gecikme: retrieval ve uçtan uca süreler ölçülür ve README'de raporlanır (sayısal hedef, ölçümden sonra konur).
+- Yeniden üretilebilirlik: `docker compose up` ile sıfırdan çalışır; bağımlılıklar lockfile ile sabit.
+- Gözlemlenebilirlik: JSON log, `request_id`, kişisel veri maskeleme.
+- Maliyet: LLM çağrı sayısı ve tahmini maliyet eval raporunda yer alır.
+
+## 6. Mimari
+
+```mermaid
+flowchart LR
+  CLI[CLI: ingest] --> P[Parser + Chunker]
+  P --> E[Embedding: bge-m3]
+  E --> DB[(PostgreSQL + pgvector + FTS)]
+  UI[Web UI] --> API[FastAPI /ask]
+  API --> R[Hybrid Retrieval: FTS + vector + RRF]
+  R --> DB
+  R --> G[LLM Provider Interface]
+  G --> V[Citation Validator]
+  V --> API
+  EV[CLI: eval] --> R
+  EV --> G
+```
+
+Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. Bağımlılık yönü içe doğrudur; LLM sağlayıcısı arayüzün arkasındadır (varsayılan Claude API, değiştirilebilir).
+
+## 7. Veri
+- Kaynak: resmî mevzuat metinleri; kullanım koşulları geliştirme başında doğrulanır (açık soru 1).
+- Her ingest'te kaynak tarihi ve metin hash'i kaydedilir; kanun metni değişirse fark edilir.
+- Ham metin repoda tutulacaksa lisans/kullanım notu ile, aksi halde `data/raw/` `.gitignore`'dadır.
+
+## 8. Eval planı
+- **Altın set:** 50 soru: 40 cevabı kaynakta olan, 10 kaynakta olmayan (ret beklenen). Sorular LLM ile taslaklanır, **her cevabı Ali resmî metne karşı doğrular** ve doğru madde(leri) işaretler. Set sürümlüdür (`eval/gold_set.jsonl`).
+- **Dev/test ayrımı:** 30 geliştirme, 20 test. Ayar yalnızca dev sette yapılır; test seti Gün 16'ya kadar kullanılmaz.
+- **Yapılandırmalar:** A: sabit boy parçalama + vektör (baseline), B: madde bazlı + vektör, C: madde bazlı + hibrit (FTS + vektör + RRF).
+- **Metrikler:** Recall@5, MRR, atıf doğruluğu, ret doğruluğu (negatiflerde ret, pozitiflerde yanlış ret), faithfulness (LLM değerlendirici).
+- **Değerlendirici model**, üretici modelden farklı sağlayıcı/modeldir (kendi çıktısını yüksek puanlama eğilimini azaltmak için).
+- **Dürüstlük notu:** n=50 küçük bir örneklem; küçük farklar istatistiksel olarak anlamlı olmayabilir ve raporda bu belirtilir.
+
+## 9. Test stratejisi
+- Birim: parser, chunker, RRF, atıf doğrulayıcı, API şemaları.
+- Entegrasyon: gerçek PostgreSQL (Docker Compose servisi) üzerinde ingest + retrieval.
+- Uçtan uca: 3-5 smoke testi.
+- LLM sağlayıcısı testlerde sahte (fake) sağlayıcıyla değiştirilir; CI'da gerçek LLM çağrısı yok.
+- Kapsama eşiği: CI'da `fail-under` tanımlıdır; başlangıç değeri %70 (çekirdek modüller), gerekçe ve revizyon bu belgede tutulur. Kapsama taban metriğidir; kalite mutation testing ile (chunker, atıf doğrulayıcı) denetlenir.
+- Test adları davranışı anlatır; test dağılımı piramit biçimindedir.
+
+## 10. Güvenlik
+- Gizli anahtarlar yalnızca `.env`; `.env.example` repoda. Secret taraması (Git geçmişi dahil) CI'dadır.
+- SAST, bağımlılık ve image taraması CI/yayın hattındadır.
+- Prompt injection: 10 senaryoluk test seti; kullanıcı girdisi sistem talimatından ayrı tutulur.
+- Girdi uzunluk sınırı ve rate limit; HTTPS (deploy platformu); hata yanıtlarında stack trace yok; loglarda maskeleme.
+- Yeni paketler eklenmeden önce var olduğu doğrulanır (slop squatting).
+
+## 11. Kabul kriterleri eşlemesi
+`docs/kabul-kriterleri.md` (58 madde) için bu projedeki durum:
+- **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 36 (secret yönetimi: platform secret'ları), 37 (X-Request-ID), 38 (JSON log), 40 (deploy onay kapısı), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-43 (mimari bağımlılık yönü, DIP), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
+- **Uygulanamaz:** 35 (hesap/rol yok), 39 (yazma işlemi yok), 50-52 (JVM), 54-55 (agent yok), 58 (MCP yok).
+- **ADR ile karara bağlanacak:** 44 (zengin domain modeli).
+
+## 12. İzlenebilirlik tablosu (gün gün doldurulur)
+| Gereksinim | Test | Kod dosyası | Durum |
+| --- | --- | --- | --- |
+| FR-1 | | | |
+| FR-2 | | | |
+| FR-3 | | | |
+| FR-4 | | | |
+| FR-5 | | | |
+| FR-6 | | | |
+| FR-7 | | | |
+| FR-8 | | | |
+| FR-9 | | | |
+| FR-10 | | | |
+
+## 13. Planlanan ADR'ler
+- ADR-0001: Madde bazlı parçalama
+- ADR-0002: Hibrit arama (FTS + pgvector + RRF), embedding modeli
+- ADR-0003: LLM sağlayıcı arayüzü
+- ADR-0004: Değerlendirici model ayrımı
+- ADR-0005 (gerekirse): Zengin domain modeli kararı
+
+## 14. Açık sorular ve riskler
+1. Kanun metinlerinin resmî kaynağı ve kullanım koşulları (repoya ham metin konabilir mi?).
+2. PostgreSQL Türkçe tam metin araması kalitesi: yetersizse hibritin kazancı küçük çıkar, raporda dürüstçe yazılır.
+3. LLM API anahtarı ve aylık bütçe: API faturalandırması abonelikten ayrıdır.
+4. Dağıtım yeri ve maliyeti (plan B: demo videosu + `docker compose up`).
+5. Altın set doğrulaması için ayrılacak süre (yaklaşık 8 saat).
+6. Embedding modelinin (bge-m3) yerel çalıştırma hızı ve boyutu.
+
+## 15. Yol haritası özeti
+Hafta 1: temel ve veri. Hafta 2: retrieval ve eval. Hafta 3: üretim, API, güvenlik, test. Hafta 4: sonuçlar, yayın, belgeler, CV. Ayrıntı: `ROADMAP.md`.

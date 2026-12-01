@@ -1,0 +1,51 @@
+# AGENTS.md: Exegesis çalışma kuralları
+
+Bu dosya, repo üzerinde çalışan her kodlama ajanı için kuraldır. Ali bu projeyi AI desteğiyle geliştiriyor ve her detayı anlamak istiyor; hız değil, anlaşılır ve doğrulanabilir iş hedeftir.
+
+## Proje özeti
+Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 Tüketicinin Korunması, 6698 KVKK) üzerinde soru-cevap sistemidir. Her cevap madde atfı taşır; kaynakta olmayan soruda sistem cevap vermeyi reddeder. Kalite, altın set üzerindeki eval sayılarıyla kanıtlanır. Ayrıntı: `spec.md`.
+
+## Önce oku
+1. `STATUS.md` (şu anki durum, otomatik yüklenir)
+2. `ROADMAP.md` (bugünün günü)
+3. `spec.md` (kapsam, gereksinimler, non-goals)
+4. `docs/kabul-kriterleri.md` (58 madde, kapsam etiketleri spec.md'de)
+
+## Süreç kuralları
+- Önce plan, sonra kod. Plan onaylanmadan dosya yazma.
+- `spec.md` kapsamı dışında hiçbir şey ekleme. Fikrin varsa öner, uygulama.
+- Her değişiklikten sonra ilgili testi ve `make check`'i çalıştır. Çalıştırmadığın bir şeyi "çalışıyor" diye raporlama.
+- Test geçmiyorsa hatayı bastırma (`except: pass`, test silme, assert gevşetme yok). Kök nedeni bul.
+- Yeni bağımlılık eklemeden önce paketin gerçekten var olduğunu ve neden gerektiğini doğrula, Ali'ye sor.
+- Mimari kararları `docs/adr/` altında ADR olarak kaydet (durum alanıyla: Proposed / Accepted / Superseded).
+- Commit mesajı anlamlı olsun (Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`). Tek commit tek amaç.
+- Ali açıklamayı anlamadıysa kodu ilerletme, önce açıkla.
+
+## Kod kuralları
+- Python 3.12+, tip ipuçları zorunlu, `ruff` ve `mypy` temiz olmalı.
+- Kod, değişken adları, commit ve README İngilizce; `spec.md`, ADR ve açıklamalar Türkçe.
+- Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. İç katmanlar dış katmana bağımlı olmaz (bağımlılık yönü içe doğru). LLM sağlayıcısı bir arayüzün arkasındadır.
+- Bir fonksiyon/sınıf tek sorumluluk taşır. Ham `print` yok, `logging` kullan.
+- Hatalar merkezi hata yönetiminden geçer, istemciye stack trace sızmaz.
+- SQL sorguları her zaman parametrelidir (string birleştirme yok).
+
+## Test kuralları
+- Piramit: birim testler en çok, entegrasyon orta, uçtan uca en az.
+- Mock yalnızca dış sınırda (LLM sağlayıcısı) kullan; kendi kodunu mock'layıp test ettiğini sanma.
+- LLM çağrısı CI'da yapılmaz. Eval, ayrı ve elle tetiklenen iş akışıdır.
+- Test adları davranışı anlatır (`test_refuses_when_no_article_retrieved`).
+
+## Güvenlik kuralları
+- Gizli anahtar, parola veya `.env` içeriğini asla commit etme ve asla sohbete/prompta yapıştırma.
+- LLM anahtarı yalnızca `EXEGESIS_LLM_API_KEY` adıyla `.env` dosyasındadır. Sistem ortamına `ANTHROPIC_API_KEY` koyma (Claude Code abonelik yerine API ücreti keser).
+- Kullanıcı girdisi sistem talimatından ayrı tutulur, uzunluk sınırı ve rate limit uygulanır, çıktılar arayüzde kaçışlanır.
+- Loglarda kişisel veri ve anahtar maskelenir.
+
+## Yapılmayacaklar (non-goals)
+Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok dilli destek. Ayrıntı: `spec.md` bölüm 3.
+
+## Komutlar
+`make check` = lint + tip kontrolü + testler. Komutlar Gün 2'de tanımlanır; tanımlanana kadar bu bölümü güncel tut.
+
+## Kapanış
+Gün sonunda `STATUS.md` ve `docs/handoff/day-NN.md` güncellenir; bugün kapanan kabul maddeleri kanıtıyla yazılır.
