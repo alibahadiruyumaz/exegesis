@@ -1,10 +1,10 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 1 Aralık 2026, Gün 1 sürüyor (devir testi düzeltmeleri).
+Son güncelleme: 1 Aralık 2026, Gün 1 kapandı.
 
 ## Şu an
-- Gün: 1 (sürüyor)
-- Repo: yerel Git deposu var (`main`; Gün 1 başında commit yoktu). `origin` tanımlı, GitHub reposu private ve boş (1 Aralık'ta kontrol edildi)
+- Gün: 1 tamamlandı (anlat testi Gün 2'de tekrarlanacak); sıradaki Gün 2
+- Repo: `main` dalında Gün 1 commit'leri; GitHub reposu private
 - Claude Code: kullanımda (masaüstü uygulaması)
 
 ## Alınan kararlar
@@ -22,9 +22,12 @@ Son güncelleme: 1 Aralık 2026, Gün 1 sürüyor (devir testi düzeltmeleri).
 - Kişisel çalışma notları Git dışında tutulur (bkz. `.gitignore`)
 
 ## Açık işler
-- Gün 0'dan kalan: Docker/WSL (Gün 2 sonu), kanun kaynağı ve kullanım koşulları, LLM API anahtarı ve bütçe kararı
+- Gün 2 açılışı: anlat testini bakmadan tekrarla (Gün 1'de tam geçmedi, ayrıntı `docs/handoff/day-01.md`)
+- Push: Gün 1 sonunda kullanıcı GitHub Desktop'tan yapacak; Gün 2'de CI için gerekli
+- Gün 2: `make` PATH'te yok, `make check` için çözüm gerekiyor
+- Gün 0'dan kalan: Docker/WSL (Gün 2 sonu; `docker` komutu PATH'te var, çalıştığı kontrol edilmedi), kanun kaynağı ve kullanım koşulları, LLM API anahtarı ve bütçe kararı
 - Gün 0'dan kapanan: GitHub repo; Git 2.55.0, Python 3.12.10, uv 0.13.10 kontrolü (1 Aralık)
-- `spec.md` açık soruları (bölüm 14)
+- `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, handoff'ta)
 - `README.md`'deki İngilizce kanun adları Gün 3'te resmî kaynakla doğrulanacak (numaralar `spec.md` ile tutarlı, adlar henüz doğrulanmadı)
 
 ## Bilinen sorunlar
@@ -33,6 +36,7 @@ Son güncelleme: 1 Aralık 2026, Gün 1 sürüyor (devir testi düzeltmeleri).
 ## Doğrulama durumu
 - Son `make check`: yok (Gün 2'de kurulacak)
 - Son eval sayıları: yok (Gün 7'de ilk ölçüm)
+- Kabul maddeleri (Gün 1): 2, 6, 7, 14, 26 geçti; 10 kısmi (kanıt handoff'ta)
 
 ## Sıradaki
-Gün 1: repo açılışı, README iskeleti, LICENSE, `.gitignore`, `.dockerignore`, `.env.example`, `spec.md` gözden geçirme, ilk commit. Plan modunda başla. Ayrıntı: `ROADMAP.md`.
+Gün 2: önce anlat testini bakmadan tekrarla, sonra araç zinciri ve CI (uv + lockfile, ruff, mypy, pytest, secret ve SAST taraması, `/health`, `make check`). Gün sonunda Docker/WSL. Plan modunda başla. Ayrıntı: `ROADMAP.md`.
