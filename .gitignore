@@ -1,0 +1,31 @@
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+dist/
+build/
+*.egg-info/
+
+# Source law texts: excluded until the terms of use are confirmed (spec.md, section 7)
+data/raw/
+
+# Private notes, kept local only
+docs/context/
+BASLANGIC.md
+
+# Local tool settings and OS files
+.claude/settings.local.json
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db

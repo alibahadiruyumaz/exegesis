@@ -1,0 +1,17 @@
+# Secrets
+**/.env
+**/.env.*
+
+# Version control and local environments
+.git
+.venv
+**/__pycache__
+**/.pytest_cache
+**/.mypy_cache
+**/.ruff_cache
+
+# Not needed in the build context
+data/raw
+docs/context
+BASLANGIC.md
+.claude
