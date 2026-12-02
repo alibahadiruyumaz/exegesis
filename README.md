@@ -1,5 +1,7 @@
 # Exegesis
 
+[![CI](https://github.com/alibahadiruyumaz/exegesis/actions/workflows/ci.yml/badge.svg)](https://github.com/alibahadiruyumaz/exegesis/actions/workflows/ci.yml)
+
 *Working name.*
 
 Question answering over Turkish legislation. Every answer cites the article it relies on, and the system refuses to answer when the sources do not contain the answer.
