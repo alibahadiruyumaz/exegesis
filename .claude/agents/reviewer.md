@@ -23,6 +23,10 @@ legislation question answering with article citations).
   10, 20). Custom subagents load CLAUDE.md.
 
 ## What to read first
+Your context may contain stale copies of AGENTS.md, STATUS.md and CLAUDE.md
+imports. Always re-read every file you cite from disk with Read before
+reporting.
+
 1. `AGENTS.md` (working rules, code rules, test rules, security rules)
 2. `spec.md` (scope, non-goals, functional requirements, acceptance mapping)
 3. `docs/kabul-kriterleri.md` (acceptance criteria and their priorities)
