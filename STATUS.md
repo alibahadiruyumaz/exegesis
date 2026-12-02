@@ -1,10 +1,10 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 1 Aralık 2026, Gün 1 kapandı.
+Son güncelleme: 2 Aralık 2026, Gün 2 kapandı.
 
 ## Şu an
-- Gün: 1 tamamlandı (anlat testi Gün 2'de tekrarlanacak); sıradaki Gün 2
-- Repo: `main` dalında Gün 1 commit'leri; GitHub reposu private
+- Gün: 2 tamamlandı (iki anlat testi Gün 3 açılışında tekrarlanacak); sıradaki Gün 3
+- Repo: `main` dalı `origin/main` ile senkron (kapanış commit'i push edilene kadar 1 commit önde); CI yeşil; GitHub reposu private
 - Claude Code: kullanımda (masaüstü uygulaması)
 
 ## Alınan kararlar
@@ -14,29 +14,39 @@ Son güncelleme: 1 Aralık 2026, Gün 1 kapandı.
 - Eval: 50 soruluk altın set (30 dev / 20 test), 3 yapılandırma (sabit, madde bazlı, hibrit), değerlendirici model üretici modelden farklı
 - Kabul kriterleri: `docs/kabul-kriterleri.md` (58 madde, 16 Kritik); bu projede uygulanmayanlar `spec.md` bölüm 11'de
 - Her gün ayrı oturum; devir `STATUS.md` + `docs/handoff/day-NN.md` ile yapılır
-- Docker/WSL kurulumu Gün 2 sonuna ertelendi (PostgreSQL için Gün 4'ten önce gerekli)
 - Sistemde `ANTHROPIC_API_KEY` bilerek yok (tanımlı olsa Claude Code abonelik yerine API ücreti keserdi); projenin LLM anahtarı `EXEGESIS_LLM_API_KEY` adıyla yalnızca `.env`'de durur
 - Altın set: dev/test dondurma Gün 10 başında (`ROADMAP.md`)
 - Lisans: MIT
 - Git yazar e-postası: GitHub noreply (yalnızca bu repo)
 - Kişisel çalışma notları Git dışında tutulur (bkz. `.gitignore`)
+- Araç zinciri: uv + `uv.lock`, ruff, mypy (strict), pytest + kapsama, `make check` (Makefile yalnızca `uv run` çağırır); ayrıntı `AGENTS.md` "Komutlar"
+- Güvenlik araçları ayrı uv projesidir (`tools/security/`, kendi kilidi): semgrep ve fastapi `opentelemetry-api` için çakışan aralıklar ister
+- Test HTTP istemcisi `httpx2` (Starlette `TestClient` `httpx`'i kullanımdan kaldırdı)
+- CI: `check` işi Makefile hedeflerini çağırır; `security` işi gitleaks (sabit sürüm + `sha256sum -c`, action yok), semgrep, pip-audit; action'lar commit SHA ile sabit
+- Salt okunur `reviewer` ajanı: `.claude/agents/reviewer.md`
 
 ## Açık işler
-- Gün 2 açılışı: anlat testini bakmadan tekrarla (Gün 1'de tam geçmedi, ayrıntı `docs/handoff/day-01.md`)
-- Push: Gün 1 sonunda kullanıcı GitHub Desktop'tan yapacak; Gün 2'de CI için gerekli
-- Gün 2: `make` PATH'te yok, `make check` için çözüm gerekiyor
-- Gün 0'dan kalan: Docker/WSL (Gün 2 sonu; `docker` komutu PATH'te var, çalıştığı kontrol edilmedi), kanun kaynağı ve kullanım koşulları, LLM API anahtarı ve bütçe kararı
-- Gün 0'dan kapanan: GitHub repo; Git 2.55.0, Python 3.12.10, uv 0.13.10 kontrolü (1 Aralık)
-- `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, handoff'ta)
-- `README.md`'deki İngilizce kanun adları Gün 3'te resmî kaynakla doğrulanacak (numaralar `spec.md` ile tutarlı, adlar henüz doğrulanmadı)
+- Gün 3 açılışı: iki anlat testini bakmadan tekrarla (proje 3 cümle + non-goals; "CI'daki her adım neyi yakalar?"); ham ilk cevaplar `docs/handoff/day-02.md`'de
+- Gün 4 öncesi: Docker Desktop açılıp `docker version` Server bölümü doğrulanacak; `.dockerignore` build kontrolü o zaman
+- Gün 5 öncesi: reviewer ajanının araç kısıtı zorlaması çalışma anında ölçülecek
+- Gün 13: CI güvenlik kapılarının kırmızı yolu (semgrep dahil) denenecek
+- Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
+- Gün 19: README Status bölümü eskidi, düzeltilecek (kabul 10 de orada)
+- Gün 0'dan kalan: kanun kaynağı ve kullanım koşulları, LLM API anahtarı ve bütçe kararı
+- `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, `day-01.md`'de) hâlâ açık
+- `README.md`'deki İngilizce kanun adları Gün 3'te resmî kaynakla doğrulanacak
 
 ## Bilinen sorunlar
-- Yok (henüz kod yok)
+- Docker Desktop motoru çalışmıyordu (2 Aralık); Gün 4 öncesi çözülecek
+- `httpx2-jsfetch` doğrulanamadı (PyPI kaydında kaynak adresi yok); yalnızca emscripten için, kurulmuyor
+- semgrep `p/python` kural seti sürümlenmedi
+- `uv_build` kilitte değil; yalnızca `pyproject.toml` aralığıyla sınırlı
+- Güvenlik kapılarının kırmızı yolu CI'da denenmedi
 
 ## Doğrulama durumu
-- Son `make check`: yok (Gün 2'de kurulacak)
+- Son `make check`: yerelde exit 0 (1 test, kapsama %100); CI son koşu `46845502388` (`3223568`) success
 - Son eval sayıları: yok (Gün 7'de ilk ölçüm)
-- Kabul maddeleri (Gün 1): 2, 6, 7, 14, 26 geçti; 10 kısmi (kanıt handoff'ta)
+- Kabul maddeleri (Gün 2): 1, 5, 11, 23, 24, 32 geçti; 4 kısmi. Gün 1'den: 2, 6, 7, 14, 26 geçti; 10 kısmi. Kanıtlar `docs/handoff/day-02.md`'de. Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 2: önce anlat testini bakmadan tekrarla, sonra araç zinciri ve CI (uv + lockfile, ruff, mypy, pytest, secret ve SAST taraması, `/health`, `make check`). Gün sonunda Docker/WSL. Plan modunda başla. Ayrıntı: `ROADMAP.md`.
+Gün 3: önce iki anlat testini bakmadan tekrarla, sonra veri ve ayrıştırıcı (3 kanun, kullanım koşulu kontrolü, madde ayrıştırıcı + fixture testleri, ADR-0001). Plan modunda başla. Ayrıntı: `ROADMAP.md`.
