@@ -47,7 +47,7 @@ Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok d
 ## Komutlar
 Komutlar repo kökünde çalışır. `Makefile` yalnızca `uv run` komutlarını çağırır.
 
-- `uv sync --locked`: bağımlılıkları `uv.lock`'tan kurar (kilit `pyproject.toml` ile uyumsuzsa hata verir).
+- `uv sync --locked`: bağımlılıkları `uv.lock`'tan kurar, `dev` grubu dahil (kilit `pyproject.toml` ile uyumsuzsa hata verir).
 - `make check`: aşağıdaki beş hedefi sırayla çalıştırır, ilk hatada durur.
   - `make lint`: `ruff check .`
   - `make no-print`: `ruff check --select T20 src` (`print` yasağı)
