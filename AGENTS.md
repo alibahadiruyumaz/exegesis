@@ -45,7 +45,17 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok dilli destek. Ayrıntı: `spec.md` bölüm 3.
 
 ## Komutlar
-`make check` = lint + tip kontrolü + testler. Komutlar Gün 2'de tanımlanır; tanımlanana kadar bu bölümü güncel tut.
+Komutlar repo kökünde çalışır. `Makefile` yalnızca `uv run` komutlarını çağırır.
+
+- `uv sync --locked`: bağımlılıkları `uv.lock`'tan kurar (kilit `pyproject.toml` ile uyumsuzsa hata verir).
+- `make check`: aşağıdaki beş hedefi sırayla çalıştırır, ilk hatada durur.
+  - `make lint`: `ruff check .`
+  - `make no-print`: `ruff check --select T20 src` (`print` yasağı)
+  - `make format-check`: `ruff format --check .`
+  - `make typecheck`: `mypy` (strict)
+  - `make test`: `pytest --cov=src/exegesis --cov-fail-under=70`
+- Güvenlik taramaları (gitleaks, semgrep, pip-audit) `make check`'e dahil değildir, CI'da çalışır (`.github/workflows/ci.yml`). Yerelde elle çalıştırılır: semgrep ve pip-audit `tools/security/` projesiyle, gitleaks ayrıca kurulan ikili dosyayla.
+- Komut eklenir veya değişirse bu bölüm aynı değişiklikte güncellenir.
 
 ## Kapanış
 Gün sonunda `STATUS.md` ve `docs/handoff/day-NN.md` güncellenir; bugün kapanan kabul maddeleri kanıtıyla yazılır.
