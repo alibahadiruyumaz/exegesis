@@ -31,6 +31,7 @@ Son güncelleme: 2 Aralık 2026, Gün 2 kapandı.
 - Gün 5 öncesi: reviewer ajanının araç kısıtı zorlaması çalışma anında ölçülecek
 - Gün 13: CI güvenlik kapılarının kırmızı yolu (semgrep dahil) denenecek
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
+- Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)
 - Gün 19: README Status bölümü eskidi, düzeltilecek (kabul 10 de orada)
 - Gün 0'dan kalan: kanun kaynağı ve kullanım koşulları, LLM API anahtarı ve bütçe kararı
 - `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, `day-01.md`'de) hâlâ açık
