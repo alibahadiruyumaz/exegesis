@@ -12,7 +12,7 @@ Early development. There is no runnable code yet. The sections below describe wh
 
 ## Planned scope
 
-- Three laws: Labour Law (No. 4857), Consumer Protection Law (No. 6502), Personal Data Protection Law (No. 6698)
+- Three laws: İş Kanunu (No. 4857, labour), Tüketicinin Korunması Hakkında Kanun (No. 6502, consumer protection), Kişisel Verilerin Korunması Kanunu (No. 6698, personal data protection). The English descriptions are unofficial.
 - Questions and answers in Turkish
 - REST API, single-page web interface and a command-line tool (`ingest`, `eval`)
 - PostgreSQL with pgvector and full-text search, run with Docker Compose
