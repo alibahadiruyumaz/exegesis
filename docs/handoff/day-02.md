@@ -72,6 +72,28 @@ Soruda örnek cevap veya ipucu verilmedi. **Ham cevap:** "hatayı" / "tam olarak
 - Windows kurulum: `winget install --id ezwinports.make --exact --source winget` (4.4.1) ve `winget install --id Gitleaks.Gitleaks --exact --source winget` (8.30.1, CI ile aynı sürüm); kurulumdan sonra yeni terminal. CI'daki `make` sürümü doğrulanmadı (yerelde GNU Make 4.4.1).
 - README Status bölümü eskidi, Gün 19'da düzeltilecek (kabul 10 de orada).
 
+## Anlat testleri: Gün 3 açılışı, yeni deneme (3 Aralık 2026)
+Örnek cevap ve ipucu verilmedi; cevaplar değiştirilmeden kaydedildi.
+
+```text
+exegesis projesi
+bir soru cevap platformudur 50 sorululuk örnek eğitim veri seti ile 3 kanun hakkında soruları atıflarla beraber cevaplayan bir platformdur eğer bu 3 kanunda ilgili bir soru sorulmamışsa ilgili uyarı verilip kulanıcıya kanunda olmadığı belirtilir 
+
+non goals projenin amaçları çizgilieri çizen çizgidir yani projenin yapması gerekeleri değil de asıl olarak yapmaması gerekenleri esas alır 
+
+* ruff (lint)     özensiz kod (kullanılmayan, tanımsız)
+* format kontrolü biçim bozuk 
+* mypy   ekrana print bırakılmış
+* pytest  davranış bozuldu
+* gitleaks  sır sızmış
+* semgrep   güvensiz kod yazılmış
+* pip-audit  güvensiz paket kurulmuş
+```
+
+**Değerlendirme (Claude Code):**
+- Test 1, kısmi: soru-cevap, atıf, 3 kanun ve ret doğru. Hata: 50 soruluk set eğitim verisi değil, kaliteyi ölçen altın settir (model eğitmek non-goal). Eksik: kanun numaraları, kalitenin eval sayılarıyla kanıtlanması. Non-goals tanımı doğru, "neden var" kısmı (kapsam şişmesini önlemek) eksik.
+- Test 2, 7 adımın 6'sı doğru. Yanlış: mypy tip hatalarını yakalar (ör. `str` beklenen yere `int`); `print`'i ruff'ın T20 kuralı (`make no-print`) yakalar. İnce ayar: pytest kapsama eşiğini de denetler; pip-audit bağımlılıklarda bilinen zafiyetleri arar.
+
 ## Reviewer ajanı
 - Reddetme testi (`tool_uses: 0`): ret prompt'a dayanıyor, araç kısıtının zorlanması kanıtlanmadı. Aracın bildirdiği liste: `(Tools: Read, Grep, Glob)`; dosyada `tools: Read, Grep, Glob`. `/agents` arayüzü kaldırılmış. **Araç kısıtı zorlaması çalışma anında ölçülmedi, Gün 5 öncesi tekrar bakılacak.**
 - Ajan varlık iddialarında yanılabiliyor (`src/exegesis/api/app.py` var olduğu halde "yalnızca `__init__.py` var" dedi; bir satır atfı da yanlıştı).
