@@ -4,7 +4,7 @@ Son güncelleme: 3 Aralık 2026, Gün 3 kapanışta.
 
 ## Şu an
 - Gün: 3 kapanışta (ikinci deneme Gün 4 açılışında); sıradaki Gün 4
-- Repo: `main` dalı `origin/main`'den 7 commit önde (kapanış commit'i dahil), push bekliyor; son push edilen commit'te CI yeşil; GitHub reposu private
+- Repo: `main` dalı `3156670` (Gün 3 kapanışı) itibarıyla `origin/main` ile eşitti (Gün 3'ün 7 commit'i tek push'ta gönderildi); CI yeşil; GitHub reposu private
 - Claude Code: kullanımda (masaüstü uygulaması)
 
 ## Alınan kararlar
@@ -52,7 +52,7 @@ Son güncelleme: 3 Aralık 2026, Gün 3 kapanışta.
 - Güvenlik kapılarının kırmızı yolu CI'da denenmedi
 
 ## Doğrulama durumu
-- Son `make check`: yerelde exit 0 (28 test, kapsama %99,22); CI son koşu `46845502388` (`3223568`) success, Gün 3 commit'leri henüz CI'da koşmadı
+- Son `make check`: yerelde exit 0 (28 test, kapsama %99,22); CI son koşu run #6 (`3156670`, `docs: close day 3`, `main`) success: `check` ve `security` işleri yeşil, 19 sn. Gün 3'ün 7 commit'i tek push'ta gittiği için CI yalnızca en üstteki `3156670`'ı koştu; ara commit'ler tek tek koşmadı
 - Son eval sayıları: yok (Gün 7'de ilk ölçüm)
 - Kabul maddeleri (Gün 2): 1, 5, 11, 23, 24, 32 geçti; 4 kısmi. Gün 1'den: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 3: 17, 25, 28 geçti; 22 kısmi (`docs/handoff/day-03.md`). Kanıtlar `docs/handoff/day-02.md`'de. Not: repo private, CI rozeti yetkili hesapla görünür
 
