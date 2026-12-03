@@ -1,0 +1,37 @@
+{
+  "sources": [
+    {
+      "kanun_no": 4857,
+      "kanun_adi": "İş Kanunu",
+      "url": "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=4857&MevzuatTur=1&MevzuatTertip=5",
+      "resmi_gazete_tarihi": "2003-06-10",
+      "indirme_tarihi": "2026-12-03",
+      "donusturucu": "LibreOffice 26.8.0.3 (X86_64), Windows 11",
+      "dosya": "1.5.4857.doc",
+      "file_sha256": "dd288e855d9e6305b31346f28daf2e58de0b23bdd46f3eac876c753911e03472",
+      "text_sha256": "7dca3650a1b1443e7bdd5bfececc85e9dc297461da885d084390a0bd79a0186e"
+    },
+    {
+      "kanun_no": 6502,
+      "kanun_adi": "Tüketicinin Korunması Hakkında Kanun",
+      "url": "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=6502&MevzuatTur=1&MevzuatTertip=5",
+      "resmi_gazete_tarihi": "2013-11-28",
+      "indirme_tarihi": "2026-12-03",
+      "donusturucu": "LibreOffice 26.8.0.3 (X86_64), Windows 11",
+      "dosya": "1.5.6502.doc",
+      "file_sha256": "6eae0d9b4b21e2072e0e42ae29d1dcaff4f8e744033cec5decdf0680585be126",
+      "text_sha256": "2d573b460740f475b6cf4ceb338d40fd94a9810165be2176d0a960e5b1af4149"
+    },
+    {
+      "kanun_no": 6698,
+      "kanun_adi": "Kişisel Verilerin Korunması Kanunu",
+      "url": "https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=6698&MevzuatTur=1&MevzuatTertip=5",
+      "resmi_gazete_tarihi": "2016-04-07",
+      "indirme_tarihi": "2026-12-03",
+      "donusturucu": "LibreOffice 26.8.0.3 (X86_64), Windows 11",
+      "dosya": "1.5.6698.doc",
+      "file_sha256": "a254a34fcfdc9f5e9388f5c4919f8ec64b32224fc82842e8b65f009e83fbb163",
+      "text_sha256": "2f9cb7c0ec2db60394dd3a845481673f03b1c830636c03af8aeb27e8719734a5"
+    }
+  ]
+}
