@@ -43,3 +43,5 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = ["--strict-markers"]
+markers = ["integration: needs a real PostgreSQL"]
