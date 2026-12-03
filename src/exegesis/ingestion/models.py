@@ -1,0 +1,41 @@
+"""Domain objects of the ingestion layer."""
+
+from dataclasses import dataclass
+from datetime import date
+
+
+@dataclass(frozen=True, slots=True)
+class Article:
+    """One article of a law.
+
+    ``madde_no`` carries the article kind: "5", "5/A", "Ek 1" or "Geçici 1".
+
+    ``paragraphs`` holds the text blocks of the article in order. It is not one
+    entry per paragraph (fıkra): the paragraph number comes from a leading "(n) "
+    prefix. An entry without that prefix, such as an item (bent) or a closing line
+    after items, belongs to the numbered paragraph before it. Articles without any
+    "(n) " prefix (for example 4857 article 92) use the 1-based position instead.
+    If the first entry has no prefix but a later one does, the first entry is
+    paragraph 1.
+
+    ``bolum`` is the last part/chapter heading seen before the article. For "Ek"
+    and "Geçici" articles this inherited value is positional only.
+
+    ``resmi_gazete_tarihi`` is the date the law was first published in the Official
+    Gazette. It does not change with later amendments and is not the date the
+    source file was downloaded.
+
+    ``metin_hash`` is the SHA-256 of the UTF-8 bytes of the normalized paragraphs
+    joined with "\\n". The article label, heading and section are not included. A
+    heading change is caught by the hash of the whole law text, so that law has to
+    be ingested again from the start; skipping articles by ``metin_hash`` alone
+    would miss it.
+    """
+
+    kanun_no: int
+    kanun_adi: str
+    madde_no: str
+    bolum: str | None
+    paragraphs: tuple[str, ...]
+    resmi_gazete_tarihi: date
+    metin_hash: str
