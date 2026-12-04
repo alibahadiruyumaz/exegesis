@@ -1,6 +1,6 @@
-.PHONY: check lint no-print format-check typecheck test test-integration
+.PHONY: check lint no-print format-check typecheck arch test test-integration
 
-check: lint no-print format-check typecheck test
+check: lint no-print format-check typecheck arch test
 
 lint:
 	uv run ruff check .
@@ -13,6 +13,11 @@ format-check:
 
 typecheck:
 	uv run mypy
+
+# Layer contracts from pyproject.toml [tool.importlinter] (acceptance 42, 43).
+# --no-cache: no .import_linter_cache folder is written into the repo.
+arch:
+	uv run lint-imports --no-cache
 
 test:
 	uv run pytest -m "not integration" --cov=src/exegesis --cov-fail-under=70

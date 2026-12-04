@@ -48,11 +48,12 @@ Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok d
 Komutlar repo kökünde çalışır. `Makefile` yalnızca `uv run` komutlarını çağırır.
 
 - `uv sync --locked`: bağımlılıkları `uv.lock`'tan kurar, `dev` grubu dahil (kilit `pyproject.toml` ile uyumsuzsa hata verir).
-- `make check`: aşağıdaki beş hedefi sırayla çalıştırır, ilk hatada durur.
+- `make check`: aşağıdaki altı hedefi sırayla çalıştırır, ilk hatada durur.
   - `make lint`: `ruff check .`
   - `make no-print`: `ruff check --select T20 src` (`print` yasağı)
   - `make format-check`: `ruff format --check .`
   - `make typecheck`: `mypy` (strict)
+  - `make arch`: `lint-imports --no-cache` (katman sözleşmeleri, `pyproject.toml` `[tool.importlinter]`; `exegesis`'in her doğrudan alt modülü veya paketi bir katman olarak listelenmeli; önbellek klasörü yazmaz)
   - `make test`: `pytest -m "not integration" --cov=src/exegesis --cov-fail-under=70` (entegrasyon testleri hariç; veritabanı gerekmez)
 - `make test-integration`: `pytest -m integration --tb=short`; gerçek PostgreSQL test veritabanı ister, `make check`'e dahil değildir. Yerelde `uv run --env-file .env make test-integration`. Yalnızca `EXEGESIS_TEST_DATABASE_URL` kullanılır; değişken yoksa, veritabanı adı `_test` ile bitmiyorsa veya `EXEGESIS_DATABASE_URL` ile aynı host, port ve veritabanını gösteriyorsa testler atlanmaz, hata ile düşer. Her test tabloları boşaltır (TRUNCATE).
 - Güvenlik taramaları (gitleaks, semgrep, pip-audit) `make check`'e dahil değildir, CI'da çalışır (`.github/workflows/ci.yml`). Yerelde elle çalıştırılır: semgrep ve pip-audit `tools/security/` projesiyle, gitleaks ayrıca kurulan ikili dosyayla.

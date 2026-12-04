@@ -51,6 +51,38 @@ python_version = "3.12"
 strict = true
 files = ["src"]
 
+# Layer contracts (acceptance 42, 43), checked by `make arch`.
+# cli and api are sibling composition roots; lower layers never import higher ones.
+# exhaustive: every direct child of exegesis (module or package) must be listed as a layer.
+[tool.importlinter]
+root_package = "exegesis"
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "Layers point inward"
+type = "layers"
+containers = ["exegesis"]
+layers = [
+    "cli | api",
+    "infrastructure",
+    "evaluation",
+    "generation",
+    "retrieval",
+    "ingestion",
+]
+exhaustive = true
+
+[[tool.importlinter.contracts]]
+name = "Core does not import frameworks or drivers"
+type = "forbidden"
+source_modules = [
+    "exegesis.ingestion",
+    "exegesis.retrieval",
+    "exegesis.generation",
+    "exegesis.evaluation",
+]
+forbidden_modules = ["psycopg", "fastapi", "uvicorn"]
+
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Lets unit tests import the integration test guard: `from integration.db_guard import ...`.

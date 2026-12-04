@@ -32,6 +32,8 @@ jobs:
         run: make format-check
       - name: Type check (mypy)
         run: make typecheck
+      - name: Layer contracts (import-linter)
+        run: make arch
       - name: Tests with coverage
         run: make test
 
