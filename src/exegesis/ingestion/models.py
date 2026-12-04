@@ -42,6 +42,24 @@ class Article:
 
 
 @dataclass(frozen=True, slots=True)
+class Chunk:
+    """One retrieval unit: a whole article, or one paragraph of a long article.
+
+    ``fikra_no`` is None when the chunk is the whole article. ``metin`` is the raw
+    text of the article or paragraph blocks joined with "\\n"; no article number
+    or heading is added to it. ``metin_hash`` is the SHA-256 of ``metin``; for a
+    whole-article chunk it equals ``Article.metin_hash``.
+    """
+
+    kanun_no: int
+    madde_no: str
+    fikra_no: int | None
+    bolum: str | None
+    metin: str
+    metin_hash: str
+
+
+@dataclass(frozen=True, slots=True)
 class LawSource:
     """One entry of the source manifest (``data/sources.json``).
 
