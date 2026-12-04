@@ -39,3 +39,22 @@ class Article:
     paragraphs: tuple[str, ...]
     resmi_gazete_tarihi: date
     metin_hash: str
+
+
+@dataclass(frozen=True, slots=True)
+class LawSource:
+    """One entry of the source manifest (``data/sources.json``).
+
+    ``kaynak_tarihi`` is the manifest's ``indirme_tarihi``: the date the
+    consolidated text was downloaded, so the date whose state of the law the text
+    shows (``spec.md`` FR-2). ``resmi_gazete_tarihi`` is the first publication date.
+
+    ``text_sha256`` is the SHA-256 of the normalized text of the law, as computed
+    by ``normalize_text`` and ``text_hash``.
+    """
+
+    kanun_no: int
+    kanun_adi: str
+    resmi_gazete_tarihi: date
+    kaynak_tarihi: date
+    text_sha256: str
