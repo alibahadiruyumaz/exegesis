@@ -34,7 +34,12 @@ target-version = "py312"
 line-length = 100
 
 [tool.ruff.lint]
-select = ["E", "F", "I", "B", "UP", "T20"]  # T20 forbids print (acceptance 24)
+# T20 forbids print (acceptance 24); C90 limits cyclomatic complexity (acceptance 18);
+# S608 flags SQL built from strings (acceptance 33).
+select = ["E", "F", "I", "B", "UP", "T20", "C90", "S608"]
+
+[tool.ruff.lint.mccabe]
+max-complexity = 10
 
 [tool.mypy]
 python_version = "3.12"
