@@ -1,0 +1,27 @@
+# Local PostgreSQL with pgvector for ingest and integration tests.
+# The password comes from .env (see .env.example); compose fails if it is unset.
+services:
+  db:
+    # Tag and digest pinned; check with:
+    #   docker buildx imagetools inspect pgvector/pgvector:0.8.7-pg18-bookworm
+    image: pgvector/pgvector:0.8.7-pg18-bookworm@sha256:38681dc6eaf55308e2a4c6de392d131652dcfac70e1263e35cd9b5ea3fe39782
+    environment:
+      POSTGRES_USER: exegesis
+      POSTGRES_DB: exegesis
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+    ports:
+      # Bound to the loopback interface only: not reachable from the network.
+      - "127.0.0.1:5432:5432"
+    volumes:
+      # PostgreSQL 18 images keep their data under /var/lib/postgresql.
+      - pgdata:/var/lib/postgresql
+      # Runs once, when the volume is first created: makes exegesis_test.
+      - ./docker/initdb:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U exegesis -d exegesis"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+volumes:
+  pgdata:
