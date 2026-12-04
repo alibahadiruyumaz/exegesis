@@ -24,7 +24,7 @@ Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
 
 ## 4. Fonksiyonel gereksinimler
 - **FR-1 Ingestion (CLI):** Elle indirilen resmî kanun metinleri (`data/raw/`) ayrıştırılır, parçalanır, gömülür ve PostgreSQL'e yazılır. Tekrar çalıştırma idempotenttir (aynı hash tekrar yazılmaz).
-- **FR-2 Madde bazlı parçalama:** Her madde bir parçadır; uzun maddeler fıkra bazında alt parçalara bölünür. Metadata: `kanun_no`, `kanun_adi`, `madde_no`, `bolum`, `fikra_no`, `kaynak_tarihi`, `metin_hash`.
+- **FR-2 Madde bazlı parçalama:** Her madde bir parçadır; uzun maddeler fıkra bazında alt parçalara bölünür. Metadata: `kanun_no`, `kanun_adi`, `madde_no`, `bolum`, `fikra_no`, `kaynak_tarihi`, `metin_hash`. `kaynak_tarihi`, birleştirilmiş (güncel) metnin indirildiği tarihtir (`data/sources.json` `indirme_tarihi`); metnin hangi tarihteki hâlini yansıttığını gösterir. Kanunun ilk yayım tarihi bundan ayrı olarak `resmi_gazete_tarihi` alanında tutulur.
 - **FR-3 Hibrit arama:** PostgreSQL tam metin araması (Türkçe yapılandırma) ve pgvector vektör araması, Reciprocal Rank Fusion (RRF) ile birleştirilir.
 - **FR-4 Soru API'si:** `POST /ask` girdi `{question}`, çıktı `{answer, citations[{kanun_no, madde_no, snippet}], refused, request_id}`.
 - **FR-5 Atıf doğrulama:** Cevaptaki her madde atfı, getirilen parçalar içinde bulunmalıdır. Aksi halde cevap bir kez yeniden üretilir; yine tutarsızsa "doğrulanamadı" döndürülür.
