@@ -1,0 +1,38 @@
+"""Connection errors must not leak connection details (no network, no database).
+
+The URL below is malformed (an IPv6 host without its closing bracket), so libpq
+rejects it while parsing, before any connection attempt.
+"""
+
+import traceback
+
+import psycopg
+import pytest
+
+from exegesis.infrastructure import postgres
+
+FAKE_PASSWORD = "FakePass-4f1c9e"
+MALFORMED_URL = f"postgresql://exegesis:{FAKE_PASSWORD}@[::1/exegesis"
+
+
+def test_raw_driver_error_contains_password_when_url_is_malformed() -> None:
+    # Precondition for the test below: without our wrapper the password leaks.
+    with pytest.raises(psycopg.Error) as excinfo:
+        psycopg.connect(MALFORMED_URL)
+    assert FAKE_PASSWORD in str(excinfo.value)
+
+
+def test_hides_connection_details_when_connect_fails() -> None:
+    with pytest.raises(Exception) as excinfo:
+        postgres.connect(MALFORMED_URL)
+    error = excinfo.value
+    rendered = "".join(traceback.format_exception(error))
+
+    assert FAKE_PASSWORD not in str(error)
+    assert FAKE_PASSWORD not in rendered
+    assert "127.0.0.1" not in rendered and "::1" not in rendered
+    assert "exegesis:" not in rendered
+    assert type(error).__name__ == "StorageError"
+    assert str(error) == "cannot connect to the database (ProgrammingError)"
+    assert error.__cause__ is None
+    assert error.__suppress_context__

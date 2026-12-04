@@ -1,0 +1,122 @@
+"""PostgreSQL implementation of the ingestion ``ChunkStore`` port.
+
+Every statement is a constant SQL string; values are always passed separately
+as parameters (``%s``), never formatted into the SQL text (acceptance 33).
+"""
+
+from collections.abc import Sequence
+from importlib.resources import files
+
+import psycopg
+
+from exegesis.ingestion.models import Chunk, LawSource
+from exegesis.ingestion.ports import StoredHashes
+
+_SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
+
+_UPSERT_LAW = """
+INSERT INTO laws (kanun_no, kanun_adi, resmi_gazete_tarihi, kaynak_tarihi,
+                  text_sha256, chunk_set_hash, chunk_char_limit, ingested_at)
+VALUES (%s, %s, %s, %s, %s, %s, %s, now())
+ON CONFLICT (kanun_no) DO UPDATE SET
+    kanun_adi = EXCLUDED.kanun_adi,
+    resmi_gazete_tarihi = EXCLUDED.resmi_gazete_tarihi,
+    kaynak_tarihi = EXCLUDED.kaynak_tarihi,
+    text_sha256 = EXCLUDED.text_sha256,
+    chunk_set_hash = EXCLUDED.chunk_set_hash,
+    chunk_char_limit = EXCLUDED.chunk_char_limit,
+    ingested_at = now()
+"""
+
+_DELETE_CHUNKS = "DELETE FROM chunks WHERE kanun_no = %s"
+
+_INSERT_CHUNK = """
+INSERT INTO chunks (kanun_no, madde_no, fikra_no, bolum, metin, metin_hash)
+VALUES (%s, %s, %s, %s, %s, %s)
+"""
+
+_UPDATE_METADATA = """
+UPDATE laws
+SET kanun_adi = %s, resmi_gazete_tarihi = %s, kaynak_tarihi = %s, chunk_char_limit = %s,
+    ingested_at = now()
+WHERE kanun_no = %s
+  AND (kanun_adi, resmi_gazete_tarihi, kaynak_tarihi, chunk_char_limit)
+      IS DISTINCT FROM (%s, %s, %s, %s)
+"""
+
+
+class StorageError(RuntimeError):
+    """The database cannot be used. The message never carries connection details."""
+
+
+def connect(url: str) -> psycopg.Connection[tuple[object, ...]]:
+    """Open an autocommit connection; writes group statements in explicit transactions.
+
+    Raises StorageError on failure. libpq error texts can quote the connection
+    string, password included, so the message holds only fixed text and the
+    driver's error class name, and the original error is suppressed (``from None``).
+    """
+    try:
+        return psycopg.connect(url, autocommit=True)
+    except psycopg.Error as error:
+        failure = type(error).__name__
+        raise StorageError(f"cannot connect to the database ({failure})") from None
+
+
+def apply_schema(conn: psycopg.Connection[tuple[object, ...]]) -> None:
+    """Create the extension and tables if they do not exist yet."""
+    schema = files("exegesis.infrastructure").joinpath("schema.sql").read_text(encoding="utf-8")
+    conn.execute(schema)
+
+
+class PostgresChunkStore:
+    """Stores laws and chunks in PostgreSQL; implements ``ingestion.ports.ChunkStore``."""
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+        self._conn = conn
+
+    def stored_hashes(self, kanun_no: int) -> StoredHashes | None:
+        row = self._conn.execute(_SELECT_HASHES, (kanun_no,)).fetchone()
+        if row is None:
+            return None
+        return StoredHashes(text_sha256=str(row[0]), chunk_set_hash=str(row[1]))
+
+    def replace_law(
+        self,
+        source: LawSource,
+        chunks: Sequence[Chunk],
+        chunk_set_hash: str,
+        chunk_char_limit: int,
+    ) -> None:
+        with self._conn.transaction(), self._conn.cursor() as cur:
+            cur.execute(
+                _UPSERT_LAW,
+                (
+                    source.kanun_no,
+                    source.kanun_adi,
+                    source.resmi_gazete_tarihi,
+                    source.kaynak_tarihi,
+                    source.text_sha256,
+                    chunk_set_hash,
+                    chunk_char_limit,
+                ),
+            )
+            cur.execute(_DELETE_CHUNKS, (source.kanun_no,))
+            cur.executemany(
+                _INSERT_CHUNK,
+                [
+                    (c.kanun_no, c.madde_no, c.fikra_no, c.bolum, c.metin, c.metin_hash)
+                    for c in chunks
+                ],
+            )
+
+    def update_law_metadata(self, source: LawSource, chunk_char_limit: int) -> bool:
+        values = (
+            source.kanun_adi,
+            source.resmi_gazete_tarihi,
+            source.kaynak_tarihi,
+            chunk_char_limit,
+        )
+        with self._conn.transaction():
+            cur = self._conn.execute(_UPDATE_METADATA, (*values, source.kanun_no, *values))
+            return cur.rowcount == 1
