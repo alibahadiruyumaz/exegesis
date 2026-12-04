@@ -1,4 +1,4 @@
-.PHONY: check lint no-print format-check typecheck test
+.PHONY: check lint no-print format-check typecheck test test-integration
 
 check: lint no-print format-check typecheck test
 
@@ -15,4 +15,9 @@ typecheck:
 	uv run mypy
 
 test:
-	uv run pytest --cov=src/exegesis --cov-fail-under=70
+	uv run pytest -m "not integration" --cov=src/exegesis --cov-fail-under=70
+
+# Needs EXEGESIS_TEST_DATABASE_URL (locally: uv run --env-file .env make test-integration).
+# --tb=short and no --showlocals, so local values such as URLs are never printed.
+test-integration:
+	uv run pytest -m integration --tb=short

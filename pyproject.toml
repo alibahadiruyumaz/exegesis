@@ -53,5 +53,7 @@ files = ["src"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# Lets unit tests import the integration test guard: `from integration.db_guard import ...`.
+pythonpath = ["tests"]
 addopts = ["--strict-markers"]
 markers = ["integration: needs a real PostgreSQL"]
