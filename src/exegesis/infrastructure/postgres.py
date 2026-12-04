@@ -2,6 +2,12 @@
 
 Every statement is a constant SQL string; values are always passed separately
 as parameters (``%s``), never formatted into the SQL text (acceptance 33).
+
+Driver errors leave this module only as ``StorageError``. Its message holds fixed
+text, the driver's error class name and, if there is one, the SQLSTATE code;
+never the server's or libpq's error text, which can quote values or the
+connection string. Errors are converted outside each transaction block, so the
+transaction has already been rolled back when the conversion happens.
 """
 
 from collections.abc import Sequence
@@ -49,24 +55,31 @@ class StorageError(RuntimeError):
     """The database cannot be used. The message never carries connection details."""
 
 
+def _failure(error: psycopg.Error) -> str:
+    """Describe a driver error by class name and SQLSTATE only, never its text."""
+    name = type(error).__name__
+    return f"{name}, sqlstate {error.sqlstate}" if error.sqlstate else name
+
+
 def connect(url: str) -> psycopg.Connection[tuple[object, ...]]:
     """Open an autocommit connection; writes group statements in explicit transactions.
 
     Raises StorageError on failure. libpq error texts can quote the connection
-    string, password included, so the message holds only fixed text and the
-    driver's error class name, and the original error is suppressed (``from None``).
+    string, password included, so the original error is suppressed (``from None``).
     """
     try:
         return psycopg.connect(url, autocommit=True)
     except psycopg.Error as error:
-        failure = type(error).__name__
-        raise StorageError(f"cannot connect to the database ({failure})") from None
+        raise StorageError(f"cannot connect to the database ({_failure(error)})") from None
 
 
 def apply_schema(conn: psycopg.Connection[tuple[object, ...]]) -> None:
     """Create the extension and tables if they do not exist yet."""
     schema = files("exegesis.infrastructure").joinpath("schema.sql").read_text(encoding="utf-8")
-    conn.execute(schema)
+    try:
+        conn.execute(schema)
+    except psycopg.Error as error:
+        raise StorageError(f"cannot apply the schema ({_failure(error)})") from None
 
 
 class PostgresChunkStore:
@@ -76,7 +89,10 @@ class PostgresChunkStore:
         self._conn = conn
 
     def stored_hashes(self, kanun_no: int) -> StoredHashes | None:
-        row = self._conn.execute(_SELECT_HASHES, (kanun_no,)).fetchone()
+        try:
+            row = self._conn.execute(_SELECT_HASHES, (kanun_no,)).fetchone()
+        except psycopg.Error as error:
+            raise StorageError(f"cannot read law {kanun_no} ({_failure(error)})") from None
         if row is None:
             return None
         return StoredHashes(text_sha256=str(row[0]), chunk_set_hash=str(row[1]))
@@ -88,27 +104,31 @@ class PostgresChunkStore:
         chunk_set_hash: str,
         chunk_char_limit: int,
     ) -> None:
-        with self._conn.transaction(), self._conn.cursor() as cur:
-            cur.execute(
-                _UPSERT_LAW,
-                (
-                    source.kanun_no,
-                    source.kanun_adi,
-                    source.resmi_gazete_tarihi,
-                    source.kaynak_tarihi,
-                    source.text_sha256,
-                    chunk_set_hash,
-                    chunk_char_limit,
-                ),
-            )
-            cur.execute(_DELETE_CHUNKS, (source.kanun_no,))
-            cur.executemany(
-                _INSERT_CHUNK,
-                [
-                    (c.kanun_no, c.madde_no, c.fikra_no, c.bolum, c.metin, c.metin_hash)
-                    for c in chunks
-                ],
-            )
+        try:
+            with self._conn.transaction(), self._conn.cursor() as cur:
+                cur.execute(
+                    _UPSERT_LAW,
+                    (
+                        source.kanun_no,
+                        source.kanun_adi,
+                        source.resmi_gazete_tarihi,
+                        source.kaynak_tarihi,
+                        source.text_sha256,
+                        chunk_set_hash,
+                        chunk_char_limit,
+                    ),
+                )
+                cur.execute(_DELETE_CHUNKS, (source.kanun_no,))
+                cur.executemany(
+                    _INSERT_CHUNK,
+                    [
+                        (c.kanun_no, c.madde_no, c.fikra_no, c.bolum, c.metin, c.metin_hash)
+                        for c in chunks
+                    ],
+                )
+        except psycopg.Error as error:
+            # The transaction block has already rolled back when this runs.
+            raise StorageError(f"cannot write law {source.kanun_no} ({_failure(error)})") from None
 
     def update_law_metadata(self, source: LawSource, chunk_char_limit: int) -> bool:
         values = (
@@ -117,6 +137,9 @@ class PostgresChunkStore:
             source.kaynak_tarihi,
             chunk_char_limit,
         )
-        with self._conn.transaction():
-            cur = self._conn.execute(_UPDATE_METADATA, (*values, source.kanun_no, *values))
-            return cur.rowcount == 1
+        try:
+            with self._conn.transaction():
+                cur = self._conn.execute(_UPDATE_METADATA, (*values, source.kanun_no, *values))
+        except psycopg.Error as error:
+            raise StorageError(f"cannot update law {source.kanun_no} ({_failure(error)})") from None
+        return cur.rowcount == 1

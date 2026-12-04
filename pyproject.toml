@@ -12,6 +12,9 @@ dependencies = [
     "uvicorn>=0.55",
 ]
 
+[project.scripts]
+exegesis = "exegesis.cli:main"
+
 [dependency-groups]
 dev = [
     "httpx2>=2.17",
