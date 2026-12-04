@@ -1,18 +1,21 @@
-# Secrets
+# Patterns match from the context root; "**/" makes them match at any depth.
+
+# Secrets (also excludes .env.example, which the image does not need)
 **/.env
 **/.env.*
 
 # Version control and local environments
-.git
-.venv
+**/.git
+**/.venv
 **/__pycache__
 **/.pytest_cache
 **/.mypy_cache
 **/.ruff_cache
-.coverage
+**/.coverage
+**/.coverage.*
+**/.claude
 
-# Not needed in the build context
+# Not needed in the build context (these paths exist only at the root)
 data/raw
 docs/context
 BASLANGIC.md
-.claude
