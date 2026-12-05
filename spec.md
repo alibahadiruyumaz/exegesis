@@ -57,7 +57,7 @@ flowchart LR
   EV --> G
 ```
 
-Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. Bağımlılık yönü içe doğrudur; LLM sağlayıcısı arayüzün arkasındadır (varsayılan Claude API, değiştirilebilir).
+Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure` (PostgreSQL adaptörü), `cli` ve `api`. Bağımlılık yönü içe doğrudur; LLM sağlayıcısı arayüzün arkasındadır (varsayılan Claude API, değiştirilebilir). `cli` ve `api` composition root'tur; somut depoyu yalnızca `cli` kurar. Ayrıntı ve import-linter sözleşmeleri: ADR-0006.
 
 ## 7. Veri
 - Kaynak: resmî mevzuat metinleri; kullanım koşulları geliştirme başında doğrulanır (açık soru 1).
@@ -74,7 +74,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. Bağıml
 
 ## 9. Test stratejisi
 - Birim: parser, chunker, RRF, atıf doğrulayıcı, API şemaları.
-- Entegrasyon: gerçek PostgreSQL (Docker Compose servisi) üzerinde ingest + retrieval.
+- Entegrasyon: gerçek PostgreSQL üzerinde ingest + retrieval; yerelde Docker Compose servisi, CI'da ayrı `integration` işinde servis konteyneri.
 - Uçtan uca: 3-5 smoke testi.
 - LLM sağlayıcısı testlerde sahte (fake) sağlayıcıyla değiştirilir; CI'da gerçek LLM çağrısı yok.
 - Kapsama eşiği: CI'da `fail-under` tanımlıdır; başlangıç değeri %70 (çekirdek modüller), gerekçe ve revizyon bu belgede tutulur. Kapsama taban metriğidir; kalite mutation testing ile (chunker, atıf doğrulayıcı) denetlenir.
@@ -96,8 +96,8 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. Bağıml
 ## 12. İzlenebilirlik tablosu (gün gün doldurulur)
 | Gereksinim | Test | Kod dosyası | Durum |
 | --- | --- | --- | --- |
-| FR-1 | | | |
-| FR-2 | | | |
+| FR-1 | `tests/integration/test_postgres_store.py`, `tests/unit/test_ingest_service.py`, `tests/unit/test_cli.py` | `ingestion/service.py`, `infrastructure/postgres.py`, `cli.py` | Kısmi (embedding yok, Gün 7) |
+| FR-2 | `tests/unit/test_parser.py`, `tests/unit/test_paragraphs.py`, `tests/unit/test_chunker.py`, `tests/unit/test_source.py` | `ingestion/parser.py`, `ingestion/paragraphs.py`, `ingestion/chunker.py`, `ingestion/source.py` | Kısmi (metaveri JOIN'i test edilmedi); `kanun_adi` ve `kaynak_tarihi` `laws` tablosunda, parçaya JOIN ile gelir (ADR-0006) |
 | FR-3 | | | |
 | FR-4 | | | |
 | FR-5 | | | |
@@ -113,6 +113,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. Bağıml
 - ADR-0003: LLM sağlayıcı arayüzü
 - ADR-0004: Değerlendirici model ayrımı
 - ADR-0005 (gerekirse): Zengin domain modeli kararı
+- ADR-0006: Katmanlar ve parça deposu arayüzü
 
 ## 14. Açık sorular ve riskler
 1. Kanun metinlerinin resmî kaynağı ve kullanım koşulları (repoya ham metin konabilir mi?).

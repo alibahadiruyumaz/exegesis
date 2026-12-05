@@ -1,0 +1,73 @@
+# ADR-0006: Katmanlar ve parça deposu arayüzü
+
+Durum: Accepted
+Tarih: 5 Aralık 2026
+
+## Bağlam
+Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç katmanların dış çerçevelere bağımlı olmamasını ve bunun bir mimari kural aracıyla doğrulanmasını; kabul 43, arayüzün altyapı yerine iç katmanda tanımlanmasını ister. `AGENTS.md`: bağımlılık yönü içe doğrudur, SQL her zaman parametrelidir, istemciye stack trace sızmaz.
+
+## Karar
+
+### Katmanlar
+- Sıra (üstten alta): `cli | api`, `infrastructure`, `evaluation`, `generation`, `retrieval`, `ingestion`. Üst katman alttakini import edebilir, tersi yasaktır.
+- `cli` ve `api` aynı katmanda bağımsız kardeştir (composition root): birbirini import etmez. Somut depoyu (`PostgresChunkStore`) yalnızca `cli.py` kurar.
+- `infrastructure` (PostgreSQL adaptörü) `ingestion`'ın port ve modellerini kullanır; `ingestion` `infrastructure`'ı bilmez.
+
+### Port ve adaptör
+- Port: `ChunkStore` (`typing.Protocol`, `ingestion/ports.py`); metotlar `stored_hashes`, `replace_law`, `update_law_metadata`; dönüş verisi `StoredHashes`.
+- Adaptör: `PostgresChunkStore` (`infrastructure/postgres.py`), psycopg 3. Bağlantı autocommit; yazan metotlar kendi `conn.transaction()` bloğundadır, hata olursa o kanunun eski parçaları ve `laws` satırı değişmeden kalır.
+- Şema `infrastructure/schema.sql`'dedir ve her çalıştırmada uygulanır (`CREATE ... IF NOT EXISTS`). `chunks` tekilliği `UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)`; `embedding vector(1024)` Gün 7'ye kadar NULL.
+- Kanun düzeyindeki metaveri (`kanun_adi`, `resmi_gazete_tarihi`, `kaynak_tarihi`) yalnızca `laws` tablosunda tutulur; parça satırında kopyası yoktur, okurken `kanun_no` üzerinden JOIN ile gelir.
+- Tüm sorgular sabit SQL + ayrı değer demetiyle çalışır (`%s`); ruff `S608` açıktır.
+
+### Sürücü hatalarının sarılması
+- psycopg hataları `infrastructure/postgres.py` içinde `StorageError`'a çevrilir: sabit metin + sürücü hata sınıfının adı + varsa SQLSTATE; sunucunun hata metni taşınmaz. Özgün hata `from None` ile bastırılır, çevirme transaction bloğunun dışındadır.
+- Gerekçe: libpq'nun bağlantı hata metni bağlantı dizesini, parola dahil, içerebiliyordu; bu durum kırmızı/yeşil testle gösterildi (`tests/unit/test_postgres_connect.py`). `test_storage_error_hides_server_text_when_query_fails` sorgu hatasında sunucu metninin mesaja girmediğini gerçek PostgreSQL'de doğrular.
+- `cli.py` psycopg import etmez; yalnızca `StorageError`'ı yakalar.
+
+### CLI çıkış kodları (`exegesis ingest`)
+- 0: başarı.
+- 1: manifest, metin veya ayrıştırma hatası (`SourceError`, `ParseError`).
+- 2: kullanım hatası veya `EXEGESIS_DATABASE_URL` tanımsız/boş.
+- 3: veritabanı hatası (`StorageError`).
+- Uygulama hataları (1, 3 ve URL eksikliği) stderr'e `error: ...` biçiminde tek log satırı olarak yazılır, traceback basılmaz (`cli.py`).
+- Alt komut eksik veya hatalıysa argparse kendi kullanım mesajını basar ve 2 ile çıkar.
+
+### Idempotency
+- `laws` her kanun için `text_sha256` (normalize metnin hash'i) ve `chunk_set_hash` (sıralı parçaların `madde_no`, `fikra_no`, `bolum`, `metin_hash` dörtlülerinden hesaplanan SHA-256) tutar.
+- İkisi de kayıtlı değerle aynıysa parçalara dokunulmaz; biri farklıysa o kanunun parçaları tek transaction'da silinip yeniden yazılır (`written`).
+- Parçalar aynıysa `kanun_adi`, `resmi_gazete_tarihi`, `kaynak_tarihi`, `chunk_char_limit` `IS DISTINCT FROM` korumalı `UPDATE` ile eşitlenir: satır değiştiyse `metadata_updated`, değişmediyse `skipped`.
+- Sürüm numarası yerine çıktı hash'i: parser, parçalayıcı veya eşik değişikliği elle sürüm artırmadan yakalanır. Bedeli, atlanacak kanunun da ayrıştırılıp parçalanmasıdır.
+- Parça eşiği 1500 karakterdir (geçici; Gün 8'de değerlendirilecek).
+
+### Mimari kural denetimi (import-linter 2.17)
+- `pyproject.toml` `[tool.importlinter]`, `include_external_packages = true`.
+- "Layers point inward" (`layers`): `containers = ["exegesis"]`, yukarıdaki sıra, `exhaustive = true` (`exegesis`'in her doğrudan alt modülü veya paketi listede olmalı).
+- "Core does not import frameworks or drivers" (`forbidden`): `ingestion`, `retrieval`, `generation`, `evaluation` → `psycopg`, `fastapi`, `uvicorn` yasak; dolaylı zincir de yasaktır (`allow_indirect_imports` varsayılanı).
+- `make arch` (`lint-imports --no-cache`), `make check`'in ve CI `check` işinin adımıdır.
+- Mutasyon kanıtı (4 Aralık, scratchpad'deki ayrı klonda):
+  - M1, `ingestion/service.py`'ye `import psycopg`: yasak sözleşmesi BROKEN (`exegesis.ingestion.service -> psycopg`), katman KEPT, exit 1.
+  - M2, aynı dosyaya `import exegesis.infrastructure.postgres`: iki sözleşme de BROKEN (katman ihlali ve dolaylı psycopg zinciri), exit 1.
+  - M3, `src/exegesis/stray.py`: katman sözleşmesi BROKEN ("not listed as layers: exegesis.stray"), exit 1.
+  - Her mutasyon geri alındıktan sonra 2 kept, exit 0. CI #9'da (`6c3ab20`) "Contracts: 2 kept, 0 broken."
+
+### Parçalama kuralları (ADR-0001'i daraltır)
+- `fikra_no` "(n) " önekinden türetilir; atlayan numaralar korunur, `(2) ila (5)` aralığında ilk sayı alınır, aynı maddede yinelenen önek `ParseError`'dır.
+- Hiç önek olmayan maddede 1 tabanlı sıra kullanılır; ancak baştaki öğe yalnızca işaret satırıysa (`Değişik`, `Ek`, `Mülga`, `İptal`) sıraya katılmaz, sonraki öğeyle birlikte fıkra 1 olur. Tek öğeli işaret maddesi (ör. mülga madde) tek parça kalır. Ortadaki işaret satırı kendi numarasını tutar.
+
+## Alternatif
+- ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
+- Port'suz doğrudan psycopg (`ingestion` içinden): kabul 42-43'ü ihlal eder ve ingest servisini veritabanı olmadan test edilemez yapar.
+- import-linter yerine yalnızca kod incelemesi: kabul 42 bir mimari kural aracı ister; inceleme ihlali her değişiklikte otomatik ve tekrarlanabilir biçimde yakalamaz.
+
+## Sonuçlar
+- Bugün boş geçen kurallar: `evaluation`, `generation`, `retrieval` boş paket olduğu için katman ve yasak sözleşmeleri onlar için şimdilik bir şey denetlemez. `src`'de uvicorn import'u yok; dış yasak modül ancak bir modül onu import ettiğinde grafiğe girdiği için uvicorn kuralı da şimdilik boş geçer.
+- Entegrasyon testleri `make check`'e dahil değildir; CI'da ayrı `integration` işinde, pgvector servis konteynerine (compose ile aynı digest, parolasız `trust`, yalnızca o geçici konteynerde) karşı çalışır; ortamda yalnızca `EXEGESIS_TEST_DATABASE_URL` tanımlıdır. CI #10'da 12 passed.
+- Python: kök ve `tools/security` `.python-version` ile 3.12'ye sabittir; CI'da üç iş de CPython 3.12.16 kullanır (#12, `2442f1e`). Öncesinde CI, runner'daki sistem Python'unu (3.14.4) kullanıyordu.
+- Sözleşmeler yalnızca `exegesis` paketini denetler, `tests/` kapsam dışıdır.
+- Yeni bir alt paket veya modül eklendiğinde `exhaustive` gereği katman listesine eklenmesi gerekir; aksi halde `make arch` kırmızıdır.
+- Parçayı kanun metaverisiyle birlikte okuyan bir sorgu henüz yok (retrieval, `ROADMAP.md` Hafta 2); JOIN'in testi o sorguyla birlikte yazılacak.
+- Bilinen sınır: 4857'de önek olmadığından bentlerden sonra gelen kapanış satırı ayrı öğe olur ve sırayı kaydırabilir (Gün 4 betik sezgisiyle 10 madde; elle doğrulanmadı). Kaynakta doğru numarayı veren işaret yok; düzeltilmez, atıf madde düzeyinde doğru kalır.
+- Bölünen parçalarda madde başlığı ve numarası parça metninde yoktur; `Article` başlık tutmaz (`parser.py` `drop_heading`). Başlığın embedding girdisine eklenmesi Gün 7'de dev sette ölçülerek karara bağlanacak.
+- 1500 karakteri aşan 10 parça var (tek fıkra uzun; 4857: 3, 6502: 5, 6698: 2; en uzun 6502 md. 3 fıkra 1, 3043 karakter). Fıkra altında bölme yok; Gün 8'de değerlendirilecek.
+- Açık konu (Gün 7): sabit boy (A) ve madde bazlı (B/C) parçalar aynı tabloda tutulacaksa `chunks.parcalama` sütunu (`'madde'`, `'sabit'`), sabit parçada `madde_no`/`fikra_no` NULL ve `sira` sütunu, stratejiye göre kısmi tekillik indeksleri, atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması gerekir. Bu bir şema göçüdür; alternatifi ayrı `chunks_fixed` tablosu. Gün 7'de bu ADR'ye ek veya yeni ADR ile karara bağlanır.

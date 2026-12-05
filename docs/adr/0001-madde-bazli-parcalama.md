@@ -7,9 +7,9 @@ Tarih: 3 Aralık 2026
 Her cevap madde atfı taşımak zorundadır (`spec.md` FR-4, FR-5). Kaynak, mevzuat.gov.tr'den elle indirilen `.doc` dosyalarının LibreOffice ile UTF-8 düz metne çevrilmiş halidir.
 
 ## Karar
-- Her madde bir parçadır; uzun maddeler fıkra bazında alt parçalara bölünür (`spec.md` FR-2; bölme Gün 4'te uygulanacak).
+- Her madde bir parçadır; uzun maddeler fıkra bazında alt parçalara bölünür (`spec.md` FR-2; bölme Gün 4'te uygulandı, ADR-0006).
 - Madde anahtarı türü taşır: `5`, `5/A`, `Ek 1`, `Geçici 1`. Yinelenen anahtar hatadır.
-- Fıkra numarası ayrı alan değildir. FR-2'deki `fikra_no` Gün 4'te `paragraphs`'tan şöyle türetilir: baştaki "(n) " önekinden alınır; öneksiz öğeler (bent, bentlerden sonraki kapanış satırı) önceki numaralı fıkraya aittir; hiç önek taşımayan maddelerde (ör. 4857 md. 92) 1 tabanlı sıra kullanılır. Baştaki öğe önek taşımıyor ama sonrakiler taşıyorsa ilk öğe 1. fıkra sayılır.
+- Fıkra numarası ayrı alan değildir. FR-2'deki `fikra_no` Gün 4'te `paragraphs`'tan şöyle türetilir: baştaki "(n) " önekinden alınır; öneksiz öğeler (bent, bentlerden sonraki kapanış satırı) önceki numaralı fıkraya aittir; hiç önek taşımayan maddelerde (ör. 4857 md. 92) 1 tabanlı sıra kullanılır. Baştaki öğe önek taşımıyor ama sonrakiler taşıyorsa ilk öğe 1. fıkra sayılır. Sıra kuralı ADR-0006 ile daraltıldı (baştaki işaret satırı sıraya katılmaz).
 - `(Değişik: ...)`, `(Ek: ...)`, `(Mülga: ...)` işaretleri metinde kalır: resmî birleştirilmiş metne sadakat; mülga hüküm boş kalmaz.
 - Normalizasyon: Unicode NFC, LF satır sonu, ardışık boşluk ve sekme tek boşluk; harf büyüklüğü değiştirilmez.
 - `metin_hash`: normalize edilmiş fıkraların `"\n"` ile birleşiminin UTF-8 SHA-256 özeti. Madde etiketi, başlık ve bölüm dahil değildir.
@@ -24,13 +24,13 @@ Sabit boy parçalama (eval'deki A yapılandırması, baseline; `ROADMAP.md` Gün
 
 ## Sonuçlar
 - Başlık değişimini kanun düzeyindeki `text_sha256` yakalar ve o kanun baştan ingest edilir; madde düzeyinde `metin_hash` ile atlama başlık değişimini kaçırır.
-- Gün 4'te başlık embedding'e katılırsa `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır.
+- Gün 7'de başlık embedding'e katılırsa `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır (ADR-0006).
 - Ek ve Geçici maddeler son bölümü devralır; devralınan bölüm adı biçimseldir.
 - Dipnot rakamlarının metinde kalması embedding, tam metin araması ve hash'te gürültüdür.
 - Ayrıştırıcı kaynağın biçimine bağlıdır: başlık ayıklama (en çok 120 karakterlik, noktalamasız satır) ve metin sonu kalıbı tahmine dayanır; yeni indirmede satır muhasebesi yeniden yapılmalıdır.
-- Açık konu (Gün 4): etiket satırında yalnızca `(Ek: ...)` işareti olan maddelerde işaret ayrı fıkra sayılır; sıra, resmî fıkra numarasından bir kayar.
-- Açık konu (Gün 4): FR-2'deki `kaynak_tarihi`. İndirilen metin birleştirilmiş güncel sürümdür; `Article.resmi_gazete_tarihi` ilk yayım tarihidir ve metnin güncelliğini göstermez. Hangi tarihin `kaynak_tarihi` olacağı Gün 4'te `spec.md` ile netleştirilir. `data/sources.json` iki tarihi (`resmi_gazete_tarihi`, `indirme_tarihi`) ayrı tutar.
-- Açık konu (Gün 4): bentlerden sonra gelen kapanış satırı (ör. "idari para cezası uygulanır.") ayrı bir `paragraphs` öğesi olur (6502 md. 77'de resmî fıkra (2) üçüncü sıradadır). `fikra_no` bu yüzden sıradan değil, "(n) " önekinden türetilir; kural Gün 4'te testle sabitlenir.
+- Kapandı (Gün 4): etiket satırında yalnızca `(Ek: ...)` işareti olan maddelerde işaret ayrı fıkra sayılır; sıra, resmî fıkra numarasından bir kayar. → Çözüm: ADR-0006 parçalama kuralları.
+- Kapandı (Gün 4): FR-2'deki `kaynak_tarihi`. İndirilen metin birleştirilmiş güncel sürümdür; `Article.resmi_gazete_tarihi` ilk yayım tarihidir ve metnin güncelliğini göstermez. Hangi tarihin `kaynak_tarihi` olacağı Gün 4'te `spec.md` ile netleştirilir. `data/sources.json` iki tarihi (`resmi_gazete_tarihi`, `indirme_tarihi`) ayrı tutar. → Çözüm: `kaynak_tarihi` = `indirme_tarihi` (`spec.md` FR-2, `8d1acca`).
+- Kapandı (Gün 4): bentlerden sonra gelen kapanış satırı (ör. "idari para cezası uygulanır.") ayrı bir `paragraphs` öğesi olur (6502 md. 77'de resmî fıkra (2) üçüncü sıradadır). `fikra_no` bu yüzden sıradan değil, "(n) " önekinden türetilir; kural Gün 4'te testle sabitlenir. → Çözüm: `fikra_no` önekten türetilir (`a3f155a`); önek taşımayan 4857 maddelerindeki sınır ADR-0006'da.
 - Açık konu: 6502 md. 77 tutar tablosu. Seçenek A: tablo dışarıda kalır, tutar soruları `refused` döner. Seçenek B: tablo ayrı bir "Tablo 77" parçası olarak alınır (atıf biçimi ve yıllık güncelleme ayrıca tasarlanır).
 
 ## Süreç notu
