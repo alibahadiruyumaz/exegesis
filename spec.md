@@ -97,7 +97,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 | Gereksinim | Test | Kod dosyası | Durum |
 | --- | --- | --- | --- |
 | FR-1 | `tests/integration/test_postgres_store.py`, `tests/unit/test_ingest_service.py`, `tests/unit/test_cli.py` | `ingestion/service.py`, `infrastructure/postgres.py`, `cli.py` | Kısmi (embedding yok, Gün 7) |
-| FR-2 | `tests/unit/test_parser.py`, `tests/unit/test_paragraphs.py`, `tests/unit/test_chunker.py`, `tests/unit/test_source.py` | `ingestion/parser.py`, `ingestion/paragraphs.py`, `ingestion/chunker.py`, `ingestion/source.py` | Kısmi (metaveri JOIN'i test edilmedi); `kanun_adi` ve `kaynak_tarihi` `laws` tablosunda, parçaya JOIN ile gelir (ADR-0006) |
+| FR-2 | `tests/unit/test_parser.py`, `tests/unit/test_paragraphs.py`, `tests/unit/test_chunker.py`, `tests/unit/test_source.py`, `tests/integration/test_postgres_store.py` (`test_rewrites_chunks_when_text_unchanged_but_chunking_changes`) | `ingestion/parser.py`, `ingestion/paragraphs.py`, `ingestion/chunker.py`, `ingestion/source.py` | Kısmi (metaveri JOIN'i test edilmedi); `kanun_adi` ve `kaynak_tarihi` `laws` tablosunda, parçaya JOIN ile gelir (ADR-0006) |
 | FR-3 | | | |
 | FR-4 | | | |
 | FR-5 | | | |
