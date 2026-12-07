@@ -72,7 +72,7 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - Entegrasyon testleri `make check`'e dahil değildir; CI'da ayrı `integration` işinde, pgvector servis konteynerine (compose ile aynı digest, parolasız `trust`, yalnızca o geçici konteynerde) karşı çalışır; ortamda yalnızca `EXEGESIS_TEST_DATABASE_URL` tanımlıdır. CI #10'da 12 passed.
 - Python: kök ve `tools/security` `.python-version` ile 3.12'ye sabittir; CI'da üç iş de CPython 3.12.16 kullanır (#12, `2442f1e`). Öncesinde CI, runner'daki sistem Python'unu (3.14.4) kullanıyordu.
 - Çok kanunlu ingest tek transaction değildir: her kanun kendi transaction'ındadır. Bir kanunda hata olursa (çıkış 1 veya 3) önceki kanunlar yazılmış kalır, sonrakiler denenmez (`cli.py` `_ingest`). Yeniden çalıştırmak güvenlidir: değişmemiş kanunlar `skipped` döner.
-- "Traceback basılmaz" yalnızca `SourceError`, `ParseError` ve `StorageError` için geçerlidir (`cli.py:52-57`); bunların dışındaki beklenmeyen bir hata bugün traceback ile çıkar. Genel çözüm kabul 41 ile ele alınacak.
+- "Traceback basılmaz" yalnızca `SourceError`, `ParseError` ve `StorageError` için geçerlidir (`cli.main` içindeki `except` blokları); bunların dışındaki beklenmeyen bir hata bugün traceback ile çıkar. Genel çözüm kabul 41 ile ele alınacak.
 - Sözleşmeler yalnızca `exegesis` paketini denetler, `tests/` kapsam dışıdır.
 - Yeni bir alt paket veya modül eklendiğinde `exhaustive` gereği katman listesine eklenmesi gerekir; aksi halde `make arch` kırmızıdır.
 - Parçayı kanun metaverisiyle birlikte okuyan bir sorgu henüz yok (retrieval, `ROADMAP.md` Hafta 2); JOIN'in testi o sorguyla birlikte yazılacak.
