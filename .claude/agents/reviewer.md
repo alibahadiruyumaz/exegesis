@@ -35,9 +35,9 @@ reporting.
 ## What to check
 - Scope: nothing outside spec.md; none of the non-goals (agents/MCP, mobile,
   accounts, legal advice, case law, multilingual) sneaks in.
-- Layers: ingestion, retrieval, generation, evaluation, api. Dependencies point
-  inward; inner layers never import outer ones; the LLM provider sits behind an
-  interface.
+- Layers: ingestion, retrieval, generation, evaluation, infrastructure
+  (PostgreSQL adapter), cli and api. Dependencies point inward; inner layers
+  never import outer ones; the LLM provider sits behind an interface.
 - Code: type hints everywhere (mypy strict), no `print` (use `logging`), one
   responsibility per function or class, SQL always parameterised, errors go
   through central handling and no stack trace reaches the client.

@@ -24,7 +24,7 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 ## Kod kuralları
 - Python 3.12+, tip ipuçları zorunlu, `ruff` ve `mypy` temiz olmalı.
 - Kod, değişken adları, commit ve README İngilizce; `spec.md`, ADR ve açıklamalar Türkçe.
-- Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `api`. İç katmanlar dış katmana bağımlı olmaz (bağımlılık yönü içe doğru). LLM sağlayıcısı bir arayüzün arkasındadır.
+- Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure` (PostgreSQL adaptörü), `cli` ve `api`. İç katmanlar dış katmana bağımlı olmaz (bağımlılık yönü içe doğru). LLM sağlayıcısı bir arayüzün arkasındadır.
 - Bir fonksiyon/sınıf tek sorumluluk taşır. Ham `print` yok, `logging` kullan.
 - Hatalar merkezi hata yönetiminden geçer, istemciye stack trace sızmaz.
 - SQL sorguları her zaman parametrelidir (string birleştirme yok).
