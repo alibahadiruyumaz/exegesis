@@ -13,8 +13,7 @@ INGEST_DATABASE_VARIABLE = "EXEGESIS_DATABASE_URL"
 
 # Host names that reach the same local server; compared as one host.
 _LOOPBACK = frozenset({"localhost", "127.0.0.1", "::1"})
-_DEFAULT_HOST = "localhost"
-_DEFAULT_PORT = "5432"
+_LOOPBACK_NAME = "localhost"
 
 
 class UnsafeTestDatabase(Exception):
@@ -42,8 +41,10 @@ def check_test_database(test_url: str | None, ingest_url: str | None) -> SecretU
     """Return the test URL if it is safe to empty its tables, else raise.
 
     Raises UnsafeTestDatabase if the test URL is missing or empty, cannot be
-    parsed, names no database, names a database whose name does not end in
-    "_test", or points at the same host, port and database as the ingest URL.
+    parsed, names no host, port or database, names a database whose name does
+    not end in "_test", or points at the same host, port and database as the
+    ingest URL. A set ingest URL must also name its host and port: libpq would
+    otherwise fill them from PGHOST/PGPORT, which this check cannot see.
     """
     if not test_url:
         raise UnsafeTestDatabase(f"{TEST_DATABASE_VARIABLE} is not set")
@@ -67,7 +68,11 @@ def _target(url: str, variable: str) -> tuple[str, str, str]:
     except psycopg.Error:
         # libpq's parse error can quote the URL, password included.
         raise UnsafeTestDatabase(f"{variable} cannot be parsed") from None
-    host = str(params.get("host") or _DEFAULT_HOST)
-    port = str(params.get("port") or _DEFAULT_PORT)
+    host = str(params.get("host") or "")
+    port = str(params.get("port") or "")
+    if not host:
+        raise UnsafeTestDatabase(f"{variable} names no host")
+    if not port:
+        raise UnsafeTestDatabase(f"{variable} names no port")
     dbname = str(params.get("dbname") or "")
-    return (_DEFAULT_HOST if host in _LOOPBACK else host, port, dbname)
+    return (_LOOPBACK_NAME if host in _LOOPBACK else host, port, dbname)

@@ -20,6 +20,33 @@ def test_refuses_test_database_when_url_has_no_dbname() -> None:
         check_test_database(f"postgresql://exegesis:{FAKE_PASSWORD}@127.0.0.1:5432", None)
 
 
+@pytest.mark.parametrize(
+    ("authority", "message"),
+    [
+        ("", "names no host"),
+        (":5432", "names no host"),
+        ("127.0.0.1", "names no port"),
+    ],
+)
+@pytest.mark.parametrize(
+    ("variable", "dbname"),
+    [("EXEGESIS_TEST_DATABASE_URL", "exegesis_test"), ("EXEGESIS_DATABASE_URL", "exegesis")],
+)
+def test_refuses_url_without_host_or_port(
+    authority: str, message: str, variable: str, dbname: str
+) -> None:
+    url = f"postgresql://exegesis:{FAKE_PASSWORD}@{authority}/{dbname}"
+    test_url, ingest_url = (
+        (url, None) if variable == "EXEGESIS_TEST_DATABASE_URL" else (TEST_URL, url)
+    )
+    with pytest.raises(UnsafeTestDatabase) as excinfo:
+        check_test_database(test_url, ingest_url)
+    rendered = "".join(traceback.format_exception(excinfo.value))
+
+    assert f"{variable} {message}" in rendered
+    assert FAKE_PASSWORD not in rendered
+
+
 def test_refuses_test_database_when_name_lacks_test_suffix() -> None:
     url = f"postgresql://exegesis:{FAKE_PASSWORD}@127.0.0.1:5432/exegesis"
     with pytest.raises(UnsafeTestDatabase, match="must end with _test"):
@@ -35,10 +62,10 @@ def test_refuses_test_database_when_it_equals_ingest_database() -> None:
 @pytest.mark.parametrize(
     ("test_host", "ingest_host"),
     [
-        ("localhost", "127.0.0.1"),
-        ("127.0.0.1", "[::1]"),
-        ("[::1]", "localhost"),
-        ("localhost:5432", "127.0.0.1"),
+        ("localhost:5432", "127.0.0.1:5432"),
+        ("127.0.0.1:5432", "[::1]:5432"),
+        ("[::1]:5432", "localhost:5432"),
+        ("localhost:5432", "[::1]:5432"),
     ],
 )
 def test_treats_localhost_and_loopback_addresses_as_same_host(
@@ -73,6 +100,14 @@ def test_accepts_test_database_when_ingest_database_differs_or_is_missing(
     ingest_url: str | None,
 ) -> None:
     accepted = check_test_database(TEST_URL, ingest_url)
+
+    assert isinstance(accepted, SecretUrl)
+
+
+def test_accepts_host_and_port_given_as_query_parameters() -> None:
+    url = f"postgresql://exegesis:{FAKE_PASSWORD}@/exegesis_test?host=127.0.0.1&port=5432"
+
+    accepted = check_test_database(url, None)
 
     assert isinstance(accepted, SecretUrl)
 
