@@ -9,7 +9,7 @@ import logging
 import traceback
 from collections.abc import Iterator
 from dataclasses import replace
-from datetime import date
+from datetime import date, datetime
 from pathlib import Path
 
 import psycopg
@@ -226,7 +226,7 @@ def test_updates_law_metadata_when_text_and_chunks_unchanged(
     store = PostgresChunkStore(conn)
     source = write_law(tmp_path)
     ingest_law(source, tmp_path, store)
-    chunks_before = chunk_rows(conn)
+    chunks_before, law_before = chunk_rows(conn), law_row(conn)
 
     renamed = replace(source, kanun_adi="Yeni Örnek Kanun", kaynak_tarihi=date(2026, 12, 4))
     result = ingest_law(renamed, tmp_path, store)
@@ -235,6 +235,10 @@ def test_updates_law_metadata_when_text_and_chunks_unchanged(
     law = law_row(conn)
     assert law is not None and law[:2] == ("Yeni Örnek Kanun", date(2026, 12, 4))
     assert chunk_rows(conn) == chunks_before
+    # Hashes and chunk limit are untouched; the row itself was rewritten.
+    assert law_before is not None and law[2:5] == law_before[2:5]
+    assert isinstance(law[5], datetime) and isinstance(law_before[5], datetime)
+    assert law[5] > law_before[5]
 
 
 def test_updates_chunk_char_limit_when_chunks_unchanged(conn: Connection, tmp_path: Path) -> None:
