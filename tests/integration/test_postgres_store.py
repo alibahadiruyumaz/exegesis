@@ -7,6 +7,7 @@ split into paragraphs when the chunk limit is 200 characters.
 import json
 import logging
 import traceback
+from collections.abc import Iterator
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -14,6 +15,7 @@ from pathlib import Path
 import psycopg
 import pytest
 from integration.db_guard import SecretUrl
+from psycopg.conninfo import conninfo_to_dict
 
 from exegesis import cli
 from exegesis.infrastructure.postgres import PostgresChunkStore, apply_schema
@@ -46,6 +48,9 @@ _LAW_ROW = """
 SELECT kanun_adi, kaynak_tarihi, text_sha256, chunk_set_hash, chunk_char_limit, ingested_at
 FROM laws WHERE kanun_no = %s
 """
+_DROP_TEST_INDEX = "DROP INDEX IF EXISTS test_one_chunk_per_law"
+_CREATE_TEST_INDEX = "CREATE UNIQUE INDEX test_one_chunk_per_law ON chunks (kanun_no)"
+_TEST_INDEX_EXISTS = "SELECT 1 FROM pg_indexes WHERE indexname = 'test_one_chunk_per_law'"
 
 
 def write_law(raw_dir: Path, text: str = LAW_TEXT) -> LawSource:
@@ -81,12 +86,36 @@ def law_row(conn: Connection) -> tuple[object, ...] | None:
 
 
 def run_ingest_command(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, test_database_url: SecretUrl
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    test_database_url: SecretUrl,
+    text: str = LAW_TEXT,
 ) -> int:
     # The command reads EXEGESIS_DATABASE_URL; point it at the guarded test database.
     monkeypatch.setenv(cli.DATABASE_URL_VARIABLE, test_database_url.reveal())
-    manifest = write_manifest(tmp_path, write_law(tmp_path))
+    manifest = write_manifest(tmp_path, write_law(tmp_path, text))
     return cli.main(["ingest", "--manifest", str(manifest), "--raw-dir", str(tmp_path)])
+
+
+def assert_no_leak(output: str, tmp_path: Path, test_database_url: SecretUrl) -> None:
+    """The command's output names no URL, password, file path or traceback."""
+    assert "Traceback" not in output
+    assert test_database_url.reveal() not in output
+    assert "postgresql://" not in output
+    assert str(tmp_path) not in output
+    password = conninfo_to_dict(test_database_url.reveal()).get("password")
+    if password:
+        assert str(password) not in output
+
+
+@pytest.fixture
+def one_chunk_per_law(conn: Connection) -> Iterator[None]:
+    """A temporary extra unique index: a law may have only one chunk."""
+    conn.execute(_DROP_TEST_INDEX)
+    conn.execute(_CREATE_TEST_INDEX)
+    yield
+    conn.execute(_DROP_TEST_INDEX)
+    assert conn.execute(_TEST_INDEX_EXISTS).fetchone() is None
 
 
 def test_applies_schema_twice_without_error(conn: Connection) -> None:
@@ -147,6 +176,48 @@ def test_skips_all_laws_on_second_run(
     assert f"law={LAW_NO} articles=3 chunks=3 status=skipped" in caplog.text
     assert chunk_rows(conn) == chunks_before
     assert law_row(conn) == law_before
+
+
+def test_exits_with_data_error_when_article_key_repeats(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    test_database_url: SecretUrl,
+) -> None:
+    caplog.set_level(logging.INFO)
+    broken = LAW_TEXT + "Madde 3 - Bu madde ikinci kez yazılmıştır.\n"
+
+    code = run_ingest_command(tmp_path, monkeypatch, test_database_url, broken)
+
+    assert code == cli.EXIT_DATA_ERROR
+    assert "error: duplicate article key: 3" in caplog.text
+    assert_no_leak(caplog.text + capsys.readouterr().err, tmp_path, test_database_url)
+    assert law_row(conn) is None and chunk_rows(conn) == []
+
+
+@pytest.mark.usefixtures("one_chunk_per_law")
+def test_exits_with_storage_error_when_write_breaks_a_unique_index(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    test_database_url: SecretUrl,
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    code = run_ingest_command(tmp_path, monkeypatch, test_database_url)
+
+    assert code == cli.EXIT_STORAGE_ERROR
+    assert f"error: cannot write law {LAW_NO} (UniqueViolation, sqlstate 23505)" in caplog.text
+    output = caplog.text + capsys.readouterr().err
+    for server_text in ("duplicate key", "Key (", "test_one_chunk_per_law"):
+        assert server_text not in output
+    assert_no_leak(output, tmp_path, test_database_url)
+    # The write ran in one transaction and was rolled back.
+    assert law_row(conn) is None and chunk_rows(conn) == []
 
 
 def test_updates_law_metadata_when_text_and_chunks_unchanged(
