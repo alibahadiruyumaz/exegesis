@@ -29,6 +29,19 @@ def test_skips_leading_marker_when_numbering_by_position() -> None:
     assert paragraph_numbers(blocks) == (1, 1, 2)
 
 
+@pytest.mark.parametrize(
+    "marker",
+    [
+        "(Ek: 4/4/2015-6645/35 md.)",  # 4857 Ek 2 (data/raw/4857.txt:777), with a space
+        "(Ek:21/2/2019-7166/12 md.)",  # 4857 Geçici 9 (data/raw/4857.txt:810), without a space
+    ],
+)
+def test_skips_leading_ek_marker_when_numbering_by_position(marker: str) -> None:
+    # A sole (Ek: ...) line, then entries without a (n) prefix; only the marker is real data.
+    blocks = (marker, "Raf görevlisi kitapları sayar.", "Sayım yazılır.")
+    assert paragraph_numbers(blocks) == (1, 1, 2)
+
+
 def test_numbers_sole_marker_entry_as_paragraph_one_when_article_is_repealed() -> None:
     assert paragraph_numbers(("(Mülga: 20/6/2012-6331/37 md.)",)) == (1,)
 
