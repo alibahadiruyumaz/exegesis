@@ -105,7 +105,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 | FR-7 | | | |
 | FR-8 | | | |
 | FR-9 | | | |
-| FR-10 | | | |
+| FR-10 | `tests/unit/test_health.py` | `api/app.py` | Tamam |
 
 ## 13. Planlanan ADR'ler
 - ADR-0001: Madde bazlı parçalama
