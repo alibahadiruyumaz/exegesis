@@ -24,5 +24,6 @@ test:
 
 # Needs EXEGESIS_TEST_DATABASE_URL (locally: uv run --env-file .env make test-integration).
 # --tb=short and no --showlocals, so local values such as URLs are never printed.
+# Coverage is reported (with missing lines) but is not a gate: no --cov-fail-under.
 test-integration:
-	uv run pytest -m integration --tb=short
+	uv run pytest -m integration --tb=short --cov=src/exegesis --cov-report=term-missing
