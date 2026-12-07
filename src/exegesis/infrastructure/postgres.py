@@ -16,7 +16,7 @@ from importlib.resources import files
 import psycopg
 
 from exegesis.ingestion.models import Chunk, LawSource
-from exegesis.ingestion.ports import StoredHashes
+from exegesis.ingestion.ports import StorageError, StoredHashes
 
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
@@ -49,10 +49,6 @@ WHERE kanun_no = %s
   AND (kanun_adi, resmi_gazete_tarihi, kaynak_tarihi, chunk_char_limit)
       IS DISTINCT FROM (%s, %s, %s, %s)
 """
-
-
-class StorageError(RuntimeError):
-    """The database cannot be used. The message never carries connection details."""
 
 
 def _failure(error: psycopg.Error) -> str:

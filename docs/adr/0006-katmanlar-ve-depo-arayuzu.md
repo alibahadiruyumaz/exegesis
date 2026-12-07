@@ -14,16 +14,17 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - `infrastructure` (PostgreSQL adaptörü) `ingestion`'ın port ve modellerini kullanır; `ingestion` `infrastructure`'ı bilmez.
 
 ### Port ve adaptör
-- Port: `ChunkStore` (`typing.Protocol`, `ingestion/ports.py`); metotlar `stored_hashes`, `replace_law`, `update_law_metadata`; dönüş verisi `StoredHashes`.
+- Port: `ChunkStore` (`typing.Protocol`, `ingestion/ports.py`); metotlar `stored_hashes`, `replace_law`, `update_law_metadata`; dönüş verisi `StoredHashes`; hata türü `StorageError` (aynı dosyada).
 - Adaptör: `PostgresChunkStore` (`infrastructure/postgres.py`), psycopg 3. Bağlantı autocommit; yazan metotlar kendi `conn.transaction()` bloğundadır, hata olursa o kanunun eski parçaları ve `laws` satırı değişmeden kalır.
 - Şema `infrastructure/schema.sql`'dedir ve her çalıştırmada uygulanır (`CREATE ... IF NOT EXISTS`). `chunks` tekilliği `UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)`; `embedding vector(1024)` Gün 7'ye kadar NULL.
 - Kanun düzeyindeki metaveri (`kanun_adi`, `resmi_gazete_tarihi`, `kaynak_tarihi`) yalnızca `laws` tablosunda tutulur; parça satırında kopyası yoktur, okurken `kanun_no` üzerinden JOIN ile gelir.
 - Tüm sorgular sabit SQL + ayrı değer demetiyle çalışır (`%s`); ruff `S608` açıktır.
 
 ### Sürücü hatalarının sarılması
-- psycopg hataları `infrastructure/postgres.py` içinde `StorageError`'a çevrilir: sabit metin + sürücü hata sınıfının adı + varsa SQLSTATE; sunucunun hata metni taşınmaz. Özgün hata `from None` ile bastırılır, çevirme transaction bloğunun dışındadır.
+- psycopg hataları `infrastructure/postgres.py` içinde `StorageError`'a (`ingestion/ports.py`) çevrilir: sabit metin + sürücü hata sınıfının adı + varsa SQLSTATE; sunucunun hata metni taşınmaz. Özgün hata `from None` ile bastırılır, çevirme transaction bloğunun dışındadır.
 - Gerekçe: libpq'nun bağlantı hata metni bağlantı dizesini, parola dahil, içerebiliyordu; bu durum kırmızı/yeşil testle gösterildi (`tests/unit/test_postgres_connect.py`). `test_storage_error_hides_server_text_when_query_fails` sorgu hatasında sunucu metninin mesaja girmediğini gerçek PostgreSQL'de doğrular.
-- `cli.py` psycopg import etmez; yalnızca `StorageError`'ı yakalar.
+- `cli.py` psycopg import etmez; yalnızca `StorageError`'ı yakalar ve onu `ingestion/ports.py`'den alır.
+- (7 Aralık, reviewer bulgu 5) `StorageError` `infrastructure/postgres.py`'den `ingestion/ports.py`'ye taşındı. Gerekçe: depo hatası port sözleşmesinin parçasıdır; port'u uygulayan her adaptör aynı hatayı fırlatır ve hatayı yakalayan katman altyapıya bağımlı olmaz. Yön: dış katman (`infrastructure`) iç katmanı (`ingestion`) import eder; bağımlılık içe doğru. Alternatif (sınıfı altyapıda bırakıp bu kararı yazmak) reddedildi: `ChunkStore`'un hata sözleşmesi port dosyasında görünmezdi.
 
 ### CLI çıkış kodları (`exegesis ingest`)
 - 0: başarı.

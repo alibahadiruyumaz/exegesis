@@ -16,11 +16,12 @@ import pytest
 from integration.db_guard import SecretUrl
 
 from exegesis import cli
-from exegesis.infrastructure.postgres import PostgresChunkStore, StorageError, apply_schema
+from exegesis.infrastructure.postgres import PostgresChunkStore, apply_schema
 from exegesis.ingestion.chunker import CHUNK_CHAR_LIMIT, chunk_law, chunk_set_hash
 from exegesis.ingestion.models import LawSource
 from exegesis.ingestion.normalize import normalize_text, text_hash
 from exegesis.ingestion.parser import parse_articles
+from exegesis.ingestion.ports import StorageError
 from exegesis.ingestion.service import IngestStatus, ingest_law
 
 pytestmark = pytest.mark.integration

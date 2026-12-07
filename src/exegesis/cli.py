@@ -17,13 +17,9 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from exegesis.infrastructure.postgres import (
-    PostgresChunkStore,
-    StorageError,
-    apply_schema,
-    connect,
-)
+from exegesis.infrastructure.postgres import PostgresChunkStore, apply_schema, connect
 from exegesis.ingestion.parser import ParseError
+from exegesis.ingestion.ports import StorageError
 from exegesis.ingestion.service import IngestResult, ingest_law
 from exegesis.ingestion.source import SourceError, load_manifest
 

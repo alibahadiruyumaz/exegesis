@@ -19,6 +19,10 @@ class StoredHashes:
     chunk_set_hash: str
 
 
+class StorageError(RuntimeError):
+    """The store cannot be used. The message never carries connection details."""
+
+
 class ChunkStore(Protocol):
     """Persistent storage for laws and their chunks."""
 

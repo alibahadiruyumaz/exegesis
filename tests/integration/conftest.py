@@ -19,7 +19,8 @@ from integration.db_guard import (
     check_test_database,
 )
 
-from exegesis.infrastructure.postgres import StorageError, apply_schema, connect
+from exegesis.infrastructure.postgres import apply_schema, connect
+from exegesis.ingestion.ports import StorageError
 
 _CURRENT_DATABASE = "SELECT current_database()"
 _TRUNCATE = "TRUNCATE laws, chunks RESTART IDENTITY CASCADE"
