@@ -32,6 +32,7 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 ## Test kuralları
 - Piramit: birim testler en çok, entegrasyon orta, uçtan uca en az.
 - Mock yalnızca dış sınırda (LLM sağlayıcısı) kullan; kendi kodunu mock'layıp test ettiğini sanma.
+- Kendi port'larımız (ör. `ChunkStore`) için bellek içi fake kullanılabilir: port'u gerçekten uygulayan sınıf; test sonuç durumunu doğrular, çağrı kaydı tutulmaz (ADR-0006).
 - LLM çağrısı CI'da yapılmaz. Eval, ayrı ve elle tetiklenen iş akışıdır.
 - Test adları davranışı anlatır (`test_refuses_when_no_article_retrieved`).
 

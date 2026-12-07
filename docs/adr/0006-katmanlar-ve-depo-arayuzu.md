@@ -56,6 +56,12 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - `fikra_no` "(n) " önekinden türetilir; atlayan numaralar korunur, `(2) ila (5)` aralığında ilk sayı alınır, aynı maddede yinelenen önek `ParseError`'dır.
 - Hiç önek olmayan maddede 1 tabanlı sıra kullanılır; ancak baştaki öğe yalnızca işaret satırıysa (`Değişik`, `Ek`, `Mülga`, `İptal`) sıraya katılmaz, sonraki öğeyle birlikte fıkra 1 olur. Tek öğeli işaret maddesi (ör. mülga madde) tek parça kalır. Ortadaki işaret satırı kendi numarasını tutar.
 
+### Test dublörleri (ek, 7 Aralık 2026; bağımsız inceleme bulgu 2)
+- Kendi port'larımız (`ChunkStore`) için bellek içi fake serbesttir: port'u gerçekten uygulayan, durumu tutan bir sınıf; test, çağrı sırasını değil sonuç durumunu doğrular.
+- Mock (çağrı kaydı ve doğrulaması) yalnızca LLM sağlayıcı sınırında kullanılır (`AGENTS.md` "Test kuralları").
+- `tests/unit/test_ingest_service.py:27`'deki `cast(ChunkStore, object())` fake veya mock değildir: depoya hiç dokunulmadığını doğrulayan bir nöbetçidir (herhangi bir erişim `AttributeError` ile testi düşürür), bu yüzden kurala aykırı değildir.
+- `ingest_law`'un üç karar dalı (`written`, `metadata_updated`, `skipped`) bugün yalnızca entegrasyon testlerinde çalışır; fake ile birim testleri Gün 6 açılışında yazılacak.
+
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
 - Port'suz doğrudan psycopg (`ingestion` içinden): kabul 42-43'ü ihlal eder ve ingest servisini veritabanı olmadan test edilemez yapar.
