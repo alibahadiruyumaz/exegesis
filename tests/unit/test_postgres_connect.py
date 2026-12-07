@@ -16,7 +16,15 @@ MALFORMED_URL = f"postgresql://exegesis:{FAKE_PASSWORD}@[::1/exegesis"
 
 
 def test_raw_driver_error_contains_password_when_url_is_malformed() -> None:
-    # Precondition for the test below: without our wrapper the password leaks.
+    """Precondition for test_hides_connection_details_when_connect_fails: without our
+    wrapper the password leaks.
+
+    Depends on libpq behaviour, not on our code: on a URI parse error libpq quotes
+    the whole URI, password included, in its message (seen with psycopg 3.3.9,
+    libpq 18.4). Kept on purpose: if a future libpq stops quoting the URI, this
+    test fails and tells us test_hides_connection_details_when_connect_fails no
+    longer proves anything against a real leak.
+    """
     with pytest.raises(psycopg.Error) as excinfo:
         psycopg.connect(MALFORMED_URL)
     assert FAKE_PASSWORD in str(excinfo.value)
