@@ -1,6 +1,6 @@
 # Gün 4 devir notu (4–5 Aralık 2026), KAPANDI
 
-Kapanış `docs: close day 4` ile yapıldı. Bu commit'in CI koşusu yeşil görülmeden gün tamamlanmış sayılmaz (CI: push bekliyor).
+Kapanış `docs: close day 4` ile yapıldı. Bu commit'in CI koşusu: #14 `9a6646e` success (5 Aralık); gün tamamlandı.
 
 ## ROADMAP Gün 4 hedefleri
 | Hedef | Durum |
@@ -44,6 +44,7 @@ Kapanış `docs: close day 4` ile yapıldı. Bu commit'in CI koşusu yeşil gör
 | #11 | `2370666` | success | check ve integration CPython 3.12.16 (integration 12 passed); security işinde "Install security tools" ve semgrep ortamı 3.14.4 (`/usr/bin/python3`), pip-audit adımındaki `uv export` 3.12.16 |
 | #12 | `2442f1e` | success | security işinde "Install security tools (locked)": `Using CPython 3.12.16` (uv indirdi, 33.2 MiB); üç iş de 3.12.16 |
 | #13 | `0a69be0` | success | check 16s, security 18s, integration 33s |
+| #14 | `9a6646e` | success | `docs: close day 4`; check 14s, security 17s, integration 34s |
 
 Önceki koşu: #7 `e765ecd` success (Gün 3 sonu).
 
@@ -157,5 +158,7 @@ Diğer:
 
 ## Scratchpad temizliği
 - 4 Aralık silindi: `ctx`, `ctx2`, `wheel`, `glk`, `glk2`.
-- 5 Aralık silme listesi (Ali'nin dosya dosya onayıyla; hepsi `C:\Users\ALIBAH~1\AppData\Local\Temp\claude\s\460158319650\scratchpad\` altında): `mut`, `importlinter-dryrun.toml`, `check_ci_yaml.py`, `commit-msg-ci-integration.txt`, `commit-msg-cli.txt`, `commit-msg-day4-progress.txt`, `commit-msg-integration.txt`, `commit-msg-layer-contracts.txt`, `commit-msg-python-version.txt`, `commit-msg-schema.txt`, `commit-msg-security-python.txt`, `commit-msg-adr-0006.txt`, `ruff-verbose.txt`, `ruff-files.txt`, `head-files.txt`, `adr1-head.md`, `check_adr1.py`, `ek_marker_examples.py`.
-- Kapanış commit'inden sonra silinecek (Ali'nin onayıyla): `C:\Users\ALIBAH~1\AppData\Local\Temp\claude\s\460158319650\scratchpad\close-day4` (kapanış taslakları), `C:\Users\ALIBAH~1\AppData\Local\Temp\claude\s\460158319650\scratchpad\adr-0006-draft.md`, `C:\dev\exegesis\docs\context\adr-0006-draft.md` (Git dışı).
+- 5 Aralık silindi (`9a6646e` sonrası, Ali onaylı; aksi yazılmadıkça hepsi `C:\Users\ALIBAH~1\AppData\Local\Temp\claude\s\460158319650\scratchpad\` altında). İki komut: mutlak yol, her yol için `test -d`/`test -f` guard'ı, `&&`, joker yok.
+  - `deleted=22`: `mut` (108M, mutasyon klonu), `close-day4` (kapanış taslakları), `importlinter-dryrun.toml`, `check_ci_yaml.py`, 10 `commit-msg-*.txt` (adr-0006, ci-integration, cli, close-day4, day4-progress, integration, layer-contracts, python-version, schema, security-python), `ruff-verbose.txt`, `ruff-files.txt`, `head-files.txt`, `adr1-head.md`, `check_adr1.py`, `ek_marker_examples.py`, `adr-0006-draft.md`; repo içinde yalnızca `C:\dev\exegesis\docs\context\adr-0006-draft.md` (Git dışı, ignore'lu, izlenmiyordu).
+  - `deleted=14`: `analyze.py`, `audit-requirements.txt`, `check.log`, `cli-stderr.txt`, `cli-stdout.txt`, `leak-malformed.txt`, `leak-wrong-password.txt`, `lock_before.txt`, `lock_after.txt`, `msg.txt`, `snapshot-a.txt`, `snapshot-a2.txt`, `snapshot-b.txt`, `snapshot-c.txt`.
+  - Doğrulama: 36 yoldan `remaining=0`; scratchpad `ls -la` boş; `git status --short` boş; `git fsck --no-dangling` exit 0.

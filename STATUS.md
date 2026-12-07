@@ -1,11 +1,11 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 5 Aralık 2026, Gün 4 kapandı.
+Son güncelleme: 7 Aralık 2026, Gün 5 başladı.
 
 ## Şu an
-- Gün: 4 KAPANDI (`docs: close day 4`). Sıradaki gün 5 (Hafta 1 denetimi).
-- Repo: `main` dalı `0a69be0` + bu kapanış commit'i; `origin/main` `0a69be0`. Push edilmemiş 1 commit (bu kapanış commit'i).
-- CI: son koşu #13 (`0a69be0`) success (check 16s, security 18s, integration 33s). Kapanış commit'i push bekliyor; push'u Ali GitHub Desktop'tan yapar. Kapanış commit'inin CI'ı yeşil görülmeden gün tamamlanmış sayılmaz.
+- Gün: 5 (Hafta 1 denetimi), 7 Aralık. Gün 4 kapanışının CI'ı yeşil (#14); Gün 4 tamamlandı.
+- Repo: `main` dalı `9a6646e` + bu commit; `origin/main` `9a6646e`. Push edilmemiş 1 commit (bu commit).
+- CI: son koşu #14 (`9a6646e`, `docs: close day 4`) success (check 14s, security 17s, integration 34s). Push'u Ali GitHub Desktop'tan yapar.
 - Claude Code: kullanımda (masaüstü uygulaması)
 - Veritabanı: `exegesis-db-1` (pgvector 0.8.7, PostgreSQL 18) yalnızca `127.0.0.1:5432`; volume `exegesis_pgdata`; veritabanları `exegesis` (ingest) ve `exegesis_test` (testler)
 
@@ -39,8 +39,10 @@ Son güncelleme: 5 Aralık 2026, Gün 4 kapandı.
 - (Gün 4) `kaynak_tarihi` = `indirme_tarihi` (`spec.md` FR-2)
 - (Gün 4) Test izolasyonu: entegrasyon testleri yalnızca `EXEGESIS_TEST_DATABASE_URL` kullanır; guard değişken yoksa, ad `_test` ile bitmiyorsa veya ingest veritabanıyla aynı host, port ve veritabanını gösteriyorsa (localhost, 127.0.0.1, ::1 aynı sayılır) hata verir, atlamaz. `make check` veritabanısızdır; `make test-integration` ayrıdır
 - (Gün 4) Süreç: birden fazla dosyaya dokunan commit'te plan gösterilir, Ali'nin onayı olmadan repoya yazılmaz; commit öncesi tam diff, `git status --short`, `make check` (`day-04.md` "Süreç önlemi")
+- (6 Aralık) Kullanıcı düzeyinde `~/.claude/CLAUDE.md` oluşturuldu (Karpathy davranış kuralları; kaynak andrej-karpathy-skills; dosyadaki ifade: "Lisans: MIT (README ve plugin.json beyanı; repoda LICENSE dosyası yok)"). Ali'nin kuralı: proje kurallarıyla (AGENTS.md, CLAUDE.md) çakışırsa proje kuralları uygulanır; Claude Code bu önceliği otomatik sağlamaz, çakışma görülürse bildirilir. Repoya dosya eklenmedi.
 
 ## Açık işler
+- Karpathy kurallarının (`~/.claude/CLAUDE.md`) oturum davranışına etkisi Gün 5–9 (7–11 Aralık) gözlenecek; çakışma görülürse kaldırılır.
 - Gün 5 (reviewer bulguları, `day-04.md` "Bağımsız inceleme"):
   - Bulgu 2: CLI çıkış kodu 1 (`ParseError`) ve bağlantı dışı `StorageError` ile 3 için entegrasyon testleri; kendi port'umuz (`ChunkStore`) için sahte depo kararı
   - Bulgu 5: `StorageError` altyapıda (`infrastructure/postgres.py:54`); port'un yanına taşı veya ADR-0006'da karar olarak yaz
@@ -81,7 +83,7 @@ Son güncelleme: 5 Aralık 2026, Gün 4 kapandı.
 - Son `make check` (DB değişkenleri yokken): exit 0; 88 birim test geçti, 12 entegrasyon testi seçilmedi; kapsama %89,20; "Contracts: 2 kept, 0 broken."
 - Son `make test-integration` (`.env` ile, `exegesis_test`): 12 passed, exit 0. Değişkensiz: 12 ERROR (`EXEGESIS_TEST_DATABASE_URL is not set`), exit 2, atlama yok
 - CI adımlarının yerel karşılıkları (4 Aralık, `127ad87`): gitleaks 35 commit "no leaks found" exit 0; semgrep 151 kural, 0 bulgu, exit 0 (yalnızca `src`, testler atlandı); pip-audit "No known vulnerabilities found" exit 0
-- CI: #8 `d7e855d`, #9 `6c3ab20` (2 kept, 0 broken), #10 `2c1e505` (integration 12 passed), #11 `2370666`, #12 `2442f1e` (üç iş CPython 3.12.16), #13 `0a69be0`; altısı da success. Ayrıntı `day-04.md` "CI koşuları"
+- CI: #8 `d7e855d`, #9 `6c3ab20` (2 kept, 0 broken), #10 `2c1e505` (integration 12 passed), #11 `2370666`, #12 `2442f1e` (üç iş CPython 3.12.16), #13 `0a69be0`, #14 `9a6646e`; yedisi de success. Ayrıntı `day-04.md` "CI koşuları"
 - Gerçek ingest: 268 madde, 624 parça (4857: 137/291, 6502: 95/249, 6698: 36/84); ikinci koşu üçü de `skipped`; test koşusu `exegesis` veritabanını değiştirmedi (snapshot diff exit 0)
 - Bağımsız inceleme (reviewer ajanı, 5 Aralık, `e765ecd..0a69be0`): kritik 0, orta 3, küçük 8
 - Son eval sayıları: yok (Gün 7'de ilk ölçüm)
