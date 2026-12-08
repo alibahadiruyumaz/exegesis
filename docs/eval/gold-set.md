@@ -31,6 +31,7 @@ Her alan zorunludur (değeri yoksa `null` yazılır); tanınmayan alan hatadır.
 
 ## Kurallar
 Yükleyici şunları denetler ve ihlalde hata verir:
+- Bir JSON nesnesinde (iç nesneler dahil) aynı anahtar iki kez bulunmaz.
 - `answerable` `true` ise `expected` doludur, `false` ise boştur.
 - Cevaplanamaz soruda `reference_answer` `null`'dır.
 - `verified` ve cevaplanabilir soruda `reference_answer` doludur; `draft` soruda boş kalabilir.
