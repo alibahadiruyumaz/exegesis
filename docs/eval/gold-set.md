@@ -46,6 +46,8 @@ Kodla denetlenmeyen kurallar:
 
 `expected`'daki maddenin kanunda gerçekten bulunduğunu yükleyici denetlemez; bu, ayrıştırıcı çıktısına karşı ayrıca denetlenir.
 
+`fikra_no` kanunun resmî fıkra sayımıdır; 4857'de bent listesinden sonraki kapanış satırını ayrıştırıcı ayrı fıkra saydığı için ayrıştırıcı numarası kayabilir ve yukarıdaki varlık denetimi numaranın doğru metni gösterdiğini kanıtlamaz.
+
 ## Metrikler
 `k` getirilen **parça** sayısıdır (madde sayısı değil). Eşleşme `(kanun_no, madde_no)` düzeyindedir; `fikra_no` metriğe girmez. Bir parça birden çok maddeye ait olabilir.
 
