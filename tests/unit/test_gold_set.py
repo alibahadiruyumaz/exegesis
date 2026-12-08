@@ -216,3 +216,9 @@ def test_rejects_duplicate_json_key_and_names_the_line(
 
     with pytest.raises(GoldSetError, match=f"line 2: duplicate key '{key}'"):
         load_gold_set(path)
+
+
+def test_repository_gold_set_matches_the_schema() -> None:
+    path = Path(__file__).parents[2] / "eval" / "gold_set.jsonl"
+
+    assert load_gold_set(path)
