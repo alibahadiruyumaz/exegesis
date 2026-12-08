@@ -96,14 +96,14 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 ## 12. İzlenebilirlik tablosu (gün gün doldurulur)
 | Gereksinim | Test | Kod dosyası | Durum |
 | --- | --- | --- | --- |
-| FR-1 | `tests/integration/test_postgres_store.py`, `tests/unit/test_ingest_service.py`, `tests/unit/test_cli.py` | `ingestion/service.py`, `infrastructure/postgres.py`, `cli.py` | Kısmi (embedding yok, Gün 7) |
+| FR-1 | `tests/integration/test_postgres_store.py`, `tests/unit/test_ingest_service.py` (`test_writes_chunks_when_law_was_never_stored`, `test_rewrites_chunks_when_chunk_set_hash_differs`, `test_rewrites_chunks_when_text_hash_differs`, `test_updates_metadata_when_hashes_match_but_name_changed`, `test_skips_when_hashes_and_metadata_match`), `tests/unit/test_cli.py` | `ingestion/service.py`, `infrastructure/postgres.py`, `cli.py` | Kısmi (embedding yok, Gün 7) |
 | FR-2 | `tests/unit/test_parser.py`, `tests/unit/test_paragraphs.py`, `tests/unit/test_chunker.py`, `tests/unit/test_source.py`, `tests/integration/test_postgres_store.py` (`test_rewrites_chunks_when_text_unchanged_but_chunking_changes`) | `ingestion/parser.py`, `ingestion/paragraphs.py`, `ingestion/chunker.py`, `ingestion/source.py` | Kısmi (metaveri JOIN'i test edilmedi); `kanun_adi` ve `kaynak_tarihi` `laws` tablosunda, parçaya JOIN ile gelir (ADR-0006) |
 | FR-3 | | | |
 | FR-4 | | | |
 | FR-5 | | | |
 | FR-6 | | | |
 | FR-7 | | | |
-| FR-8 | | | |
+| FR-8 | `tests/unit/test_gold_set.py`, `tests/unit/test_retrieval_metrics.py`, `tests/unit/test_retrieval_eval.py`, `tests/unit/test_retriever_port.py` | `evaluation/gold_set.py`, `evaluation/metrics.py`, `evaluation/retrieval_eval.py`, `retrieval/ports.py` | Kısmi (CLI, JSON/Markdown rapor ve gerçek retriever yok, Gün 7; altın sette `verified` soru yok, henüz ölçüm yapılmadı) |
 | FR-9 | | | |
 | FR-10 | `tests/unit/test_health.py` | `api/app.py` | Tamam |
 
