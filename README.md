@@ -28,6 +28,10 @@ Early development. There is no runnable code yet. The sections below describe wh
 - Multilingual support or a voice interface
 - Training or fine-tuning a language model
 
+## Known limitations
+
+- Administrative fines under article 77 of Law No. 6502: the table of amounts applied from 1 January 2026, printed after the articles, is not ingested. The article text still states other amounts, so the system may quote an amount that is out of date.
+
 ## Documentation
 
 Both documents are in Turkish.
