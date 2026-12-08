@@ -41,8 +41,11 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - (Gün 5) Hafta 1 kritik madde denetimi: `docs/audit/week-01.md` (7 Geçti, 3 Kısmi, 4 Bekliyor, 2 Uygulanamaz)
 - (Gün 6) 6502 md. 77 tutar tablosu: seçenek A (tablo dışarıda); ADR-0001 ve README ayrıca güncellenir
 - (Gün 6) Commit biçimi: Conventional Commits konu, boş satır, `Co-Authored-By` (değişikliği fiilen yazan modelin adı); `Claude-Session` satırı eklenmez
+- (Gün 6) Altın set: `verified` yalnızca Ali'nin resmî metne karşı kendi kontrolüyle verilir; model doğrulaması (ChatGPT, Claude) sayılmaz
+- (Gün 6) Altın sette `fikra_no` resmî fıkra sayımıdır (`docs/eval/gold-set.md`, `1baa2ac`)
 
 ## Sonraki günlerin ve tarihsiz açık işler
+- Gün 11'den (atıf) önce: 4857 fıkra numarası kayması. Bent listesinden sonraki kapanış satırı ayrı fıkra sayılıyor, sonraki numaralar kayıyor. Elle doğrulanan: md. 17 (`4857.txt` 167; 169'daki "dördüncü fıkra" tazminatı ayrıştırıcıda fıkra 5), md. 53 (424), md. 68 (515). Aday, doğrulanmadı: md. 2, 4, 7, 21, 29, 46, 99, 102, 107, 112, Ek 1. 6502 ve 6698 numaralı fıkra öneki taşıdığı için etkilenmiyor görünüyor (doğrulanmadı). ADR-0006 bunu bilinen sınır sayıyor ("düzeltilmez, atıf madde düzeyinde doğru kalır"); Recall ve MRR madde düzeyinde olduğu için etkilenmez. Açık kalan: altın sette resmî sayım kullanıldığı için fıkra düzeyinde bir karşılaştırma veya atıf yapılacaksa sınırın yeniden değerlendirilmesi
 - `infrastructure/postgres.py`: üç `except psycopg.Error` dalı hiçbir testte çalışmıyor (77-78 `apply_schema`, 90-91 `stored_hashes`, 139-140 `update_law_metadata`); birim %47, entegrasyon %84 (iki rapor ayrı)
 - ruff 0.17.6 format --check .md dosyalarını da sayıyor (31 py + 16 md = 47); Markdown'da neyi biçimlendirdiği doğrulanmadı. ruff format çalıştırılırsa doküman diff'i ayrıca kontrol edilir.
 - gitleaks `git` kipi 49 commit taradığını söylüyor, `rev-list` 50 (kök commit ayrıca tarandı, temiz); nedeni belirlenmedi (`week-01.md` Notlar)
@@ -63,7 +66,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - `README.md` kanun adları: Türkçe başlıklar dosyalarla doğrulandı; resmî İngilizce ad doğrulanamadı, açıklamalar "unofficial"
 
 ## Bilinen sorunlar ve sınırlar
-- Bugün boş geçen sözleşme kuralları: `evaluation`, `generation`, `retrieval` boş paket olduğu ve `src`'de uvicorn import'u olmadığı için bu kurallar şu an bir şey denetlemiyor
+- Bugün boş geçen sözleşme kuralları: `generation` boş paket olduğu ve `src`'de uvicorn import'u olmadığı için bu kurallar şu an bir şey denetlemiyor (`evaluation` ve `retrieval` Gün 6'da kod aldı)
 - Çok kanunlu ingest tek transaction değil: bir kanunda hata olursa önceki kanunlar yazılmış kalır (yeniden çalıştırmak güvenli; ADR-0006)
 - `exegesis ingest`'te `SourceError`, `ParseError`, `StorageError` dışındaki beklenmeyen hatalar traceback ile çıkar (kabul 41 ile ele alınacak)
 - `SourceError` mesajı dosya yolunu bilerek gösterir (`source.py:33, 35, 40, 55, 68, 70`); CLI stderr'i, istemci yanıtı değil
