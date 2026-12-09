@@ -19,6 +19,29 @@ class StoredHashes:
     chunk_set_hash: str
 
 
+EMBEDDING_DIMENSION = 1024
+"""Length of every embedding; matches ``embedding vector(1024)`` in schema.sql (ADR-0002)."""
+
+
+class Embedder(Protocol):
+    """Turns texts into vectors for similarity search (ADR-0002)."""
+
+    def embed(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
+        """Return one vector per text, in the order of ``texts``.
+
+        - No texts give an empty list.
+        - Every vector has ``EMBEDDING_DIMENSION`` finite components and unit
+          L2 norm (within 1e-5, which leaves room for float32 output; the real
+          deviation is measured in the adapter step and the bound is tightened if
+          needed), so cosine similarity is the dot product and matches pgvector's
+          ``<=>``.
+        - The same text always gives the same vector, and a text's vector does
+          not depend on the other texts in the call.
+        - Empty or whitespace-only text is allowed and still gives a unit vector.
+        """
+        ...
+
+
 class StorageError(RuntimeError):
     """The store cannot be used. The message never carries connection details."""
 
