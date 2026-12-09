@@ -27,3 +27,13 @@ Bu ADR'nin embedding bölümü Gün 7'de yazıldı. Hibrit arama (FTS + vektör 
 - İlk kurulumda yaklaşık 2,3 GB indirilir; kesin boyut her indirme öncesi dosya ve kaynak ile Ali'ye söylenir, onay alınır.
 - CPU'da gömme süresi bilinmiyor; ölçüm sonucuna göre ADR güncellenir.
 - Hibrit arama kararı (FTS yapılandırması, RRF parametresi) bu ADR'de henüz yoktur.
+
+## Embedder portu (ek, 9 Aralık 2026)
+Model adaptöründen önce, parçaları ve soruyu gömen kodun bağlanacağı arayüz kayda geçti. Adaptör (bge-m3), bağımlılık ve model indirme bu ekte yok; ADR `Proposed` kalır.
+- Yer: `Embedder` ve `EMBEDDING_DIMENSION` (1024) `ingestion/ports.py`'dedir. Katman sırasında `ingestion` en alttadır; parçaları gömen indeksleme ve soruyu gömen `retrieval` onu aşağı doğru import eder. Port `retrieval`'da olsaydı `ingestion` onu import edemezdi. Yeni bir `embedding` katmanı reddedildi: tek bir `Protocol` için katman listesini ve ADR-0006'yı değiştirmek gerekirdi.
+- İmza: `embed(texts: Sequence[str]) -> list[tuple[float, ...]]`. Tek metot; bge-m3 yoğun gömmede soru ve belge için ayrı önek gerektirmez. Ayrım gerekirse adaptör adımında eklenir.
+- Sözleşme: girdi sırası korunur; boş girdi boş liste; her vektör 1024 sonlu bileşen ve birim L2 normu, sapma en çok 1e-5 (float32 çıktıya pay bırakır; gerçek sapma adaptör adımında ölçülür ve gerekirse sınır sıkılaştırılır); aynı metin aynı vektör; bir metnin vektörü aynı çağrıdaki diğer metinlere bağlı değil (gerçek modelde dolgu yüzünden tolerans içinde, adaptör adımında sınanır); boş ve boşluk metni yasak değil, yine birim vektör.
+- Boyut sabiti ile şema ayrışmasın diye `test_dimension_matches_the_schema_column` `schema.sql`'de `vector(1024)` kalıbını arar. `chunks_fixed` sütunu adaptör adımında ayrıca sınanır.
+- Test dublörü: `tests/fake_embedder.py`, kelime torbası + özellik karması (sha256, `hash()` değil: `PYTHONHASHSEED` ile değişir). Kelime paylaşan metinler yakın çıkar; sonraki retriever testleri sıralamayı modelsiz doğrular. Port'u uygulayan bellek içi sınıftır, çağrı kaydı tutmaz (ADR-0006 "Test dublörleri").
+- Sınır: `mypy` yalnızca `src`'yi denetler; fake'in port'a uyumu tip denetiminden değil testlerden gelir.
+- Mutasyon kanıtı: `docs/handoff/day-07.md` (gün kapanışında yazılır).
