@@ -1,3 +1,4 @@
+import dataclasses
 import json
 import math
 import os
@@ -10,6 +11,7 @@ from pathlib import Path
 import pytest
 from fake_embedder import FakeEmbedder
 
+from exegesis.infrastructure.bge_m3 import BgeM3Embedder
 from exegesis.ingestion.ports import EMBEDDING_DIMENSION, EMBEDDING_NORM_TOLERANCE, Embedder
 
 TESTS_DIR = Path(__file__).resolve().parents[1]
@@ -40,6 +42,14 @@ def embedder(request: pytest.FixtureRequest) -> Embedder:
     if request.param == "bge-m3":
         embedder: Embedder = request.getfixturevalue("bge_m3_embedder")
         return embedder
+    return FakeEmbedder()
+
+
+@pytest.fixture(params=["fake", "bge-m3"])
+def identity_embedder(request: pytest.FixtureRequest) -> Embedder:
+    """Reading the identity never loads the model, so bge-m3 needs no ``model`` mark here."""
+    if request.param == "bge-m3":
+        return BgeM3Embedder()
     return FakeEmbedder()
 
 
@@ -115,6 +125,45 @@ def test_whitespace_only_text_still_gives_a_unit_vector(embedder: Embedder) -> N
     for vector in embedder.embed(["", "   \n\t"]):
         assert all(math.isfinite(x) for x in vector)
         assert math.isclose(norm(vector), 1.0, abs_tol=EMBEDDING_NORM_TOLERANCE)
+
+
+# Identity contract: the model and revision behind the vectors (ADR-0002).
+# Only the before/after test embeds, so only its bge-m3 case needs the model.
+
+
+def test_identity_has_a_model_and_a_revision(identity_embedder: Embedder) -> None:
+    identity = identity_embedder.identity
+
+    assert isinstance(identity.model, str)
+    assert identity.model
+    assert isinstance(identity.revision, str)
+    assert identity.revision
+
+
+def test_identity_is_the_same_on_every_read(identity_embedder: Embedder) -> None:
+    first = identity_embedder.identity
+    second = identity_embedder.identity
+
+    assert first == second
+
+
+def test_identity_cannot_be_changed(identity_embedder: Embedder) -> None:
+    # setattr with a variable name: mypy rejects these assignments at compile time;
+    # this test checks the run-time behaviour.
+    field, attribute = "model", "identity"
+
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        setattr(identity_embedder.identity, field, "another-model")
+    with pytest.raises(AttributeError):
+        setattr(identity_embedder, attribute, identity_embedder.identity)
+
+
+def test_identity_is_the_same_before_and_after_embedding(embedder: Embedder) -> None:
+    before = embedder.identity
+
+    embedder.embed(TEXTS)
+
+    assert embedder.identity == before
 
 
 # FakeEmbedder specifics: it must be deterministic and carry a little meaning.

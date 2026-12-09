@@ -19,6 +19,7 @@ from typing import Any
 import pytest
 
 from exegesis.infrastructure.bge_m3 import (
+    MODEL_ID,
     REVISION,
     BgeM3Embedder,
     _load,
@@ -286,6 +287,37 @@ def test_load_arguments_pin_revision_and_keep_loading_safe() -> None:
 
 def test_revision_is_the_one_recorded_in_adr_0002() -> None:
     assert REVISION in ADR.read_text(encoding="utf-8")
+
+
+# Identity
+
+
+def test_identity_is_the_pinned_model_and_revision() -> None:
+    identity = BgeM3Embedder().identity
+
+    assert identity.model == MODEL_ID
+    assert identity.revision == REVISION
+
+
+def test_reading_the_identity_does_not_load_the_model() -> None:
+    embedder = BgeM3Embedder()
+
+    identity = embedder.identity
+
+    assert identity.model
+    assert embedder._model is None
+
+
+def test_identity_revision_is_the_one_the_model_loads_with(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    embedder = BgeM3Embedder()
+    # The stand-in loads only the revision the identity names; like every stand-in
+    # here it keeps no call record (acceptance 17).
+    loader = StubLoader(cached_revision=embedder.identity.revision)
+    install_libs(monkeypatch, loader, offline=True)
+
+    assert embedder.embed(["x"]) == [tuple(unit_row())]
 
 
 def test_loads_the_pinned_revision_from_the_local_cache(monkeypatch: pytest.MonkeyPatch) -> None:

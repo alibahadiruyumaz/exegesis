@@ -9,11 +9,15 @@ import hashlib
 import math
 from collections.abc import Sequence
 
-from exegesis.ingestion.ports import EMBEDDING_DIMENSION
+from exegesis.ingestion.ports import EMBEDDING_DIMENSION, EmbeddingIdentity
 
 
 class FakeEmbedder:
     """Bag-of-words feature hashing, L2-normalized. Deterministic across processes."""
+
+    @property
+    def identity(self) -> EmbeddingIdentity:
+        return EmbeddingIdentity("fake-hash-embedder", "1")
 
     def embed(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
         return [self._embed_one(text) for text in texts]

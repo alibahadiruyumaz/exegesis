@@ -40,8 +40,28 @@ class EmbeddingError(RuntimeError):
     """
 
 
+@dataclass(frozen=True, slots=True)
+class EmbeddingIdentity:
+    """Which model and revision produced the vectors (ADR-0002).
+
+    It does not cover input transformation: if the text given to the model is
+    changed (for example a title is added), that needs its own version.
+    """
+
+    model: str
+    revision: str
+
+
 class Embedder(Protocol):
     """Turns texts into vectors for similarity search (ADR-0002)."""
+
+    @property
+    def identity(self) -> EmbeddingIdentity:
+        """The model and revision behind the vectors; read-only.
+
+        Reading it never loads the model.
+        """
+        ...
 
     def embed(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
         """Return one vector per text, in the order of ``texts``.

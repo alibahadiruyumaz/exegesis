@@ -32,6 +32,7 @@ from exegesis.ingestion.ports import (
     EMBEDDING_DIMENSION,
     EMBEDDING_NORM_TOLERANCE,
     EmbeddingError,
+    EmbeddingIdentity,
 )
 
 logger = logging.getLogger(__name__)
@@ -126,6 +127,10 @@ class BgeM3Embedder:
     def __init__(self, batch_size: int = DEFAULT_BATCH_SIZE) -> None:
         self._batch_size = batch_size
         self._model: Any = None
+
+    @property
+    def identity(self) -> EmbeddingIdentity:
+        return EmbeddingIdentity(MODEL_ID, REVISION)
 
     def embed(self, texts: Sequence[str]) -> list[tuple[float, ...]]:
         if not texts:
