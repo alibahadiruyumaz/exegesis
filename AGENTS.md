@@ -41,6 +41,7 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 - LLM anahtarı yalnızca `EXEGESIS_LLM_API_KEY` adıyla `.env` dosyasındadır. Sistem ortamına `ANTHROPIC_API_KEY` koyma (Claude Code abonelik yerine API ücreti keser).
 - Kullanıcı girdisi sistem talimatından ayrı tutulur, uzunluk sınırı ve rate limit uygulanır, çıktılar arayüzde kaçışlanır.
 - Loglarda kişisel veri ve anahtar maskelenir.
+- Ortam değişkenlerine yalnızca ad bakılır (`Get-ChildItem Env: | Select-Object -ExpandProperty Name`); değerler asla yazdırılmaz, `env`, `printenv` veya değer gösteren `grep` çalıştırılmaz.
 
 ## Yapılmayacaklar (non-goals)
 Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok dilli destek. Ayrıntı: `spec.md` bölüm 3.
