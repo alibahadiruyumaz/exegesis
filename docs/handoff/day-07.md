@@ -78,9 +78,36 @@ M6 mentor denetiminde istendi; M6b ve M7 uygulayan tarafından eklendi. M6/M6b 1
 - `mutate.py` (mutasyon betiği)
 - `check.txt` (`make check` tam çıktısı)
 
+## Bağımlılık ve model
+Commit'ler (hepsi yerel `main`'de, push edilmedi; `Co-Authored-By: Claude Sonnet 5.5`):
+
+| Hash | Mesaj |
+| --- | --- |
+| `2b83551` | `build: add embedding dependency group` (`pyproject.toml`, `uv.lock`, `AGENTS.md`) |
+| `759f870` | `docs: record embedding dependency verification` (ADR-0002 "Bağımlılık ve güvenli yükleme" eki) |
+| `6e12ecd` | `docs: record bge-m3 model files` (ADR-0002 "Model dosyaları" eki) |
+| `b092f25` | `docs: forbid printing environment variable values` (`AGENTS.md` Güvenlik kuralları) |
+
+- `embedding` grubu yerelde kurulu: `torch 2.15.0+cpu`, `torch.version.cuda is None`, `.venv` ~941 MB. Düz `uv sync` grubu kaldırır (`--dry-run`: 29 paket); `uv run` ve `make` kaldırmaz. Not `AGENTS.md` Komutlar bölümünde.
+- `make check` (`2b83551` öncesi, DB değişkenleri yokken): son satır `229 passed, 14 deselected in 3.17s`, exit 0; "Contracts: 2 kept, 0 broken."; mypy "Success: no issues found in 23 source files".
+- bge-m3 dosyaları (10 dosya, 2 293 315 801 bayt, revizyon `5617a9f`, MIT) indirildi; üç LFS dosya SHA-256 ile, yedi küçük dosya git blob SHA-1 ile doğrulandı. Ayrıntı: ADR-0002 "Model dosyaları" eki. Model henüz içe aktarılmadı, adaptör yok.
+- `pip-audit` (`uv export --locked --only-group embedding`): "No known vulnerabilities found". Sınır: Linux'a özgü paketlerin dışa aktarılan listede kapsanıp kapsanmadığı (işaret davranışı) doğrulanmadı.
+- httpx2 notu (Pydantic beyanı, asıl projeden teyit yok, zaten `dev` grubunda, `huggingface-hub` ister): ADR-0002 "Bağımlılık ve güvenli yükleme" eki.
+
+### Güvenlik olayı (değer yazılmaz)
+- Ortam değişkeni kontrolü sırasında bir Hugging Face token'ının değeri araç çıktısına (oturum kaydına) basıldı. Değer hiçbir dosyaya, diff'e veya commit'e girmedi: `git grep`, `git grep --cached`, `git log --all -G` ve çalışma ağacı taraması (98 dosya) boş çıktı. Token indirmede kullanılmadı (`env -u` ile ortamdan çıkarıldı).
+- Durum: token'ın iptali ve ortam değişkeninin silinmesi bekleniyor (Ali ele alıyor; doğrulanmadı).
+- Önlem: `AGENTS.md` Güvenlik kurallarına ortam değişkeni değeri yazdırma yasağı eklendi (`b092f25`).
+
+### Geçici dosyalar (gün kapanışında silinecek)
+- `%TEMP%` altında: `sync_out.txt`, `check_out.txt`, `check_c1.txt`, `hf_dl.txt`, `audit-embedding.txt`, `audit_out.txt` (komut çıktıları; yerel kullanıcı yolu içerebilir, repoya girmez).
+
 ## Açık (Gün 7 kalanı)
-- bge-m3 adaptörü (ADR-0002, Proposed; indirme öncesi dosya, kaynak ve boyut Ali'ye söylenir, onay alınır)
+- bge-m3 adaptörü: `src/exegesis/infrastructure/bge_m3.py` (ADR-0002, Proposed). Kapılar: `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` tanımlıysa reddet, `HF_HUB_OFFLINE` import anında okunduğu için tembel import öncesi ayarla ve kapalı hata, `use_kernels` önlemi (`model_kwargs={"use_kernels": False}`, `USE_HUB_KERNELS=0`). `trust_remote_code=False` yükleme sonucu, normun gerçek sapması, dolgu toleransı ve gömme hızı ADR-0002'ye yazılır.
+- mypy override (`sentence_transformers.*`, `torch.*`) ve import-linter yasak listesi (`sentence_transformers`, `torch`, `transformers`, `huggingface_hub`).
 - `chunks_fixed` tablosu ve yazımı (ADR-0006 eki)
 - `PgVectorRetriever`
 - eval komutu
 - ilk ölçüm (baseline A, 15 dev; kabul 56)
+- `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit)
+- Token iptali ve ortam değişkeninin silinmesinin doğrulanması
