@@ -73,3 +73,28 @@ Adaptör (bge-m3) kodundan önce `embedding` bağımlılık grubu eklendi ve do�
 ### Kalan açık
 - `trust_remote_code=False` ile gerçek yükleme sonucu, normun gerçek sapması, dolgu toleransı ve gömme hızı adaptör adımında eklenir.
 - Düz `uv sync` kurulu `embedding` grubunu kaldırır (`--dry-run` ile doğrulandı); not `AGENTS.md` Komutlar bölümündedir.
+
+## Model dosyaları (ek, 9 Aralık 2026)
+bge-m3 dosyaları indirildi ve doğrulandı. Model henüz içe aktarılmadı; adaptör yazılmadı. ADR `Proposed` kalır.
+- Kaynak ve revizyon: `BAAI/bge-m3`, `5617a9f61b028005a4858fdac845db406aefb181` (API yanıtındaki `sha` ile aynı). Lisans MIT, `gated=False`, `private=False`. Dosya listesi, boyutlar ve özetler https://huggingface.co/api/models/BAAI/bge-m3/tree/5617a9f61b028005a4858fdac845db406aefb181?recursive=true adresinden, 9 Aralık 2026'da okundu.
+- İndirilen 10 dosya, toplam 2 293 315 801 bayt:
+
+| Dosya | Bayt | Özet |
+| --- | --- | --- |
+| `pytorch_model.bin` | 2271145830 | SHA-256 `b5e0ce3470abf5ef3831aa1bd5553b486803e83251590ab7ff35a117cf6aad38` |
+| `tokenizer.json` | 17098108 | SHA-256 `21106b6d7dab2952c1d496fb21d5dc9db75c28ed361a05f5020bbba27810dd08` |
+| `sentencepiece.bpe.model` | 5069051 | SHA-256 `cfc8146abe2a0488e9e2a0c56de7952f7c11ab059eca145a0a727afce0db2865` |
+| `config.json` | 687 | git blob SHA-1 `e6eda1c72da8f9dc30fdd9b69c73d35af3b7a7ad` |
+| `tokenizer_config.json` | 444 | git blob SHA-1 `dc69ac559dcba2694012009aaa108c614541789a` |
+| `special_tokens_map.json` | 964 | git blob SHA-1 `b1879d702821e753ffe4245048eee415d54a9385` |
+| `modules.json` | 349 | git blob SHA-1 `952a9b81c0bfd99800fabf352f69c7ccd46c5e43` |
+| `sentence_bert_config.json` | 54 | git blob SHA-1 `0140ba1eac83a3c9b857d64baba91969d988624b` |
+| `config_sentence_transformers.json` | 123 | git blob SHA-1 `1fba91c78a6c8e17227058ab6d4d3acb5d8630a9` |
+| `1_Pooling/config.json` | 191 | git blob SHA-1 `9bd85925f325e25246d94c4918dc02ab98f2a1b7` |
+
+- Doğrulama: üç LFS dosyanın SHA-256 değeri `Get-FileHash` ile, yedi küçük dosyanın git blob SHA-1 değeri `git hash-object` ile API'deki değerlerle karşılaştırıldı; hepsi eşleşti. `snapshots/` altındaki dizin adı revizyon özetiyle aynıdır ve snapshot toplamı 2 293 315 801 bayttır. API küçük dosyalar için SHA-256 vermediği için onlarda git blob SHA-1 kullanıldı.
+- İndirme komutu (konumsal dosya adları, `--include` yok, `HF_HUB_OFFLINE` tanımsız): `hf download BAAI/bge-m3 pytorch_model.bin config.json tokenizer.json tokenizer_config.json special_tokens_map.json sentencepiece.bpe.model modules.json sentence_bert_config.json config_sentence_transformers.json 1_Pooling/config.json --revision 5617a9f61b028005a4858fdac845db406aefb181`. Önce `--dry-run` ile 10 dosya ve boyutlar doğrulandı. Önlem olarak `--include` konumsal adlarla karıştırılmadı (varken konumsal adların yok sayılıp pytorch_model.bin'in atlanabileceği olasılığı doğrulanmadı).
+- İndirilmeyenler: `onnx/` (ikinci ağırlık kopyası, 2 266 820 608 bayt), `colbert_linear.pt`, `sparse_linear.pt`, `imgs/`, `long.jpg`, `README.md`. Yoğun gömme için gerekmezler.
+- Hedef: Hugging Face varsayılan önbelleği (`HF_HOME`, `HF_HUB_CACHE` ve `HUGGINGFACE_HUB_CACHE` tanımsız), repo dışında. Model, kullanıcı profilindeki `.cache/huggingface/hub/models--BAAI--bge-m3` altındadır.
+- Sembolik bağlantı yok: Windows'ta Geliştirici Modu kapalı olduğu için `huggingface_hub` dosyaları kopya olarak tuttu ve uyarı verdi (`HF_HUB_DISABLE_SYMLINKS_WARNING` ile susturulur). Çift kopya oluşmadı: önbellek toplamı snapshot'tan yalnızca 5 107 bayt fazladır. Yükleme etkilenmez.
+- Pickle notu: `pytorch_model.bin` pickle biçimlidir. Özet eşleşmesi dosyanın Hugging Face'teki dosyayla aynı olduğunu gösterir, güvenli olduğunu göstermez. Güvenlik "Bağımlılık ve güvenli yükleme" ekindeki koşullara dayanır (`torch>=2.6.0`, `weights_only` varsayılanı, `trust_remote_code=False`).
