@@ -1,10 +1,10 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 9 Aralık 2026, Gün 7 açılışı (`7ea719d` itibarıyla). Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 9 Aralık 2026, Gün 7 (altın set 25 soru verified). Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
 ## Şu an
-- Gün: 7 (ölçüm öncesi soru genişletme), 9 Aralık. Gün 6 tamamlandı: 15 soru `verified` (9 dev, 6 test), ölçüm yapılmadı; CI #17 (`c195e7d`) success. Ayrıntı: `docs/handoff/day-06.md`.
-- Repo: `origin/main` = `c195e7d`; sonrasındaki commit'ler push bekliyor (Ali GitHub Desktop'tan iter).
+- Gün: 7 (soru genişletme tamam; baseline A ve ilk ölçüm sırada), 9 Aralık. Gün 6 tamamlandı: 15 soru `verified` (9 dev, 6 test), ölçüm yapılmadı; CI #17 (`c195e7d`) success. Ayrıntı: `docs/handoff/day-06.md`.
+- Repo: push'u Ali GitHub Desktop'tan yapar; yerel `main` `origin/main`'den önde olabilir. Güncel durum: `git status -sb`.
 - Claude Code: kullanımda (masaüstü uygulaması)
 - Veritabanı: `exegesis-db-1` (pgvector 0.8.7, PostgreSQL 18) yalnızca `127.0.0.1:5432`; volume `exegesis_pgdata`; veritabanları `exegesis` (ingest) ve `exegesis_test` (testler)
 
@@ -17,8 +17,8 @@ Son güncelleme: 9 Aralık 2026, Gün 7 açılışı (`7ea719d` itibarıyla). Ay
 
 ## Açık işler (bu hafta)
 - Karpathy kurallarının (`~/.claude/CLAUDE.md`) oturum davranışına etkisi Gün 5–9 (7–11 Aralık) gözlenecek; çakışma görülürse kaldırılır.
-- **Gün 7:** ölçümden önce 6 yeni dev sorusu yazılıp doğrulanacak (ilk ölçüm 15 dev); ayrıca 4 yeni test sorusu yazılıp doğrulanacak (ROADMAP: Gün 7 sonunda 25 soru). Test seti Gün 16'ya kadar ölçümde kullanılmaz.
-- Gün 7–8 konuları ADR-0006 Sonuçlar'da: başlığın embedding girdisine eklenmesi (Gün 7), şema göçü (Gün 7), 1500'ü aşan 10 parça (Gün 8), FR-2 metaveri JOIN testi (Hafta 2)
+- **Gün 7:** altın set 25 soru `verified` (dev 15, test 10; `c50ea57`). Kalan: baseline A ve ilk ölçüm (15 dev). Test seti Gün 16'ya kadar ölçümde kullanılmaz.
+- Gün 8 ve sonrası konuları ADR-0006'da: başlığın embedding girdisine eklenmesi (Gün 8, B ile ölçülür), 1500'ü aşan 10 parça (Gün 8), FR-2 metaveri JOIN testi (Hafta 2). Sabit parçalar için şema kararı verildi: ayrı `chunks_fixed` tablosu (ADR-0006 eki).
 - Gün 0'dan kalan: LLM API anahtarı ve bütçe kararı
 - Gün 13 ve sonrasına ertelenen ve tarihsiz maddeler: `docs/status-ek.md`. Gün 7, 8, 13, 15, 17, 18, 19 açılışında okunur.
 
@@ -33,4 +33,4 @@ Son güncelleme: 9 Aralık 2026, Gün 7 açılışı (`7ea719d` itibarıyla). Ay
 - Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 ve 56 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-01.md`. Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 7 (`ROADMAP.md`): 6 yeni dev sorusunun yazılıp doğrulanması → baseline A (sabit bölme + vektör) → ilk Recall@5 ve MRR; altın set 25 soru; kabul 56; anlat testi "Embedding ve cosine benzerlik, Recall@k".
+Gün 7 (`ROADMAP.md`): baseline A (sabit bölme + vektör) → ilk Recall@5 ve MRR; kabul 56; anlat testi "Embedding ve cosine benzerlik, Recall@k".

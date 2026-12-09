@@ -24,7 +24,7 @@ Sabit boy parçalama (eval'deki A yapılandırması, baseline; `ROADMAP.md` Gün
 
 ## Sonuçlar
 - Başlık değişimini kanun düzeyindeki `text_sha256` yakalar ve o kanun baştan ingest edilir; madde düzeyinde `metin_hash` ile atlama başlık değişimini kaçırır.
-- Gün 7'de başlık embedding'e katılırsa `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır (ADR-0006).
+- Gün 8'de başlık embedding'e katılırsa `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır (ADR-0006).
 - Ek ve Geçici maddeler son bölümü devralır; devralınan bölüm adı biçimseldir.
 - Dipnot rakamlarının metinde kalması embedding, tam metin araması ve hash'te gürültüdür.
 - Ayrıştırıcı kaynağın biçimine bağlıdır: başlık ayıklama (en çok 120 karakterlik, noktalamasız satır) ve metin sonu kalıbı tahmine dayanır; yeni indirmede satır muhasebesi yeniden yapılmalıdır.

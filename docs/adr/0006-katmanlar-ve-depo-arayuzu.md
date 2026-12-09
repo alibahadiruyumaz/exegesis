@@ -16,7 +16,7 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 ### Port ve adaptör
 - Port: `ChunkStore` (`typing.Protocol`, `ingestion/ports.py`); metotlar `stored_hashes`, `replace_law`, `update_law_metadata`; dönüş verisi `StoredHashes`; hata türü `StorageError` (aynı dosyada).
 - Adaptör: `PostgresChunkStore` (`infrastructure/postgres.py`), psycopg 3. Bağlantı autocommit; yazan metotlar kendi `conn.transaction()` bloğundadır, hata olursa o kanunun eski parçaları ve `laws` satırı değişmeden kalır.
-- Şema `infrastructure/schema.sql`'dedir ve her çalıştırmada uygulanır (`CREATE ... IF NOT EXISTS`). `chunks` tekilliği `UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)`; `embedding vector(1024)` Gün 7'ye kadar NULL.
+- Şema `infrastructure/schema.sql`'dedir ve her çalıştırmada uygulanır (`CREATE ... IF NOT EXISTS`). `chunks` tekilliği `UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)`; `embedding vector(1024)` Gün 8'e kadar (B ile) NULL.
 - Kanun düzeyindeki metaveri (`kanun_adi`, `resmi_gazete_tarihi`, `kaynak_tarihi`) yalnızca `laws` tablosunda tutulur; parça satırında kopyası yoktur, okurken `kanun_no` üzerinden JOIN ile gelir.
 - Tüm sorgular sabit SQL + ayrı değer demetiyle çalışır (`%s`); ruff `S608` açıktır.
 
@@ -60,7 +60,14 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - Kendi port'larımız (`ChunkStore`) için bellek içi fake serbesttir: port'u gerçekten uygulayan, durumu tutan bir sınıf; test, çağrı sırasını değil sonuç durumunu doğrular.
 - Mock (çağrı kaydı ve doğrulaması) yalnızca LLM sağlayıcı sınırında kullanılır (`AGENTS.md` "Test kuralları").
 - `tests/unit/test_ingest_service.py:27`'deki `cast(ChunkStore, object())` fake veya mock değildir: depoya hiç dokunulmadığını doğrulayan bir nöbetçidir (herhangi bir erişim `AttributeError` ile testi düşürür), bu yüzden kurala aykırı değildir.
-- `ingest_law`'un üç karar dalı (`written`, `metadata_updated`, `skipped`) bugün yalnızca entegrasyon testlerinde çalışır; fake ile birim testleri Gün 6 açılışında yazılacak.
+- `ingest_law`'un üç karar dalı (`written`, `metadata_updated`, `skipped`) Gün 6'ya kadar yalnızca entegrasyon testlerinde çalışıyordu; fake ile birim testleri Gün 6'da yazıldı (`1b6a936`, `tests/unit/test_ingest_service.py`).
+
+### Sabit parçaların depolanması ve başlık konusu (ek, 9 Aralık 2026)
+- Karar: Sabit boy parçalar (A yapılandırması, baseline) `chunks` tablosuna yazılmaz; ayrı bir `chunks_fixed` tablosuna yazılır. `chunks` tablosuna, onun `UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)` kısıtına ve ingest'in idempotency koduna dokunulmaz. Tablo `CREATE TABLE IF NOT EXISTS` ile eklenir; göç aracı gerekmez. Sütunlar, pencere parametreleri ve atlama anahtarı uygulama değişikliğinde `schema.sql` ile birlikte belirlenir.
+- Gerekçe: Sabit boy bir parça birden çok maddeye değebilir (`RetrievedChunk.articles`; `docs/eval/gold-set.md` "Bilinen yanlılık"). `madde_no` ve `fikra_no` tek değerli sütunlardır ve bu yapıya sığmaz.
+- Reddedilen alternatif: `chunks.parcalama` sütunu (`'madde'`, `'sabit'`). Bu seçenek `ALTER TABLE` göçü, sabit parçada `madde_no`/`fikra_no` için NULL ve ek bir `sira` sütunu, tekillik kısıtının stratejiye göre kısmi indekslere bölünmesi ve atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması demektir; mevcut ingest kodunu ve entegrasyon testlerini etkiler. Kazancı (A ve B/C için tek tablo) küçüktür, çünkü iki yapılandırma için zaten ayrı retriever sorgusu gerekir.
+- Bedel: İki tablo ve iki retriever sorgusu.
+- Başlık: Madde başlığının embedding girdisine eklenmesi Gün 7'den Gün 8'e alındı ve B (madde bazlı + vektör) ile birlikte, başlıksız ve başlıklı, dev sette ölçülür. Gerekçe: konu bölünen madde bazlı parçalarla ilgilidir; A'ya başlık eklemek baseline'ın tanımını değiştirir ve A ile B'nin tek değişkende (parçalama) ayrılmasını bozar. Başlık eklenirse `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır (ADR-0001).
 
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
@@ -77,6 +84,6 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - Yeni bir alt paket veya modül eklendiğinde `exhaustive` gereği katman listesine eklenmesi gerekir; aksi halde `make arch` kırmızıdır.
 - Parçayı kanun metaverisiyle birlikte okuyan bir sorgu henüz yok (retrieval, `ROADMAP.md` Hafta 2); JOIN'in testi o sorguyla birlikte yazılacak.
 - Bilinen sınır: 4857'de önek olmadığından bentlerden sonra gelen kapanış satırı ayrı öğe olur ve sırayı kaydırabilir (Gün 4 betik sezgisiyle 10 madde; elle doğrulanmadı). Kaynakta doğru numarayı veren işaret yok; düzeltilmez, atıf madde düzeyinde doğru kalır.
-- Bölünen parçalarda madde başlığı ve numarası parça metninde yoktur; `Article` başlık tutmaz (`parser.py` `drop_heading`). Başlığın embedding girdisine eklenmesi Gün 7'de dev sette ölçülerek karara bağlanacak.
+- Bölünen parçalarda madde başlığı ve numarası parça metninde yoktur; `Article` başlık tutmaz (`parser.py` `drop_heading`). Başlığın embedding girdisine eklenmesi Gün 8'de, B ile birlikte dev sette ölçülerek karara bağlanacak (bkz. "Sabit parçaların depolanması ve başlık konusu").
 - 1500 karakteri aşan 10 parça var (tek fıkra uzun; 4857: 3, 6502: 5, 6698: 2; en uzun 6502 md. 3 fıkra 1, 3043 karakter). Fıkra altında bölme yok; Gün 8'de değerlendirilecek.
-- Açık konu (Gün 7): sabit boy (A) ve madde bazlı (B/C) parçalar aynı tabloda tutulacaksa `chunks.parcalama` sütunu (`'madde'`, `'sabit'`), sabit parçada `madde_no`/`fikra_no` NULL ve `sira` sütunu, stratejiye göre kısmi tekillik indeksleri, atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması gerekir. Bu bir şema göçüdür; alternatifi ayrı `chunks_fixed` tablosu. Gün 7'de bu ADR'ye ek veya yeni ADR ile karara bağlanır.
+- Açık konu (Gün 7, karara bağlandı): sabit boy (A) ve madde bazlı (B/C) parçalar aynı tabloda tutulacaksa `chunks.parcalama` sütunu (`'madde'`, `'sabit'`), sabit parçada `madde_no`/`fikra_no` NULL ve `sira` sütunu, stratejiye göre kısmi tekillik indeksleri, atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması gerekir. Bu bir şema göçüdür; alternatifi ayrı `chunks_fixed` tablosu. Karar verildi: ayrı `chunks_fixed` tablosu (bkz. "Sabit parçaların depolanması ve başlık konusu").
