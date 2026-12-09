@@ -1,8 +1,15 @@
 # Gün 7 (sürüyor)
 
-Durum: Gün 7 kapanmadı. Altın set 25 soru `verified` (dev 15, test 10; `c50ea57`). Sabit parçalayıcı (baseline A'nın parçalama kısmı) yazıldı; embedding, depolama, retriever ve ilk ölçüm sırada. Bu dosya `/clear` öncesi durum kaydıdır; gün kapanışında yeniden yazılır.
+Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
 
-## Bugünkü commit'ler (`c50ea57`'den `c201fb4`'e)
+**Çalışma ağacı temiz değil ve `make check` bilinçli kırmızı.** Commit edilmemiş, kırmızı başlangıç durumu (9 Aralık, (iii-b) testleri yazıldı, implementasyon yok). Bu dosyalar yalnızca yerel diskte, GitHub'da YOK:
+- `src/exegesis/ingestion/ports.py`: `EmbeddedChunk` iskeleti (`chunk`, `embedding`; doğrulama yok).
+- Yeni: `tests/embedder_doubles.py`, `tests/unit/test_embedded_chunk.py`.
+- Değişen: `tests/fake_fixed_chunk_store.py`, `tests/fixed_store_contract.py`, `tests/unit/test_fake_fixed_chunk_store.py`, `tests/unit/test_ingest_fixed_service.py`, `tests/integration/test_postgres_fixed_store.py`, `tests/integration/test_ingest_fixed.py`.
+- Birim kırmızı: 23 failed, 304 passed, 53 deselected (6 `DID NOT RAISE`, 17 `TypeError`: `ingest_fixed_law` henüz `embedder` almıyor). Entegrasyon kırmızısı henüz koşulmadı. Bu durum commit edilmez.
+- Sıradaki adım: entegrasyon kırmızısı (ayrı izinle), sonra implementasyon, `make check` (iki ortam), `make arch`, `make test-integration`, `make test-model` (12), mutasyon, commit onayı.
+
+## Bugünkü commit'ler (`0464add` (CI #28), `0233a7b` ve `6b63bd2` push'landı ve CI yeşil; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |
 | --- | --- |
 | `c50ea57` | `docs: verify day 7 gold set questions` |
@@ -10,112 +17,95 @@ Durum: Gün 7 kapanmadı. Altın set 25 soru `verified` (dev 15, test 10; `c50ea
 | `ad06526` | `docs: propose embedding model decision` |
 | `c1f3703` | `feat: add fixed-size chunker` |
 | `c201fb4` | `docs: record fixed chunker parameters` |
+| `6a8a06a`, `251e6f0` | `feat: add embedder port and deterministic fake`; `docs: record embedder port contract` |
+| `2b83551`, `759f870`, `6e12ecd`, `b092f25` | `build: add embedding dependency group`; dependency and model docs; `docs: forbid printing environment variable values` |
+| `de55b3a`, `efdffd2`, `48d0a7c`, `c82af85` | `feat: add bge-m3 embedder adapter`; adapter decisions; `perf: set measured bge-m3 batch size`; measurements |
+| `ad51d96`, `a61e0b5`, `e8c46d7` | `test: run embedder contract against bge-m3`; model test results; cleanup note |
+| `0464add` | `feat: store fixed-size chunks` |
+| `0233a7b` | `feat: ingest fixed-size chunks with --chunking fixed` |
+| `6b63bd2` | `feat: add embedding identity to the Embedder port` |
 
-Kaynak: `git log --oneline c50ea57^..c201fb4`.
+Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `0910c49`, `06a6105` dahildir.)
 
 ## Sabit parçalayıcı
-- Kod: `src/exegesis/ingestion/fixed_chunker.py` (`chunk_fixed`, `FixedChunk`); testler: `tests/unit/test_fixed_chunker.py` (45 test).
-- Parametreler (geçici, Gün 10'a kadar ayarlanmaz): `size` 1000, `overlap` 200. Tanım ve bilinen sınır ve yanlılık: `docs/adr/0001-madde-bazli-parcalama.md`, "Baseline A: sabit boy parçalama" (`c201fb4`).
+- Kod: `src/exegesis/ingestion/fixed_chunker.py` (`chunk_fixed`, `FixedChunk`, `fixed_chunk_set_hash`); testler `tests/unit/test_fixed_chunker.py`. Parametreler (geçici, Gün 10'a kadar ayarlanmaz): `size` 1000, `overlap` 200. Tanım ve bilinen sınır: `docs/adr/0001-madde-bazli-parcalama.md`, "Baseline A".
+- Plan dışı değişiklik (Ali onayladı, `c1f3703`): `_windows` içine ilerleme assert'i (`each window must start after the previous one`); M1b'de sonsuz döngüyü `AssertionError`'a çevirir. `python -O` ile devre dışı kalır; ilerlemeyi ayrı bir test de sınar.
 
-### Mutasyon kanıtı (klonda, repoya girmez)
-M0 (mutasyonsuz): 45 passed. Her satırda beklenen test düştü, M5 hariç.
-
+### Mutasyon kanıtı (klonda, repoya girmez; M0: 45 passed)
 | Mutasyon | Sonuç | Düşen test |
 | --- | --- | --- |
-| M1: sonraki başlangıç +1 karakter kaydırıldı | 2 failed | `test_cuts_at_the_last_space_and_overlaps_by_whole_words`, `test_lists_every_article_a_chunk_overlaps_in_document_order` |
-| M1b: ham başlangıç `end - overlap - 1` (ilerlemeyebilir) | 17 failed (`AssertionError`) | 6 eski test ve `test_every_chunk_starts_and_ends_after_the_previous_one`'in 11 kombinasyonu |
+| M1: sonraki başlangıç +1 | 2 failed | `..._overlaps_by_whole_words`, `..._in_document_order` |
+| M1b: ham başlangıç `end - overlap - 1` | 17 failed | 6 eski test ve ilerleme testinin 11 kombinasyonu |
 | M2: `a_start < end` yerine `<=` | 1 failed | `test_chunk_ending_exactly_at_article_start_excludes_that_article` |
-| M3: kelime başına çekme kaldırıldı | 5 failed | `..._overlaps_by_whole_words`, `test_chunks_start_and_end_on_word_boundaries`, `..._in_document_order`, `test_article_spanning_several_chunks_appears_in_each`, `test_multi_paragraph_article_maps_by_its_joined_span` |
-| M4: sert kesme kaldırıldı | 15 failed | `test_hard_cuts_a_word_longer_than_the_window_and_still_terminates`, `test_chunk_ending_exactly_at_article_start_...` ve ilerleme testinin 13 kombinasyonu |
-| M5: `a_end > start` yerine `>=` | 45 passed, yaşadı | Yok (eşdeğer, aşağıda) |
+| M3: kelime başına çekme kaldırıldı | 5 failed | sınır ve örtüşme testleri |
+| M4: sert kesme kaldırıldı | 15 failed | sert kesme testi ve ilerleme testinin 13 kombinasyonu |
+| M5: `a_end > start` yerine `>=` | 45 passed, yaşadı | Yok (eşdeğer: boş aralıklar `_join` filtresiyle atılır; filtreyi M7 korur) |
 | M6: sondaki boşluk koruması kaldırıldı | 1 failed | `test_ignores_trailing_whitespace_left_after_the_last_cut` |
-| M7: boş metinli madde filtresi (`_join`) kaldırıldı | 1 failed | `test_empty_text_article_is_never_listed` |
+| M7: boş metinli madde filtresi kaldırıldı | 1 failed | `test_empty_text_article_is_never_listed` |
 
-- M5 eşdeğer gerekçesi: boş aralıklar `_join` filtresiyle atıldığı için madde aralıkları boş değildir. Bir parçanın başlangıcı boş olmayan bir maddenin bitiş indeksine (`"\n"` ayırıcısı veya metin sonu) ancak parça bir boşlukta başlarsa denk gelir. `_next_start` başlangıcı boşluklardan sonraya kaydırır, bu yüzden olmaz. M5 yalnızca filtre sayesinde eşdeğerdir; filtreyi M7 korur. Filtre olmasaydı `>=` boş aralıkları farklı listelerdi.
-- M1b'nin ilk koşusu 30 sn zaman aşımına uğradı (paket sonsuz döngüde, düşen test adı yok). Aşağıdaki assert eklendikten sonra `AssertionError` ile düşüyor.
+## Embedder portu ve kimlik
+- `Embedder`, `EMBEDDING_DIMENSION` (1024), `EmbeddingError`, `EmbeddingIdentity(model, revision)` (frozen/slots) ve salt okunur `Embedder.identity` `src/exegesis/ingestion/ports.py`'de; `FakeEmbedder` `tests/fake_embedder.py`'de (sha256 kelime torbası, L2 normalize, sabit kimlik `fake-hash-embedder`/`1`).
+- Sözleşme: norm sapması en çok 1e-5 (bge-m3'te ölçülen en büyük 1,45e-7). Kimlik girdi dönüşümünü kapsamaz; Gün 8'de embedding girdisi (başlık) değişirse kimliğe girdi biçimi sürümü eklenir (ADR-0002 notu docs commit'inde).
+- `identity` bge-m3'te `(MODEL_ID, REVISION)`; okumak modeli yüklemez.
+- Embedder mutasyonları (M0 12 passed): normalizasyon, boyut 1023, ters sıra, `hash()`, boş kelime koruması, norm 1.0001 hepsi öldü; M6b (norm 1.000001, tolerans içi) yaşadı (sözleşme içinde, beklenen); `EMBEDDING_DIMENSION = 1023` şema testiyle öldü.
+- Kimlik mutasyonları (8/8 KILLED; `-m "not model"`, iki test dosyası): I1 yanlış revizyon, I2 yükleme (`self._model = object()` ile simüle), I3 her okumada farklı kimlik, I4 boş model, I5 `frozen=False`, I6 `embed` farklı revizyon yükler, I7/I8 property yerine düz öznitelik. I5/I7/I8 `DID NOT RAISE` (assertion sayılır), I6 "other exception" (`cannot load bge-m3`).
 
-### Doğrulama
-- `make check` (`c1f3703` kodu üzerinde, DB değişkenleri yokken): son satır `217 passed, 14 deselected in 2.73s`, exit 0. Toplam kapsama %94,97, `fixed_chunker.py` %100; "Contracts: 2 kept, 0 broken."; "62 files already formatted"; mypy "Success: no issues found in 23 source files".
-- `c201fb4` (yalnızca ADR eki) için `make check` çalıştırılmadı; kod değişmedi.
+## bge-m3 adaptörü ve model
+- Bağımlılık: `embedding` grubu (`uv sync --locked --group embedding`; `torch` CPU); düz `uv sync` grubu kaldırır (29 paket), `uv run` ve `make` kaldırmaz. `make check` ve CI bu grubu kurmaz. Model: 10 dosya, revizyon `5617a9f…`, MIT; SHA-256/blob doğrulaması ADR-0002 "Model dosyaları" ekinde.
+- Adaptör `src/exegesis/infrastructure/bge_m3.py`: yükleme kapıları (`TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`, `HF_HUB_OFFLINE`, `use_kernels=False`) kodda ve modelsiz testlerde; mutasyon 11/11 öldü. Kural: adaptörden önce `huggingface_hub` içe aktarılmaz.
+- Ölçümler (ADR-0002 "Adaptör ölçümleri"): tepe bellek 2,51 GiB; norm sapması en çok 1,45e-7; dolgu farkı en çok 6,53e-7; hız batch 1'de en yüksek: 2,26 parça/sn (64 sabit parça, batch 1, CPU); 356 sabit parça ≈ 2,6 dk, model yükleme 9–33 sn ek. `DEFAULT_BATCH_SIZE = 1`; `BATCH_TOLERANCE = 1e-5` (Ali).
+- Model testleri: `make test-model` 12 passed (38,88 sn; `.env` olmadan; model işaretli bge-m3 parametreleri ve `tests/model/`).
+- Sınır: `use_kernels=False`, `trust_remote_code=False`, `device="cpu"` yalnızca `_load_kwargs` eşitlik testiyle korunur.
 
-## Plan dışı değişiklik
-- `_windows` içine ilerleme assert'i eklendi: `assert following > start, "each window must start after the previous one"`.
-- Gerekçe: M1b. Başlangıç ilerlemezse döngü sonsuza kadar döner ve hiçbir test düşmez, yalnızca zaman aşımı olur. Assert, sonsuz döngüyü `AssertionError`'a çevirir. `python -O` ile devre dışı kalır; ilerlemeyi `test_every_chunk_starts_and_ends_after_the_previous_one` ayrıca sınar. Ali onayladı (assert dahil commit, `c1f3703`). ADR-0001 ekinde de yazılı.
+## Sabit parça depolama ve ingest
+- (i) `0464add`: `chunks_fixed`, `chunks_fixed_sets` tabloları (`schema.sql`, idempotent), `FixedChunkStore` portu, `PostgresFixedChunkStore`, bellek içi fake, sözleşme testleri. Mutasyon 11/11 öldü.
+- (ii) `0233a7b`: `exegesis ingest --chunking {article,fixed}` (varsayılan `article`); `fixed` = madde bazlı + sabit parçalar, ayrı transaction'larda; sabit yol düşerse o kanunun madde bazlı parçaları kalır, yeniden çalıştırmak güvenli; metin iki kez okunur (bilinçli tolerans); toplam satırına ek `total fixed_chunks=N`. Mutasyon 15/15 öldü (M0 67 passed, `docs/adr` klonda yoktu).
+- Doğrulama (kimlik commit'i `6b63bd2` içeriği, DB değişkenleri yokken): `make check` 308 passed, 46 deselected, kapsama %92,86, "Contracts: 2 kept, 0 broken.", 75 dosya biçimli, mypy 24 kaynak dosyada temiz. `.venv`'de çıkış kodu yakalanmadı (kanıt çıktı satırları); ci2-venv çıkış 0. `make test-integration` (`(ii)` çalışma ağacı, `exegesis_test`): 34 passed, `infrastructure/postgres.py` %87. CI #27 (`e8c46d7`) yeşil; `0464add` (CI #28), `0233a7b` ve `6b63bd2` CI yeşil.
 
-## Embedder portu
-- Commit'ler: `6a8a06a` (`feat: add embedder port and deterministic fake`), `251e6f0` (`docs: record embedder port contract`, ADR-0002 eki). `Co-Authored-By: Claude Sonnet 5.5`.
-- Kod: `Embedder` ve `EMBEDDING_DIMENSION` (1024) `src/exegesis/ingestion/ports.py`'de; `FakeEmbedder` `tests/fake_embedder.py`'de (sha256 ile kelime torbası, L2 normalize); testler `tests/unit/test_embedder.py` (12 test). bge-m3 adaptörü, bağımlılık ve model indirme yok.
-- Planda olmayan test: `test_every_component_is_finite` (sözleşmedeki "bileşenler sonlu" maddesi için; plan 11 test diyordu, 12 oldu). Mentor denetiminde kapsam içi kabul edildi.
-- Sözleşme toleransı: vektör normu 1'den en çok 1e-5 sapar. Bu değer ölçülmedi; float32 çıktıya pay bırakır. Gerçek sapma adaptör adımında ölçülür ve gerekirse sınır sıkılaştırılır. İlk taslaktaki "gerçek model daha sıkı sınırı karşılayamaz" ifadesi ölçülmemiş iddia olduğu için üç yerde (port docstring'i, test yorumu, ADR-0002 eki) bu anlama çevrildi.
-- Kırmızı kanıt: testler yazıldıktan sonra yalnızca `ModuleNotFoundError: No module named 'fake_embedder'` (collection hatası, exit 2). Gerçek kırmızıyı mutasyon tablosu verir.
-- `make check` (HEAD `251e6f0` ile aynı içerik, DB değişkenleri yokken): son satır `229 passed, 14 deselected in 3.06s`, exit 0 (önceki 217 + 12). "Contracts: 2 kept, 0 broken."; "65 files already formatted"; mypy "Success: no issues found in 23 source files"; `ingestion/ports.py` kapsama %100.
-- mypy sınırı: `mypy` yalnızca `src`'yi denetler; `FakeEmbedder`'ın `Embedder`'a uyumu tip denetiminden değil testlerden gelir.
+## (iii-b) planı (onaylı; implementasyon sırada)
+- `EmbeddedChunk(chunk, embedding)`: `__post_init__` boyut (1024) ve sonlu değer (NaN/inf) denetler, `EmbeddingError` fırlatır. `FixedChunkStore.replace_fixed_chunks(kanun_no, chunks: Sequence[EmbeddedChunk], state)`; kimliksiz durum `StorageError`.
+- `ingest_fixed_law(source, raw_dir, fixed_store, embedder)`: önce atla mı (model çağrılmaz), değilse tek `embed` çağrısı ve sayı denetimi, sonra veritabanı işlemi (gömme işlemden önce; yarım yazım yok). Atlama koşulu tüm durum eşitliği (hash, size, overlap, model, revision).
+- CLI: `EXIT_EMBEDDING_ERROR = 4`; `main(argv=None, embedder=None)` (gerçek `BgeM3Embedder` yalnızca `fixed` modunda ve tembel). `AGENTS.md`: çıkış 4, gömme, ölçülen süre.
+- Postgres: `%s::vector` metin biçimi (yeni bağımlılık yok); NaN/inf `EmbeddedChunk`'ta engellenir.
+- Testler: 19 yeni birim (327 passed beklenir), 7 yeni entegrasyon (41 beklenir), model 12 değişmez, toplam 380. Kırmızı durum yukarıda.
+- Mutantlar (hedef: hepsi beklenen testle öldürülür):
 
-### Mutasyon kanıtı (klonda, repoya girmez)
-M0 (mutasyonsuz): 12 passed. Klon HEAD `81ced64`'ten açıldı, üç dosya kopyalandı; her mutasyondan sonra dosya geri yazıldı, sonda klon yine 12 passed.
-
-| Mutasyon | Sonuç | Düşen test |
+| | Değişiklik | Öldürücü |
 | --- | --- | --- |
-| M1: normalizasyon kaldırıldı | 1 failed | `test_every_vector_has_unit_length` |
-| M2: vektör boyu 1023 | 1 failed | `test_every_vector_has_the_schema_dimension` |
-| M3: çıktı sırası ters | 3 failed | `test_returns_one_vector_per_text_in_input_order`, `test_vector_does_not_depend_on_other_texts_in_the_batch`, `test_texts_sharing_words_are_closer_than_unrelated_texts` |
-| M4: sha256 yerine `hash()` | 1 failed | `test_vector_is_the_same_in_a_process_with_another_hash_seed` |
-| M5: boş kelime koruması kaldırıldı | 1 failed | `test_whitespace_only_text_still_gives_a_unit_vector` |
-| M6: norm 1.0001 (tolerans dışı) | 2 failed | `test_every_vector_has_unit_length`, `test_whitespace_only_text_still_gives_a_unit_vector` |
-| M6b: norm 1.000001 (tolerans içi) | 12 passed, yaşadı | Yok (sözleşme içinde olduğu için beklenen) |
-| M7: `EMBEDDING_DIMENSION = 1023` | 1 failed | `test_dimension_matches_the_schema_column` |
+| E1 | atlama `embedding_revision`'ı yok sayar | `test_rewrites_when_the_embedding_revision_changed` |
+| E2 | atlama `embedding_model`'i yok sayar | `test_rewrites_when_the_embedding_model_changed` |
+| E3 | atlamadan önce gömer | `test_skips_without_calling_the_embedder_when_state_is_unchanged` |
+| E4 | durum kimliği `None` yazılır | `test_fixed_state_carries_the_embedder_identity` |
+| E5 | vektörler ters eşlenir | `test_stores_the_embedding_of_every_chunk_text_in_order` |
+| E6 | `article` modunda da gömücü çağrılır | `test_article_chunking_never_uses_the_embedder` |
+| E7 | mağaza gömmeyi yazmaz (Postgres; fake: E7f) | `test_embeddings_are_stored_with_their_chunks` |
+| E8 | servis sayı denetimini kaldırır (`strict=False`) | `test_rejects_a_wrong_number_of_vectors[fewer]`, `[more]` |
+| E9 | `EmbeddingError` çıkış 3'e eşlenir veya yutulur | `test_embedding_failure_exits_4_and_keeps_the_article_chunks` |
+| E10 | durum ve boş parçalar gömmeden önce yazılır | `test_embedding_failure_leaves_the_stored_chunks_untouched` |
+| E12 | `EmbeddedChunk` sonlu değer denetimini kaldırır | `test_rejects_a_non_finite_component[...]` |
+| E13 | `EmbeddedChunk` boyut denetimini kaldırır | `test_rejects_a_vector_of_the_wrong_length[...]` |
+| E14 | mağaza kimliksiz durumu kabul eder | `test_replace_without_an_embedding_identity_is_rejected` |
+| E15 | `EmbeddedChunk` doğru uzunluktaki vektörü reddeder | `test_accepts_a_vector_with_the_schema_dimension` ("other exception", mesaj `length`) |
 
-M6 mentor denetiminde istendi; M6b ve M7 uygulayan tarafından eklendi. M6/M6b 1e-5 sınırının iki yanını, M7 şema testinin gerçekten bir şey denetlediğini gösterir.
+- Entegrasyon mutantları `.env` ister (yalnızca `EXEGESIS_TEST_DATABASE_URL`); `_test` ile biten ve ana veritabanından farklı ad koruması, alt süreçlerden LLM anahtarı değişkeninin silinmesi, çıktıda URL taraması korunur.
+- Gerçek-model elle ingest (ayrı açık onayla): `exegesis` veritabanı, `data/sources.json` (4857, 6502, 6698), `data/raw/`; ~2,6 dk + yükleme.
 
-### Bu oturumun scratchpad kalemleri (silme gün kapanışında)
-- `exegesis-mut` (yeni mutasyon klonu, `81ced64`'ten; içinde `.venv` ve `.git` var)
-- `mutate_embedder.py` (mutasyon betiği)
-- `check.txt`, `check2.txt` (`make check` tam çıktıları; ikincisi ifade düzeltmesinden sonra)
-- Önceki oturumlardan kalan `exegesis-mut`, `mutate.py`, `check.txt` bu oturumdan erişilemez; aşağıdaki silme listesi onları kapsar. Başka oturum klasörlerinde de `mutate.py`, `mutation-clone` gibi kalemler var; gün kapanışında tek tek bakılır.
+## Docs commit'ine girecek notlar
+- ADR-0006 şema eki (`schema.sql` yorumu zorunlu kılıyor): iki tablo, `ON DELETE CASCADE`, `UNIQUE (kanun_no, sira)`, kimlik çifti `CHECK`; M5 iki katman (NOT NULL + test, test tek başına kanıtlanmadı); `test_replace_for_a_law_that_was_never_stored...` mutasyonla sınanmadı; okuma hatası kolları (`stored_hashes`, `stored_fixed_state`) test edilmiyor.
+- ADR-0002: kimlik girdi dönüşümünü kapsamaz (yukarıdaki not).
+- `REVISION` ve ADR'deki hash birlikte değişirse `test_revision_is_the_one_recorded_in_adr_0002` yakalamaz.
+- mypy yalnızca `src`'yi tarar; test dosyaları tip denetimi dışında (`FakeEmbedder`/fake mağaza uyumu testlerden gelir).
+- Mutasyon: M1/M8 aynı satırdan (`test_ingest_fixed.py:94`) düşer, M4/M15 aynı satırdan (`test_ingest_fixed_service.py:138`), testler ikisini ayırmaz; (ii) koşusu yalnızca dört test dosyasını çalıştırdı. I2 gerçek yükleme yerine simülasyon; `test_identity_is_the_same_before_and_after_embedding[bge-m3]` model işaretli olduğundan mutasyon kapsamı dışı (fake tarafı I3 ile sınandı). I7/I8 `DID NOT RAISE` kanıtının kaynağı. Mutasyon betiği ADR'yi okuyan testler kapsamdaysa `docs/adr`'yi klona kopyalamalı. Betik çıktısındaki yol bozulması (`Bahad?r`) yalnızca görüntü.
+- (iii-b) kırmızısında servis testleri assertion değil `TypeError` ile, fake sözleşme testleri geçerek düştü/geçti; fake'in gerçek kırmızısı Postgres tarafında.
+- Doğrulama notu: `.venv`'de `make check` çıkış kodu yakalanmadı.
 
-## Scratchpad silme listesi (silme gün kapanışında)
-- `exegesis-mut` (mutasyon klonu; içinde `.venv` ve `.git` var)
-- `mutate.py` (mutasyon betiği)
-- `check.txt` (`make check` tam çıktısı)
-- `clone2` (bge-m3 adaptörü mutasyon ve CI benzeri ortam klonu), `ci2-venv` (embedding grubu olmayan ortam), `mutate_bge.py` (mutasyon betiği), `test_bge_m3_model.py` (yazıldı, çalıştırılmadı; commit 3'te repoya taşınır, silinmeden önce taşı)
-- Silindi (9 Aralık, Ali izinli, tek seferlik; mutlak yol ve ReparsePoint kontrolüyle): oturum klasörlerinden `clone3`, `head-base`, `clone2`, `__pycache__`, `err.txt`, `err2.txt`, `out2.txt`, `mutate_model.py`, `test_bge_m3_model.py`, `mutate_bge.py`, `kernels_check.py`, `measure_tokens.py`, `adr.before`, `handoff.before`, `measure_bge.py.orig`, `measure_bge.py.run1`; `%TEMP%`'ten 11 komut çıktısı (hepsinin boyutu ve zamanı silmeden önce kayıtla uyuştu). Kalanlar: `ci2-venv`, `measure_bge.py` (ADR-0002 SHA-256 ile tanımlar), `bge_m3_measure` (ham ölçüm sonuçları).
-- `ci2-venv`'in `exegesis.pth` dosyası silinen `clone2`'ye bakıyordu; artık yalnızca `PYTHONPATH=<repo>\src` ile kullanılır.
-
-## Bağımlılık ve model
-Commit'ler (hepsi yerel `main`'de, push edilmedi; `Co-Authored-By: Claude Sonnet 5.5`):
-
-| Hash | Mesaj |
-| --- | --- |
-| `2b83551` | `build: add embedding dependency group` (`pyproject.toml`, `uv.lock`, `AGENTS.md`) |
-| `759f870` | `docs: record embedding dependency verification` (ADR-0002 "Bağımlılık ve güvenli yükleme" eki) |
-| `6e12ecd` | `docs: record bge-m3 model files` (ADR-0002 "Model dosyaları" eki) |
-| `b092f25` | `docs: forbid printing environment variable values` (`AGENTS.md` Güvenlik kuralları) |
-
-- `embedding` grubu yerelde kurulu: `torch 2.15.0+cpu`, `torch.version.cuda is None`, `.venv` ~941 MB. Düz `uv sync` grubu kaldırır (`--dry-run`: 29 paket); `uv run` ve `make` kaldırmaz. Not `AGENTS.md` Komutlar bölümünde.
-- `make check` (`2b83551` öncesi, DB değişkenleri yokken): son satır `229 passed, 14 deselected in 3.17s`, exit 0; "Contracts: 2 kept, 0 broken."; mypy "Success: no issues found in 23 source files".
-- bge-m3 dosyaları (10 dosya, 2 293 315 801 bayt, revizyon `5617a9f`, MIT) indirildi; üç LFS dosya SHA-256 ile, yedi küçük dosya git blob SHA-1 ile doğrulandı. Ayrıntı: ADR-0002 "Model dosyaları" eki. Model henüz içe aktarılmadı, adaptör yok.
-- `pip-audit` (`uv export --locked --only-group embedding`): "No known vulnerabilities found". Sınır: Linux'a özgü paketlerin dışa aktarılan listede kapsanıp kapsanmadığı (işaret davranışı) doğrulanmadı.
-- httpx2 notu (Pydantic beyanı, asıl projeden teyit yok, zaten `dev` grubunda, `huggingface-hub` ister): ADR-0002 "Bağımlılık ve güvenli yükleme" eki.
-
-### Güvenlik olayı (değer yazılmaz)
-- Ortam değişkeni kontrolü sırasında bir Hugging Face token'ının değeri araç çıktısına (oturum kaydına) basıldı. Değer hiçbir dosyaya, diff'e veya commit'e girmedi: `git grep`, `git grep --cached`, `git log --all -G` ve çalışma ağacı taraması (98 dosya) boş çıktı. Token indirmede kullanılmadı (`env -u` ile ortamdan çıkarıldı).
-- Durum: token'ın iptali ve ortam değişkeninin silinmesi bekleniyor (Ali ele alıyor; doğrulanmadı).
-- Önlem: `AGENTS.md` Güvenlik kurallarına ortam değişkeni değeri yazdırma yasağı eklendi (`b092f25`).
-
-### Geçici dosyalar (gün kapanışında silinecek)
-- `%TEMP%` altında: `sync_out.txt`, `check_out.txt`, `check_c1.txt`, `hf_dl.txt`, `audit-embedding.txt`, `audit_out.txt` (komut çıktıları; yerel kullanıcı yolu içerebilir, repoya girmez).
+## Güvenlik olayı (değer yazılmaz)
+- Ortam değişkeni kontrolü sırasında bir Hugging Face token'ının değeri araç çıktısına basıldı; dosyaya, diff'e veya commit'e girmedi (`git grep`, `git grep --cached`, `git log --all -G`, çalışma ağacı taraması boş). Token indirmede kullanılmadı.
+- Durum: Hugging Face token'ı Ali tarafından iptal edildi ve ortam değişkeni silindi (9 Aralık 2026); yeni PowerShell oturumunda Process, User ve Machine kapsamlarında `HF_` veya `HUGGING` adlı değişken yok (Ali'nin yerel kontrolü). Önlem: `AGENTS.md`'de ortam değişkeni değeri yazdırma yasağı (`b092f25`).
 
 ## Açık (Gün 7 kalanı)
-- bge-m3 adaptörü: kod ve modelsiz testler yazıldı (`de55b3a`, `feat: add bge-m3 embedder adapter`; `src/exegesis/infrastructure/bge_m3.py`, `tests/unit/test_bge_m3.py`; ADR-0002, Proposed). Kapılar (`TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`, `HF_HUB_OFFLINE` ayarlama sırası ve denetimi, `use_kernels=False`/`USE_HUB_KERNELS=0`) kodda ve modelsiz testlerle korunur; mutasyon kanıtı klonda 11 mutantla alındı (hepsi öldü). Gerçek model ölçümleri yapıldı (aşağıdaki "Gerçek model ölçümü" maddesi); model testleri `ad51d96`'da kapandı (`test: run embedder contract against bge-m3`; ayrıntı ADR-0002 "Model testleri ve tolerans" eki).
-- mypy override (`sentence_transformers.*`, `torch.*`, `transformers.*`, `huggingface_hub.*`; `follow_imports = "skip"`) ve import-linter yasak listesi (`sentence_transformers`, `torch`, `transformers`, `huggingface_hub`) yapıldı (`de55b3a`, `pyproject.toml`). CI benzeri ortamda (embedding grubu yok) `make check`, `lint-imports` ve `mypy` temiz (exit 0); `ci.yml` değişmedi.
-- Kural (eval/retriever): adaptörden önce `huggingface_hub` içe aktarılmaz; ilk `embed` çağrısı onu içe aktaran ilk yerdir, yoksa adaptör `HF_HUB_OFFLINE` nedeniyle yüklemeyi reddeder (ADR-0002 "Adaptör kararları" eki).
-- Bilinen sınır (adaptör testleri): `use_kernels=False` (M4), `trust_remote_code=False` ve `device="cpu"` yalnızca `_load_kwargs` eşitlik testiyle korunur; kütüphanenin bu argümanları gerçekten uyguladığı modelsiz sınanmaz.
-- Açık: `StubLoader(cached_revision=...)` taklidinin gerçek kütüphanenin çevrimdışı davranışını (yalnızca önbellekteki revizyon yüklenir, `local_files_only=True` ile) yansıtıp yansıtmadığı henüz sınanmadı; commit 3'te gerçek modelle (`test_load_fails_for_a_revision_that_is_not_cached`, `test_cached_snapshot_is_the_pinned_revision`) sınanacak.
-- Gerçek model ölçümü (9 Aralık; ayrıntı ve tablolar: ADR-0002 "Adaptör ölçümleri" eki; betik repoda değil, SHA-256 `643c7e84…793d`): model 10 dosyalık önbellekle `trust_remote_code=False`, `device="cpu"` ile yüklendi (`IncompleteSnapshotError` yok); tepe bellek 2,51 GiB; en uzun metin 738 belirteç (`max_seq_length` 8192, kesme yok); norm sapması en çok 1,45e-7; dolgu farkı en çok 6,53e-7; tekrarlanabilirlik ve adaptör karşılaştırması bitsel eşit; hız batch 1'de en yüksek (2,26 parça/sn, batch 32'de 1,77). Kararlar: `DEFAULT_BATCH_SIZE = 1` (kural sonucu, kanıtlanmış üstünlük değil), `EMBEDDING_NORM_TOLERANCE` 1e-5 kalır (1e-6 için pay 6,9 kat, 10 kat koşulu sağlanmadı), `BATCH_TOLERANCE = 6,53e-6` (commit 3'te eklenecek; ters sıra farkının ~1e-2 olduğu beklentisi ölçülmedi). `kernels` modülü yalnızca kütüphane içe aktarmasıyla yükleniyor; kullanım doğrulanmadı. Sınır: tek makine, tek koşu, 15 çift. İlk koşu plan süresi sınırında durdu (çıkış 2, ölçüm yok), ikincisi tamamlandı.
-- Commit 3 notu: `test_cached_snapshot_is_the_pinned_revision` `snapshot_download` yerine `try_to_load_from_cache` kullanmalı (`snapshot_download(local_files_only=True)` (allow_patterns olmadan) 10 dosyalık önbellekte `IncompleteSnapshotError` verir); scratchpad taslağında düzeltildi. `StubLoader.cached_revision` taklidinin gerçeği yansıtması hâlâ sınanmadı.
-- `chunks_fixed` tablosu ve yazımı (ADR-0006 eki)
-- `PgVectorRetriever`
-- eval komutu
-- ilk ölçüm (baseline A, 15 dev; kabul 56)
-- `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit)
-- Token iptali ve ortam değişkeninin silinmesinin doğrulanması
+- (iii-b): entegrasyon kırmızısı, implementasyon, kapılar, mutasyon, commit; gerçek-model elle ingest.
+- `PgVectorRetriever`, eval komutu, ilk ölçüm (baseline A, 15 dev; kabul 56; test seti Gün 16'ya kadar kullanılmaz).
+- Docs commit'i (yukarıdaki notlar, ADR-0006 şema eki, ADR-0002 notu).
+- `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit).
+- Gün kapanışı temizliği (Ali izniyle, mutlak yol ve ReparsePoint kontrolüyle): geçici mutasyon klonları ve betikleri, CI benzeri sanal ortam, ölçüm betiği ve ham ölçüm sonuçları, inceleme klasörü `C:\dev\inceleme`, geçici komut çıktıları. Ham mutasyon çıktıları Ali'ye yüklendikten sonra silinir.
