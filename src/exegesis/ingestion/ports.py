@@ -8,6 +8,7 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from exegesis.ingestion.fixed_chunker import FixedChunk
 from exegesis.ingestion.models import Chunk, LawSource
 
 
@@ -86,5 +87,38 @@ class ChunkStore(Protocol):
         row must still show the limit in use.
 
         Returns True if a value changed, False if the row already matched.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class StoredFixedState:
+    """How the stored fixed chunks of a law were made and embedded.
+
+    ``embedding_model`` and ``embedding_revision`` are both set or both None; a store
+    rejects a half-filled pair with ``StorageError``.
+    """
+
+    chunk_set_hash: str
+    size: int
+    overlap: int
+    embedding_model: str | None
+    embedding_revision: str | None
+
+
+class FixedChunkStore(Protocol):
+    """Persistent storage for the fixed-size chunks of a law (baseline A)."""
+
+    def stored_fixed_state(self, kanun_no: int) -> StoredFixedState | None:
+        """Return the state stored for the law, or None if it has none."""
+        ...
+
+    def replace_fixed_chunks(
+        self, kanun_no: int, chunks: Sequence[FixedChunk], state: StoredFixedState
+    ) -> None:
+        """Replace all fixed chunks and the state of the law, in one transaction.
+
+        The law row must already exist. If the write fails, nothing changes and
+        ``StorageError`` is raised.
         """
         ...

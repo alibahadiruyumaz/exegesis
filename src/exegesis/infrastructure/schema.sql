@@ -28,3 +28,34 @@ CREATE TABLE IF NOT EXISTS chunks (
     embedding  vector(1024),
     CONSTRAINT chunks_key UNIQUE NULLS NOT DISTINCT (kanun_no, madde_no, fikra_no)
 );
+
+-- Fixed-size chunks (baseline A, ADR-0006 appendix). A chunk can cover several
+-- articles; madde_nolar lists them in document order and is empty when the chunk
+-- touches no article. baslangic and bitis are half-open character offsets.
+-- embedding stays NULL until the fixed path embeds its chunks.
+CREATE TABLE IF NOT EXISTS chunks_fixed (
+    id          bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    kanun_no    integer  NOT NULL REFERENCES laws (kanun_no) ON DELETE CASCADE,
+    sira        integer  NOT NULL,
+    baslangic   integer  NOT NULL,
+    bitis       integer  NOT NULL,
+    metin       text     NOT NULL,
+    metin_hash  char(64) NOT NULL,
+    madde_nolar text[]   NOT NULL,
+    embedding   vector(1024),
+    CONSTRAINT chunks_fixed_key UNIQUE (kanun_no, sira)
+);
+
+-- One row per law that has fixed chunks: how they were made and embedded.
+-- Model and revision are both set or both NULL.
+CREATE TABLE IF NOT EXISTS chunks_fixed_sets (
+    kanun_no           integer     PRIMARY KEY REFERENCES laws (kanun_no) ON DELETE CASCADE,
+    chunk_set_hash     char(64)    NOT NULL,
+    chunk_size         integer     NOT NULL,
+    chunk_overlap      integer     NOT NULL,
+    embedding_model    text,
+    embedding_revision text,
+    ingested_at        timestamptz NOT NULL DEFAULT now(),
+    CONSTRAINT chunks_fixed_sets_identity
+        CHECK ((embedding_model IS NULL) = (embedding_revision IS NULL))
+);

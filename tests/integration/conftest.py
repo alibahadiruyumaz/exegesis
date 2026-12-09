@@ -23,7 +23,7 @@ from exegesis.infrastructure.postgres import apply_schema, connect
 from exegesis.ingestion.ports import StorageError
 
 _CURRENT_DATABASE = "SELECT current_database()"
-_TRUNCATE = "TRUNCATE laws, chunks RESTART IDENTITY CASCADE"
+_TRUNCATE = "TRUNCATE laws, chunks, chunks_fixed, chunks_fixed_sets RESTART IDENTITY CASCADE"
 
 
 # pytest.fail is always called outside the except block, so no earlier

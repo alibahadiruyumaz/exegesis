@@ -86,7 +86,9 @@ def test_every_vector_has_the_schema_dimension(embedder: Embedder) -> None:
 
 
 def test_dimension_matches_the_schema_column() -> None:
-    assert re.search(rf"\bvector\({EMBEDDING_DIMENSION}\)", SCHEMA.read_text(encoding="utf-8"))
+    # Two embedding columns (chunks and chunks_fixed): every vector(n) must match.
+    declared = re.findall(r"\bvector\((\d+)\)", SCHEMA.read_text(encoding="utf-8"))
+    assert declared == [str(EMBEDDING_DIMENSION)] * 2
 
 
 def test_every_vector_has_unit_length(embedder: Embedder) -> None:

@@ -1,4 +1,4 @@
-"""PostgreSQL implementation of the ingestion ``ChunkStore`` port.
+"""PostgreSQL implementation of the ingestion ``ChunkStore`` and ``FixedChunkStore`` ports.
 
 Every statement is a constant SQL string; values are always passed separately
 as parameters (``%s``), never formatted into the SQL text (acceptance 33).
@@ -15,8 +15,9 @@ from importlib.resources import files
 
 import psycopg
 
+from exegesis.ingestion.fixed_chunker import FixedChunk
 from exegesis.ingestion.models import Chunk, LawSource
-from exegesis.ingestion.ports import StorageError, StoredHashes
+from exegesis.ingestion.ports import StorageError, StoredFixedState, StoredHashes
 
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
@@ -139,3 +140,91 @@ class PostgresChunkStore:
         except psycopg.Error as error:
             raise StorageError(f"cannot update law {source.kanun_no} ({_failure(error)})") from None
         return cur.rowcount == 1
+
+
+_SELECT_FIXED_STATE = """
+SELECT chunk_set_hash, chunk_size, chunk_overlap, embedding_model, embedding_revision
+FROM chunks_fixed_sets WHERE kanun_no = %s
+"""
+
+_UPSERT_FIXED_STATE = """
+INSERT INTO chunks_fixed_sets (kanun_no, chunk_set_hash, chunk_size, chunk_overlap,
+                               embedding_model, embedding_revision, ingested_at)
+VALUES (%s, %s, %s, %s, %s, %s, now())
+ON CONFLICT (kanun_no) DO UPDATE SET
+    chunk_set_hash = EXCLUDED.chunk_set_hash,
+    chunk_size = EXCLUDED.chunk_size,
+    chunk_overlap = EXCLUDED.chunk_overlap,
+    embedding_model = EXCLUDED.embedding_model,
+    embedding_revision = EXCLUDED.embedding_revision,
+    ingested_at = now()
+"""
+
+_DELETE_FIXED_CHUNKS = "DELETE FROM chunks_fixed WHERE kanun_no = %s"
+
+_INSERT_FIXED_CHUNK = """
+INSERT INTO chunks_fixed (kanun_no, sira, baslangic, bitis, metin, metin_hash, madde_nolar)
+VALUES (%s, %s, %s, %s, %s, %s, %s)
+"""
+
+
+class PostgresFixedChunkStore:
+    """Stores fixed-size chunks in PostgreSQL; implements ``ingestion.ports.FixedChunkStore``."""
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+        self._conn = conn
+
+    def stored_fixed_state(self, kanun_no: int) -> StoredFixedState | None:
+        try:
+            row = self._conn.execute(_SELECT_FIXED_STATE, (kanun_no,)).fetchone()
+        except psycopg.Error as error:
+            raise StorageError(
+                f"cannot read fixed chunks of law {kanun_no} ({_failure(error)})"
+            ) from None
+        if row is None:
+            return None
+        model, revision = row[3], row[4]
+        return StoredFixedState(
+            chunk_set_hash=str(row[0]),
+            size=int(str(row[1])),
+            overlap=int(str(row[2])),
+            embedding_model=None if model is None else str(model),
+            embedding_revision=None if revision is None else str(revision),
+        )
+
+    def replace_fixed_chunks(
+        self, kanun_no: int, chunks: Sequence[FixedChunk], state: StoredFixedState
+    ) -> None:
+        try:
+            with self._conn.transaction(), self._conn.cursor() as cur:
+                cur.execute(
+                    _UPSERT_FIXED_STATE,
+                    (
+                        kanun_no,
+                        state.chunk_set_hash,
+                        state.size,
+                        state.overlap,
+                        state.embedding_model,
+                        state.embedding_revision,
+                    ),
+                )
+                cur.execute(_DELETE_FIXED_CHUNKS, (kanun_no,))
+                cur.executemany(
+                    _INSERT_FIXED_CHUNK,
+                    [
+                        (
+                            kanun_no,
+                            c.sira,
+                            c.start,
+                            c.end,
+                            c.metin,
+                            c.metin_hash,
+                            [madde_no for _, madde_no in c.articles],
+                        )
+                        for c in chunks
+                    ],
+                )
+        except psycopg.Error as error:
+            raise StorageError(
+                f"cannot write fixed chunks of law {kanun_no} ({_failure(error)})"
+            ) from None
