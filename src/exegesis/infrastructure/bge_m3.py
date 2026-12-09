@@ -38,8 +38,9 @@ logger = logging.getLogger(__name__)
 
 MODEL_ID = "BAAI/bge-m3"
 REVISION = "5617a9f61b028005a4858fdac845db406aefb181"
-DEFAULT_BATCH_SIZE = 16
-"""Provisional: the real value is measured in the adapter step (ADR-0002)."""
+DEFAULT_BATCH_SIZE = 1
+"""Measured on CPU (ADR-0002, "Adaptör ölçümleri"): batch 1 was the fastest and the
+smallest batch within 20 % of the fastest. Larger batches were not faster."""
 
 _WEIGHTS_ONLY_OVERRIDE = "TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD"
 _FALSE_VALUES = frozenset({"", "0", "false", "no", "n"})
