@@ -1,6 +1,6 @@
 # Gün 6 devir notu (8 Aralık 2026)
 
-Durum: hedefler karşılandı: 15 soru `verified` (9 dev, 6 test). Ölçüm yapılmadı. Kapanış `docs: close day 6` ile yapıldı. CI: push bekliyor; gün, push sonrası CI yeşil olunca tamamlanmış sayılır.
+Durum: hedefler karşılandı: 15 soru `verified` (9 dev, 6 test). Ölçüm yapılmadı. Kapanış `docs: close day 6` ile yapıldı. CI: run #17 (`c195e7d`) success; Gün 6 tamamlandı ("Gün 6 kapanış CI'ı" bölümü).
 
 ## ROADMAP Gün 6 hedefleri
 | Hedef | Durum |
@@ -45,7 +45,7 @@ Durum: hedefler karşılandı: 15 soru `verified` (9 dev, 6 test). Ölçüm yap�
 | `3d6b983` | `docs: verify gold set questions` |
 | (bu dosyanın commit'i) | `docs: close day 6` |
 
-Son `make check` (HEAD `3d6b983`, DB değişkenleri yokken): exit 0; 172 passed, 14 deselected; kapsama %94,39; "Contracts: 2 kept, 0 broken."; "59 files already formatted". Son kayıtlı `make test-integration` Gün 5'tendir (`f8a0575`); Gün 6 için kayıtlı koşu yok.
+Son `make check` (HEAD `3d6b983`, DB değişkenleri yokken): exit 0; 172 passed, 14 deselected; kapsama %94,39; "Contracts: 2 kept, 0 broken."; "59 files already formatted". Son kayıtlı `make test-integration` Gün 5'tendir (`f8a0575`); Gün 6 için yerel kayıtlı koşu yok (CI `integration` işi: "Gün 6 kapanış CI'ı" bölümü).
 
 ## Kabul maddeleri
 | No | Durum | Kanıt |
@@ -53,7 +53,7 @@ Son `make check` (HEAD `3d6b983`, DB değişkenleri yokken): exit 0; 172 passed,
 | 19 | Kısmi | `spec.md` §12 tablosu var; FR-1, FR-2, FR-8, FR-10 dolu (`1be0ff4`). FR-3–FR-7 ve FR-9 boş |
 | 56 | Kısmi | Recall@k ve reciprocal rank (`evaluation/metrics.py`, `4930be1`), koşucu (`evaluation/retrieval_eval.py`, `9b2bf93`), testleri `tests/unit/test_retrieval_metrics.py` ve `test_retrieval_eval.py`. Gerçek skor çıktısı yok: gerçek retriever yok, ölçüm yapılmadı |
 
-Kabul 4'ün yeniden değerlendirmesi: `docs/audit/week-01.md`.
+Kabul 4'ün yeniden değerlendirmesi: `docs/audit/week-01.md` (Kısmi → Geçti; kanıt CI #17, "Gün 6 kapanış CI'ı" bölümü).
 
 ## Karar dalı testlerinin mutasyon kanıtı (`1b6a936`, klonda)
 M0 (mutasyonsuz): 6 passed. M1–M5'in her birinde beklenen test düştü; `unexpected results: 0`, exit 0.
@@ -71,6 +71,18 @@ M0 (mutasyonsuz): 6 passed. M1–M5'in her birinde beklenen test düştü; `unex
 
 ## 6502 md. 77 (`f314083`)
 Seçenek A: tutar tablosu dışarıda. `docs/adr/0001-madde-bazli-parcalama.md` güncellendi, `README.md`'ye bilinen sınır yazıldı. Tutar sorusu dev sette cevaplanamaz (q013).
+
+## Gün 6 kapanış CI'ı
+| Run | Commit | Sonuç | Süre |
+| --- | --- | --- | --- |
+| #17 (`48048338661`) | `c195e7d` (`docs: close day 6`) | success | toplam 36s; `check` 17s, `security` 19s, `integration` 33s |
+
+- İşler: `check`, `security`, `integration` üçü de success.
+- `check` günlüğü: "172 passed, 14 deselected"; "Required test coverage of 70% reached. Total coverage: 94.39%"; "Contracts: 2 kept, 0 broken."; "59 files already formatted"; `tests/unit/test_ingest_service.py ......` (6 test, karar dalları, `1b6a936`).
+- `integration` günlüğü: "14 passed, 172 deselected".
+- `security` işinin günlüğü okunmadı; yalnızca sonucu (success) kaydedildi.
+
+Kaynak: `gh run list --limit 4`, `gh run view 48048338661 --json …` ve `gh run view 48048338661 --log` (9 Aralık; run 8 Aralık 11:17 UTC). Aynı anda yerel `origin/main` = `c195e7d`, push edilmemiş commit 0, çalışma ağacı temiz. Gün 6 tamamlandı.
 
 ## Gün 5 kapanış CI'ı
 | Run | Commit | Sonuç | Süre |
