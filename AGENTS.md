@@ -49,6 +49,7 @@ Agent/MCP, mobil istemci, hesap/giriş sistemi, hukuki tavsiye, içtihat, çok d
 Komutlar repo kökünde çalışır. `Makefile` yalnızca `uv run` komutlarını çağırır.
 
 - `uv sync --locked`: bağımlılıkları `uv.lock`'tan kurar, `dev` grubu dahil (kilit `pyproject.toml` ile uyumsuzsa hata verir).
+- `uv sync --locked --group embedding`: bge-m3 adaptörü için `sentence-transformers`, `transformers` ve `torch` kurar (Windows cp312 ~227 MB; CPU torch; `.venv` ~941 MB). `make check` ve CI bu grubu kurmaz. Dikkat: düz `uv sync` (grup bayrağı olmadan) kurulu `embedding` paketlerini kaldırır (29 paket, `--dry-run` ile doğrulandı); gruba ihtiyaç varsa her zaman `--group embedding` ekle. `uv run` ve `make` grubu kaldırmaz. Linux'ta bu grup CUDA paketleriyle ~2,9 GiB indirir; CI'da ve Linux makinelerde kurma.
 - `make check`: aşağıdaki altı hedefi sırayla çalıştırır, ilk hatada durur.
   - `make lint`: `ruff check .`
   - `make no-print`: `ruff check --select T20 src` (`print` yasağı)
