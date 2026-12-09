@@ -37,3 +37,39 @@ Model adaptöründen önce, parçaları ve soruyu gömen kodun bağlanacağı ar
 - Test dublörü: `tests/fake_embedder.py`, kelime torbası + özellik karması (sha256, `hash()` değil: `PYTHONHASHSEED` ile değişir). Kelime paylaşan metinler yakın çıkar; sonraki retriever testleri sıralamayı modelsiz doğrular. Port'u uygulayan bellek içi sınıftır, çağrı kaydı tutmaz (ADR-0006 "Test dublörleri").
 - Sınır: `mypy` yalnızca `src`'yi denetler; fake'in port'a uyumu tip denetiminden değil testlerden gelir.
 - Mutasyon kanıtı: `docs/handoff/day-07.md` (gün kapanışında yazılır).
+
+## Bağımlılık ve güvenli yükleme (ek, 9 Aralık 2026)
+Adaptör (bge-m3) kodundan önce `embedding` bağımlılık grubu eklendi ve doğrulandı. Adaptör ve model indirme bu ekte yok; ADR `Proposed` kalır. Bu ek kabul 3'ün (paket kaydı doğrulaması) kaydıdır. Tüm kaynaklar 9 Aralık 2026'da okundu.
+
+### Kilitlenen sürümler ve alt sınırlar
+- `uv.lock`: `sentence-transformers 6.3.0`, `transformers 5.27.0`, `torch 2.15.0` (Windows'ta `2.15.0+cpu`, `torch.version.cuda is None`), `huggingface-hub 2.6.0`, `safetensors 0.8.0`, `tokenizers 0.23.3`, `kernels 0.19.1`. Lock'a 48 paket eklendi, silinen satır 0 (`git diff uv.lock | grep -c '^-[^-]'` → 0).
+- `pyproject.toml` `[dependency-groups] embedding`: `sentence-transformers>=6.3.0`, `transformers>=5.27.0`, `torch>=2.6.0`. Grup `default-groups`'ta değildir.
+- `torch>=2.6.0` zorunludur. Gerekçe: CVE-2025-32434, torch 2.5.1 ve öncesinde `torch.load(weights_only=True)` ile uzaktan komut çalıştırmaya izin verir; 2.6.0'da düzeltildi (NVD: `endExcluding 2.6.0`, CVSS 9.3 CRITICAL GitHub / 9.8 NIST; GHSA-53q9-r3pm-6pq6: `< 2.6.0`, düzeltme 2.6.0). Kaynaklar: https://services.nvd.nist.gov/rest/json/cves/2.0?cveId=CVE-2025-32434 ve https://github.com/advisories/GHSA-53q9-r3pm-6pq6.
+- `transformers` 5.27.0 `requires_dist`'te torch'u saymaz (torch ayrı bir ek bağımlılık); `sentence-transformers` 6.3.0 yalnızca `torch>=2.2` ister. Çözücü 2.6 altını seçebileceği için alt sınır `pyproject.toml`'da açıkça yazılır.
+
+### Kurulu koddaki kanıt (`.venv\Lib\site-packages`)
+- `transformers/modeling_utils.py`: `:357-359` `if weights_only: check_torch_load_is_safe()`, `:365` `torch.load(..., weights_only=weights_only, ...)`, `:3965` `from_pretrained` imzasında `weights_only: bool = True`, `:4144` belgede "defaults to `True`".
+- `transformers/utils/import_utils.py:1807-1813`: `check_torch_load_is_safe()` torch 2.6 altında `ValueError` verir ve CVE-2025-32434'e bağlanır. Bu denetim `weights_only=False` verilirse atlanır; bu yüzden kodumuzda `weights_only` hiç yazılmaz, varsayılan kalır.
+- `sentence_transformers/base/modules/module.py:383`: tek `torch.load` çağrısı `weights_only=True`. `sentence_transformers` içinde `weights_only=False` veren satır yoktur; `transformers`'ın varsayılanını ezmez.
+- `torch/serialization.py:89-91` `_default_to_weights_only` (torch 2.6+ varsayılan `True`); `:1490-1504` `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` değişkeni, çağıran `weights_only` vermediyse varsayılanı `False`'a çevirebilir.
+- Kaynaklar (etiketli sürümler): https://raw.githubusercontent.com/pytorch/pytorch/v2.15.0/torch/serialization.py, https://raw.githubusercontent.com/huggingface/transformers/v5.27.0/src/transformers/modeling_utils.py, https://raw.githubusercontent.com/huggingface/sentence-transformers/v6.3.0/sentence_transformers/sentence_transformer/model.py (varsayılanlar: `trust_remote_code=False`, `revision=None`, `local_files_only=False`).
+
+### Adaptörün uyacağı güvenlik koşulları
+- `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` tanımlı ve doğru bir değerdeyse (`1`, `y`, `yes`, `true`; büyük/küçük harf fark etmez) adaptör yüklemeyi reddeder; model dosyasına dokunmaz. Birim testle sınanır (gerçek model gerekmez).
+- `trust_remote_code=False`, `weights_only` verilmez, `revision` kodda sabit, `local_files_only=True`. bge-m3 `config.json` (revizyon `5617a9f`) `auto_map` içermez ve mimari `XLMRobertaModel`'dir; `trust_remote_code=False` ile yüklenebilir görünür. Gerçek yükleme sonucu adaptör adımında bu ekin sonuna eklenir.
+- `HF_HUB_OFFLINE`, `huggingface_hub` içe aktarılırken bir kez okunur (`huggingface_hub` v2.6.0 `constants.py:194`: `HF_HUB_OFFLINE = _is_true(os.environ.get("HF_HUB_OFFLINE") or os.environ.get("TRANSFORMERS_OFFLINE"))`). Adaptör, tembel import'tan önce değişkeni `1` yapar ve içe aktarmadan sonra `huggingface_hub.constants.HF_HUB_OFFLINE`'in `True` olduğunu denetler; değilse kapalı hata verir (yüklemeyi reddeder, Hub'a çıkmaz).
+
+### kernels riski (varsayılan yolda açık)
+- `transformers` 5.27.0'da `from_pretrained` `use_kernels` almazsa `None` kalır, `USE_HUB_KERNELS` kapatılmamışsa (varsayılan açık) `kernels` kuruluyken `True` olur (`modeling_utils.py:4225`, `:4416-4424`; `integrations/hub_kernels.py:66-67`). `sentence-transformers` varsayılanda `use_kernels=False`'u `model_kwargs`'a yazmaz (`base/model.py:120`, `:210`, `:227-237`), yani varsayılan yükleme yolunda `kernels` etkindir.
+- Hafifletici: `models/xlm_roberta/modeling_xlm_roberta.py` ve `models/roberta/modeling_roberta.py` içinde (etiketli v5.27.0) "kernel" geçen satır yok; bge-m3 için kernelize edilecek işaretli katman beklenmez. Bu bir çıkarımdır, çalıştırılarak doğrulanmadı.
+- Önlem: adaptör `model_kwargs={"use_kernels": False}` verir ve yükleme öncesi `USE_HUB_KERNELS=0` ayarlar (`sentence_transformers/util/kernels.py:88` aynı değişkeni okur). Çevrimdışı yükleme testi bunu sınar.
+
+### Paket kaydı doğrulaması (kabul 3)
+- Yayıncı ve depo: PyPI JSON `info` ve `project_urls`, GitHub API depo sahipleri. `sentence-transformers`, `transformers`, `huggingface-hub`, `tokenizers`, `safetensors`, `kernels`, `hf-xet`: `huggingface` organizasyonu; `torch`: `pytorch/pytorch` (PyTorch Team, packages@pytorch.org). Diğer yeni paketler için PyPI project_urls alanları ve depo adları okundu; GitHub API ile depo sahibi yalnızca httpx2, hf-xet (xet-core), annotated-doc ve truststore için sorgulandı. İlk yükleme tarihleri 2006–2025 arasındadır.
+- `httpx2` ve `httpcore2` (lock'ta zaten vardı, `dev` grubunda `httpx2>=2.17`; `huggingface-hub 2.6.0` `httpx2<3,>=2.0.0` ister): PyPI maintainer "Pydantic Services Inc."; depo `pydantic/httpx2` (2026-05-11, organizasyon). README'ye göre "HTTPX2 is a continuation of ... HTTPX" ve Pydantic yönetimi devraldı. Bu Pydantic'in kendi beyanıdır; `encode/httpx` README'sinde `httpx2` geçmediği için asıl projeden teyit bulunamadı. Kaynak: https://raw.githubusercontent.com/pydantic/httpx2/main/README.md.
+- PyPI "Verified details" bölümü: `torch` ve `kernels` sayfalarında görünmedi (Ali elle baktı). Diğer paketler için otomatik okumada bölüm görünmedi ve elle bakılmadı: kontrol edilemedi.
+- `pip-audit` (2.10.1, `uv export --locked --only-group embedding --no-emit-project`, 68 paket satırı): "No known vulnerabilities found", exit 0. Sınır: dışa aktarılan listenin Linux'a özgü paketleri (CUDA vb.) kapsayıp kapsamadığı (işaret/marker davranışı) doğrulanmadı; "Windows çözümü temiz" denmez, "dışa aktarılan liste temiz" denir. `ci.yml`'e `--group embedding` eklenmesi ayrı bir commit olarak önerildi (henüz yapılmadı).
+
+### Kalan açık
+- `trust_remote_code=False` ile gerçek yükleme sonucu, normun gerçek sapması, dolgu toleransı ve gömme hızı adaptör adımında eklenir.
+- Düz `uv sync` kurulu `embedding` grubunu kaldırır (`--dry-run` ile doğrulandı); not `AGENTS.md` Komutlar bölümündedir.
