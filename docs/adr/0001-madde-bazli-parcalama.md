@@ -35,3 +35,15 @@ Sabit boy parçalama (eval'deki A yapılandırması, baseline; `ROADMAP.md` Gün
 
 ## Süreç notu
 Fixture biçimi maskeli inceleme çıktısından okunarak değil, gerçek satıra karşı evet/hayır kalıp yoklamasıyla belirlenir (6698 cetvel hatasının nedeni maskeli çıktının yanlış okunmasıydı).
+
+## Baseline A: sabit boy parçalama (ek, 9 Aralık 2026)
+Eval'deki A yapılandırmasının (sabit boy parçalama + vektör, `spec.md` bölüm 8) tanımı. Kod: `src/exegesis/ingestion/fixed_chunker.py` (`c1f3703`). Yukarıdaki madde bazlı karara dokunmaz; yalnızca karşılaştırma noktasını sabitler.
+- Parametreler: `size` = 1000 karakter, `overlap` = 200 karakter (`FIXED_CHUNK_SIZE`, `FIXED_CHUNK_OVERLAP`). Geçicidir; Gün 10'a kadar ayarlanmaz.
+- Girdi metni: bir kanunun her maddesinin fıkra blokları `"\n"` ile, maddeler de madde sırasıyla `"\n"` ile birleştirilir. Başlık ve madde numarası eklenmez; A ile B arasındaki tek fark parçalama olsun diye (ADR-0006 eki).
+- Pencere sonu: pencere içinde, pencereyi `overlap`'ten uzun bırakan son boşluk karakteri (`"\n"` dahil). Böyle bir boşluk yoksa (pencereden uzun, bölünmez bir kelime) `size`'da sert kesme yapılır.
+- Sonraki başlangıç: `end - overlap`'ten sonraki ilk kelime başı. Bu yüzden örtüşme en çok 200 karakterdir; kelime başına hizalama nedeniyle en uzun kelime kadar eksik olabilir. Tam 200 karakter bırakmak parçanın ilk kelimesini keserdi. Sert kesmeden sonra başlangıç kelime ortasında kalabilir.
+- Madde eşlemesi: her parça, metin aralığı yarı açık `[start, end)` ile örtüşen maddeleri belge sırasıyla listeler: `a_start < end and a_end > start`. Maddeler arasındaki `"\n"` hiçbir maddeye ait değildir. Boş metinli madde hiçbir parçada listelenmez.
+- Tip: `FixedChunk.articles`, `RetrievedChunk.articles` ile aynı tiptedir (`tuple[tuple[int, str], ...]`, `(kanun_no, madde_no)`).
+- İlerleme denetimi: `_windows` içindeki `assert following > start` her pencerenin öncekinden sonra başlamasını denetler; amacı sonsuz döngüyü ve sınırsız bellek büyümesini önlemektir. `python -O` ile assert devre dışı kalır; ilerlemeyi testler de sınar (`test_every_chunk_starts_and_ends_after_the_previous_one`).
+- Bilinen sınır: birleşik metin boş metinli bir maddeyle başlarsa ilk parça `"\n"` ile başlayabilir; ilk pencerenin başlangıcı 0'dır, baştaki boşluk atlanmaz.
+- Bilinen yanlılık: iki etki A'nın madde düzeyindeki Recall'ını şişirir. (1) Bir parça birden çok maddeye değebilir (`docs/eval/gold-set.md`, "Bilinen yanlılık"). (2) Örtüşme bölgesine düşen bir maddenin son kelimeleri bile maddeyi sonraki parçanın `articles` listesine ekler; madde iki parçada görünür. Eşik konmadı, çünkü eşik bir ayar olurdu. Sonuçlar yorumlanırken bu belirtilecek.
