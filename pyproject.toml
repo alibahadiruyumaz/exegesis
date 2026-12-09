@@ -59,6 +59,13 @@ python_version = "3.12"
 strict = true
 files = ["src"]
 
+# The embedding group is optional (ADR-0002) and CI does not install it. Skipping
+# these modules gives the same result with and without the group installed.
+[[tool.mypy.overrides]]
+module = ["sentence_transformers.*", "torch.*", "transformers.*", "huggingface_hub.*"]
+ignore_missing_imports = true
+follow_imports = "skip"
+
 # Layer contracts (acceptance 42, 43), checked by `make arch`.
 # cli and api are sibling composition roots; lower layers never import higher ones.
 # exhaustive: every direct child of exegesis (module or package) must be listed as a layer.
@@ -89,11 +96,22 @@ source_modules = [
     "exegesis.generation",
     "exegesis.evaluation",
 ]
-forbidden_modules = ["psycopg", "fastapi", "uvicorn"]
+forbidden_modules = [
+    "psycopg",
+    "fastapi",
+    "uvicorn",
+    "sentence_transformers",
+    "torch",
+    "transformers",
+    "huggingface_hub",
+]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 # Lets unit tests import the integration test guard: `from integration.db_guard import ...`.
 pythonpath = ["tests"]
 addopts = ["--strict-markers"]
-markers = ["integration: needs a real PostgreSQL"]
+markers = [
+    "integration: needs a real PostgreSQL",
+    "model: needs the embedding group and the local bge-m3 files (ADR-0002)",
+]

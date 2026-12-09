@@ -10,10 +10,8 @@ from pathlib import Path
 import pytest
 from fake_embedder import FakeEmbedder
 
-from exegesis.ingestion.ports import EMBEDDING_DIMENSION, Embedder
+from exegesis.ingestion.ports import EMBEDDING_DIMENSION, EMBEDDING_NORM_TOLERANCE, Embedder
 
-# Leaves room for float32 output; the real deviation is measured in the adapter step.
-NORM_TOLERANCE = 1e-5
 TESTS_DIR = Path(__file__).resolve().parents[1]
 SCHEMA = Path(__file__).resolve().parents[2] / "src" / "exegesis" / "infrastructure" / "schema.sql"
 
@@ -57,7 +55,7 @@ def test_dimension_matches_the_schema_column() -> None:
 
 def test_every_vector_has_unit_length(embedder: Embedder) -> None:
     for vector in embedder.embed(TEXTS):
-        assert math.isclose(norm(vector), 1.0, abs_tol=NORM_TOLERANCE)
+        assert math.isclose(norm(vector), 1.0, abs_tol=EMBEDDING_NORM_TOLERANCE)
 
 
 def test_every_component_is_finite(embedder: Embedder) -> None:
@@ -78,7 +76,7 @@ def test_vector_does_not_depend_on_other_texts_in_the_batch(embedder: Embedder) 
 def test_whitespace_only_text_still_gives_a_unit_vector(embedder: Embedder) -> None:
     for vector in embedder.embed(["", "   \n\t"]):
         assert all(math.isfinite(x) for x in vector)
-        assert math.isclose(norm(vector), 1.0, abs_tol=NORM_TOLERANCE)
+        assert math.isclose(norm(vector), 1.0, abs_tol=EMBEDDING_NORM_TOLERANCE)
 
 
 # FakeEmbedder specifics: it must be deterministic and carry a little meaning.
