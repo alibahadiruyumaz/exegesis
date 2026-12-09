@@ -78,6 +78,8 @@ M6 mentor denetiminde istendi; M6b ve M7 uygulayan tarafından eklendi. M6/M6b 1
 - `mutate.py` (mutasyon betiği)
 - `check.txt` (`make check` tam çıktısı)
 - `clone2` (bge-m3 adaptörü mutasyon ve CI benzeri ortam klonu), `ci2-venv` (embedding grubu olmayan ortam), `mutate_bge.py` (mutasyon betiği), `test_bge_m3_model.py` (yazıldı, çalıştırılmadı; commit 3'te repoya taşınır, silinmeden önce taşı)
+- Silindi (9 Aralık, Ali izinli, tek seferlik; mutlak yol ve ReparsePoint kontrolüyle): oturum klasörlerinden `clone3`, `head-base`, `clone2`, `__pycache__`, `err.txt`, `err2.txt`, `out2.txt`, `mutate_model.py`, `test_bge_m3_model.py`, `mutate_bge.py`, `kernels_check.py`, `measure_tokens.py`, `adr.before`, `handoff.before`, `measure_bge.py.orig`, `measure_bge.py.run1`; `%TEMP%`'ten 11 komut çıktısı (hepsinin boyutu ve zamanı silmeden önce kayıtla uyuştu). Kalanlar: `ci2-venv`, `measure_bge.py` (ADR-0002 SHA-256 ile tanımlar), `bge_m3_measure` (ham ölçüm sonuçları).
+- `ci2-venv`'in `exegesis.pth` dosyası silinen `clone2`'ye bakıyordu; artık yalnızca `PYTHONPATH=<repo>\src` ile kullanılır.
 
 ## Bağımlılık ve model
 Commit'ler (hepsi yerel `main`'de, push edilmedi; `Co-Authored-By: Claude Sonnet 5.5`):
