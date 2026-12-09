@@ -91,3 +91,33 @@ def test_exits_with_usage_error_when_command_missing(
 @pytest.fixture(autouse=True)
 def _log_errors(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
+
+
+def test_chunking_defaults_to_article() -> None:
+    assert cli._parser().parse_args(["ingest"]).chunking == "article"
+
+
+def test_rejects_an_unknown_chunking_mode_with_usage_error() -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["ingest", "--chunking", "semantic"])
+
+    assert stop.value.code == cli.EXIT_USAGE_ERROR
+
+
+def test_help_names_both_chunking_modes(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["ingest", "--help"])
+
+    assert stop.value.code == 0
+    help_text = capsys.readouterr().out
+    assert "--chunking" in help_text and "article" in help_text and "fixed" in help_text
+
+
+@pytest.mark.parametrize("mode", ["article", "fixed"])
+def test_accepts_both_chunking_modes_before_reading_the_database_url(
+    mode: str, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    monkeypatch.delenv(cli.DATABASE_URL_VARIABLE, raising=False)
+
+    assert cli.main(["ingest", "--chunking", mode]) == cli.EXIT_USAGE_ERROR
+    assert "error: EXEGESIS_DATABASE_URL is not set" in caplog.text

@@ -1,5 +1,6 @@
 """Fixed-size chunking of a whole law: baseline A of the eval (spec.md section 8)."""
 
+import json
 from collections.abc import Sequence
 from dataclasses import dataclass
 
@@ -68,6 +69,23 @@ def chunk_fixed(
         )
         for sira, (start, end) in enumerate(_windows(text, size, overlap))
     ]
+
+
+def fixed_chunk_set_hash(chunks: Sequence[FixedChunk]) -> str:
+    """Return a SHA-256 that changes when any window, its articles or its text changes.
+
+    Each chunk contributes one JSON line of (sira, start, end, article numbers,
+    metin_hash), in order. Ingest compares it to skip an unchanged law.
+    """
+    lines = (
+        json.dumps(
+            [c.sira, c.start, c.end, [madde_no for _, madde_no in c.articles], c.metin_hash],
+            ensure_ascii=False,
+            separators=(",", ":"),
+        )
+        for c in chunks
+    )
+    return text_hash("\n".join(lines))
 
 
 def _join(articles: Sequence[Article]) -> tuple[str, list[tuple[int, int, str]]]:

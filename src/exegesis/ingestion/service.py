@@ -6,9 +6,15 @@ from enum import StrEnum
 from pathlib import Path
 
 from exegesis.ingestion.chunker import CHUNK_CHAR_LIMIT, chunk_law, chunk_set_hash
+from exegesis.ingestion.fixed_chunker import (
+    FIXED_CHUNK_OVERLAP,
+    FIXED_CHUNK_SIZE,
+    chunk_fixed,
+    fixed_chunk_set_hash,
+)
 from exegesis.ingestion.models import LawSource
 from exegesis.ingestion.parser import parse_articles
-from exegesis.ingestion.ports import ChunkStore, StoredHashes
+from exegesis.ingestion.ports import ChunkStore, FixedChunkStore, StoredFixedState, StoredHashes
 from exegesis.ingestion.source import read_verified_text
 
 logger = logging.getLogger(__name__)
@@ -67,3 +73,45 @@ def ingest_law(
         status,
     )
     return IngestResult(source.kanun_no, len(articles), len(chunks), status)
+
+
+@dataclass(frozen=True, slots=True)
+class FixedIngestResult:
+    kanun_no: int
+    chunks: int
+    status: IngestStatus
+
+
+def ingest_fixed_law(
+    source: LawSource, raw_dir: Path, fixed_store: FixedChunkStore
+) -> FixedIngestResult:
+    """Store the law's fixed-size chunks unless the stored ones are unchanged.
+
+    The law row must already exist (``ingest_law`` writes it). The text is read and
+    parsed here again, on purpose: the two paths stay independent. Chunks are
+    rewritten when the stored state differs from the current one.
+    """
+    text = read_verified_text(source, raw_dir)
+    articles = parse_articles(
+        text,
+        kanun_no=source.kanun_no,
+        kanun_adi=source.kanun_adi,
+        resmi_gazete_tarihi=source.resmi_gazete_tarihi,
+    )
+    chunks = chunk_fixed(articles)
+    state = StoredFixedState(
+        chunk_set_hash=fixed_chunk_set_hash(chunks),
+        size=FIXED_CHUNK_SIZE,
+        overlap=FIXED_CHUNK_OVERLAP,
+        embedding_model=None,
+        embedding_revision=None,
+    )
+
+    if fixed_store.stored_fixed_state(source.kanun_no) == state:
+        status = IngestStatus.SKIPPED
+    else:
+        fixed_store.replace_fixed_chunks(source.kanun_no, chunks, state)
+        status = IngestStatus.WRITTEN
+
+    logger.info("law=%d fixed_chunks=%d status=%s", source.kanun_no, len(chunks), status)
+    return FixedIngestResult(source.kanun_no, len(chunks), status)

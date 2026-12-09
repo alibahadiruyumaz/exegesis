@@ -2,8 +2,8 @@
 
 ``exegesis ingest`` reads the source manifest, connects to PostgreSQL using the
 ``EXEGESIS_DATABASE_URL`` environment variable, applies the schema and ingests
-every law. Only this module builds the concrete store and hands it to the
-ingestion layer.
+every law. With ``--chunking fixed`` it also writes fixed-size chunks. Only this
+module builds the concrete stores and hands them to the ingestion layer.
 
 Output goes through ``logging`` to stderr. Exit codes:
 0 success; 1 manifest, text or parse error; 2 usage error or missing
@@ -17,15 +17,28 @@ import sys
 from collections.abc import Sequence
 from pathlib import Path
 
-from exegesis.infrastructure.postgres import PostgresChunkStore, apply_schema, connect
+from exegesis.infrastructure.postgres import (
+    PostgresChunkStore,
+    PostgresFixedChunkStore,
+    apply_schema,
+    connect,
+)
 from exegesis.ingestion.parser import ParseError
 from exegesis.ingestion.ports import StorageError
-from exegesis.ingestion.service import IngestResult, ingest_law
+from exegesis.ingestion.service import (
+    FixedIngestResult,
+    IngestResult,
+    ingest_fixed_law,
+    ingest_law,
+)
 from exegesis.ingestion.source import SourceError, load_manifest
 
 logger = logging.getLogger(__name__)
 
 DATABASE_URL_VARIABLE = "EXEGESIS_DATABASE_URL"
+
+CHUNKING_ARTICLE = "article"
+CHUNKING_FIXED = "fixed"
 
 EXIT_OK = 0
 EXIT_DATA_ERROR = 1
@@ -44,7 +57,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_USAGE_ERROR
 
     try:
-        results = _ingest(url, args.manifest, args.raw_dir)
+        results, fixed_results = _ingest(url, args.manifest, args.raw_dir, args.chunking)
     except (SourceError, ParseError) as error:
         logger.error("error: %s", error)
         return EXIT_DATA_ERROR
@@ -58,6 +71,8 @@ def main(argv: Sequence[str] | None = None) -> int:
         sum(result.articles for result in results),
         sum(result.chunks for result in results),
     )
+    if args.chunking == CHUNKING_FIXED:
+        logger.info("total fixed_chunks=%d", sum(result.chunks for result in fixed_results))
     return EXIT_OK
 
 
@@ -82,13 +97,33 @@ def _parser() -> argparse.ArgumentParser:
         help="folder of <kanun_no>.txt files, relative to the working directory "
         "(default: %(default)s)",
     )
+    ingest.add_argument(
+        "--chunking",
+        choices=[CHUNKING_ARTICLE, CHUNKING_FIXED],
+        default=CHUNKING_ARTICLE,
+        help="article: article chunks only; fixed: article chunks plus fixed-size chunks "
+        "(default: %(default)s)",
+    )
     return parser
 
 
-def _ingest(url: str, manifest: Path, raw_dir: Path) -> list[IngestResult]:
-    """Ingest every law in the manifest; the manifest is read before connecting."""
+def _ingest(
+    url: str, manifest: Path, raw_dir: Path, chunking: str
+) -> tuple[list[IngestResult], list[FixedIngestResult]]:
+    """Ingest every law in the manifest; the manifest is read before connecting.
+
+    With ``fixed`` each law gets its article chunks first (they write the ``laws``
+    row the fixed chunks refer to), then its fixed chunks, in separate transactions.
+    """
     sources = load_manifest(manifest)
     with connect(url) as conn:
         apply_schema(conn)
         store = PostgresChunkStore(conn)
-        return [ingest_law(source, raw_dir, store) for source in sources]
+        fixed_store = PostgresFixedChunkStore(conn)
+        results: list[IngestResult] = []
+        fixed_results: list[FixedIngestResult] = []
+        for source in sources:
+            results.append(ingest_law(source, raw_dir, store))
+            if chunking == CHUNKING_FIXED:
+                fixed_results.append(ingest_fixed_law(source, raw_dir, fixed_store))
+        return results, fixed_results

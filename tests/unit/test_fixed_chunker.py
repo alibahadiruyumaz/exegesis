@@ -5,7 +5,9 @@ import pytest
 from exegesis.ingestion.fixed_chunker import (
     FIXED_CHUNK_OVERLAP,
     FIXED_CHUNK_SIZE,
+    FixedChunk,
     chunk_fixed,
+    fixed_chunk_set_hash,
 )
 from exegesis.ingestion.models import Article
 from exegesis.ingestion.normalize import text_hash
@@ -205,3 +207,39 @@ def test_rejects_articles_of_different_laws() -> None:
     articles = [make_article("1", "aaa"), make_article("1", "bbb", kanun_no=1234)]
     with pytest.raises(ValueError, match="one law"):
         chunk_fixed(articles)
+
+
+def _hand_made_chunk(articles: tuple[tuple[int, str], ...]) -> FixedChunk:
+    return FixedChunk(
+        kanun_no=LAW,
+        sira=0,
+        start=0,
+        end=5,
+        metin="aaaaa",
+        metin_hash=text_hash("aaaaa"),
+        articles=articles,
+    )
+
+
+def test_fixed_chunk_set_hash_is_stable_for_the_same_chunks() -> None:
+    articles = [make_article("1", WORDS), make_article("2", WORDS)]
+
+    assert fixed_chunk_set_hash(chunk_fixed(articles, size=20, overlap=5)) == fixed_chunk_set_hash(
+        chunk_fixed(articles, size=20, overlap=5)
+    )
+
+
+def test_fixed_chunk_set_hash_changes_when_a_chunk_boundary_moves() -> None:
+    articles = [make_article("1", WORDS), make_article("2", WORDS)]
+    narrow = chunk_fixed(articles, size=20, overlap=5)
+    wide = chunk_fixed(articles, size=24, overlap=5)
+    assert [(c.start, c.end) for c in narrow] != [(c.start, c.end) for c in wide]
+
+    assert fixed_chunk_set_hash(narrow) != fixed_chunk_set_hash(wide)
+
+
+def test_fixed_chunk_set_hash_changes_when_the_articles_of_a_chunk_change() -> None:
+    one_article = [_hand_made_chunk(((LAW, "1"),))]
+    other_article = [_hand_made_chunk(((LAW, "2"),))]
+
+    assert fixed_chunk_set_hash(one_article) != fixed_chunk_set_hash(other_article)
