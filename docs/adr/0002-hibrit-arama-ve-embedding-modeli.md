@@ -105,3 +105,68 @@ Adaptör kodu (`infrastructure/bge_m3.py`) için kararlar ve bir kural. Ölçüm
 - `device="cpu"` sabittir. Gerekçe: `sentence_transformers` aygıtı kendisi seçer ve sırayla `cuda` (`:66`), `mps` (`:74`), `npu` (`:76`), `xpu` (`:78`), `hpu` (`:80-84`), `neuron` (`:85-88`) varsa onu kullanır, hiçbiri yoksa `cpu` döner (`util/environment.py:56-89`, `get_device_name`; kurulu sürümde). Aygıt seçimi makineye bağlı olur ve GPU çekirdekleri CPU'dan farklı kayan nokta sonuçları verebilir; bu ADR'nin ölçeceği norm sapması, dolgu toleransı ve gömme hızı yalnızca CPU için geçerli ve tekrarlanabilir olur. Kurulu torch CPU yapısıdır: `import torch; print(torch.__version__)` çıktısı `2.15.0+cpu`, `torch.version.cuda` `None` (9 Aralık 2026, yerel `.venv`).
 - Yükleme ortamı denetimi: `huggingface_hub.constants.HF_HUB_OFFLINE` içe aktarma sırasında bir kez okunur (`huggingface_hub/constants.py:194`, kurulu sürümde). Adaptör bunu `1` yapar, kütüphaneyi içe aktarır ve sabitin `True` olduğunu denetler; başka bir kod kütüphaneyi daha önce içe aktardıysa yüklemeyi reddeder.
 - Kural (eval ve retriever yolları): adaptörden önce hiçbir kod `huggingface_hub` içe aktarmaz; ilk `embed` çağrısı kütüphaneyi içe aktaran ilk yerdir. Aksi halde `HF_HUB_OFFLINE` sabiti `False` kalır ve adaptör yüklemeyi `EmbeddingError` ile reddeder (mesaj nedeni söyler: "huggingface_hub was imported before the adapter could set it"). Bu kural `eval` komutu ve `PgVectorRetriever` yazılırken geçerlidir; model testleri bu yüzden adaptörü ilk kullanan fikstüre bağlıdır.
+
+## Adaptör ölçümleri (ek, 9 Aralık 2026)
+Bu ek bge-m3 adaptörünün (`infrastructure/bge_m3.py`, `de55b3a`) gerçek modelle ilk ölçümlerini kaydeder. ADR `Proposed` kalır.
+
+### Yöntem
+- Ölçüm betiği repoda değildir (tek seferlik, oturumun geçici klasöründe). Betik SHA-256 ile tanımlanır: `643c7e84ba73460737400fb2b7d1eed68f08981d6c6c329aa76f63ce0003793d` (`measure_bge.py`). Betik modeli adaptörün kendisiyle yükler, yani adaptörün bütün koruma zinciri (kapı, `HF_HUB_OFFLINE=1`, `USE_HUB_KERNELS=0`, yerel dosya, sabit revizyon, `trust_remote_code=False`, `device="cpu"`) geçerlidir.
+- Komut: `uv run python -I measure_bge.py --stage model --out <dizin> --min-free-ram-gib 7.0`. `HUGGINGFACE_TOKEN` yalnızca çocuk sürecin ortamından çıkarıldı.
+- Veri: `data/raw/` altındaki üç kanun (özet doğrulaması geçti), `chunk_fixed` (1000/200) ile 356 sabit parça, `chunk_law` (≤1500 karakter) ile 624 madde bazlı parça, ve `dev` bölümünün 15 sorusu (yalnızca soru metni). Test bölümünden hiçbir şey okunmadı. Toplam 995 metin.
+- Parametreler: hız örneği 64 sabit parça (her k. parça), batch 1/4/8/16/32, her biri 3 tekrar, medyan raporlandı, bir ısınma. Norm ölçümü batch 16 ile 995 metin üzerinde. Dolgu ölçümü 15 soru ve 15 uzun (≥900 karakter) sabit parça çifti; her metin tek başına (batch 1) ile 2'li çift ve 30 metinlik karışık liste (batch 1/8/16/32) karşılaştırıldı.
+- Süre sınırları: ilk koşuda plan süresi sınırı 900 sn idi; 16 parçalık probe 2,12 parça/sn verdi, tahmin 1014 sn çıktı ve betik çıkış 2 ile durdu (hiçbir ölçüm çalışmadı, yükleme çalıştı). Sınırlar 1500/1800 sn'ye çıkarıldı (başka değişiklik yok), ikinci koşu çıkış 0 ile tamamlandı. Aşağıdaki sayılar ikinci koşudan.
+- Ortam: Python 3.12.10, torch 2.15.0 (CPU, `torch.version.cuda` `None`, 6 iş parçacığı), transformers 5.27.0, sentence-transformers 6.3.0, huggingface-hub 2.6.0, numpy 2.5.5. Koşu öncesi boş RAM 7,64 GiB (`GlobalMemoryStatusEx`).
+
+### Sonuçlar
+Yükleme ve bellek:
+
+| Ölçüm | Değer |
+| --- | --- |
+| Yükleme ve ilk gömme (ilk koşu, soğuk) | 33,16 sn |
+| Yükleme ve ilk gömme (ikinci koşu) | 9,47 sn (fark büyük olasılıkla dosya önbelleği; doğrulanmadı) |
+| Yükleme sonrası tepe çalışma kümesi | 1,855 GiB |
+| Koşu sonunda tepe çalışma kümesi | 2,51 GiB |
+| Modelin `max_seq_length` değeri | 8192 |
+| En uzun metin (995 metin, belirteç) | 738; 8192'yi aşan yok |
+| 10 dosyalık önbellekle yükleme | `IncompleteSnapshotError` çıkmadı, yükleme başarılı |
+
+Norm, dolgu, tekrarlanabilirlik, adaptör:
+
+| Ölçüm | Sonuç |
+| --- | --- |
+| Norm sapması, en büyük `\|‖v‖ − 1\|` (995 metin, float64'te hesaplandı) | 1,448e-7 (ortalama 4,41e-8); çıktı `float32`, 1024 boyut, hepsi sonlu |
+| Dolgu: en büyük bileşen farkı, tek başına ile karşılaştırma | çift (batch 2): 1,19e-7; karışık 30 metin batch 1: 0; batch 8, 16 ve 32: 6,53e-7 |
+| Dolgu: genel en büyük bileşen farkı | 6,53e-7 |
+| 1 − cos (tek başına ile karşılaştırma), en büyük mutlak / işaretli | mutlak 1,77e-7; işaretli en büyük 1,11e-7 (batch 1'de bileşen farkı 0 iken bile sıfır değil: normlar 1'den ~1e-7 sapıyor) |
+| Tekrarlanabilirlik (aynı 16 metin, 3 çağrı, batch 16) | bitsel eşit, fark 0,0 |
+| Adaptör çıktısı ile doğrudan `encode` (32 metin) | fark 0,0; tüm bileşenler Python `float` |
+
+Hız (64 sabit parça, 6 iş parçacığı, CPU; medyan, 3 tekrar):
+
+| batch | 1 | 4 | 8 | 16 | 32 |
+| --- | --- | --- | --- | --- | --- |
+| Süre (sn) | 28,27 | 28,93 | 30,27 | 31,91 | 36,21 |
+| Parça/sn | 2,26 | 2,21 | 2,11 | 2,01 | 1,77 |
+
+Norm geçişinin (995 metin, batch 16) toplam süresi 330,6 sn (3,01 metin/sn; madde bazlı parçalar kısa olduğu için sabit parçalardan hızlı).
+
+### Kararlar
+- **`DEFAULT_BATCH_SIZE = 1`.** Kural ölçümden önce yazıldı: en hızlı batch; daha küçük bir batch en hızlının %20'si içindeyse en küçük olan. En hızlı batch 1'dir (CPU'da batch büyüdükçe yavaşladı).
+- **`EMBEDDING_NORM_TOLERANCE = 1e-5` kalır.** Ölçülen en büyük sapma 1,45e-7, yani 1e-5'in 69 kat altı. Ancak sıkılaştırma ölçüt olarak ölçülen değere 10 kat pay bırakmayı gerektirir; 1e-6 için pay 6,9 kattır ve yetersiz sayıldı. Daha sıkı bir sınır başka bir makinede ya da torch sürümünde kırılabilir.
+- **`BATCH_TOLERANCE = 6,53e-6`** (bileşen başına mutlak fark; ölçülen en büyük farkın 10 katı, taban 1e-6'nın üstünde). Bu değer henüz repoda değildir; sözleşme testleri gerçek modele parametrelenirken eklenecek. Beklenti (ölçülmedi): yanlış sıralanmış bir çıktının bileşen farkı bu toleransın çok üstündedir (yaklaşık 1e-2 mertebesi); ters sıra mutantıyla ölçülüp doğrulanacak.
+
+### Batch kuralının sınırı
+"En hızlının %20'si içindeki en küçük batch" kuralı sonuçlar birbirine yakınken (burada batch 1 ile 16 arasındaki fark %11) kendiliğinden en küçük batch'i seçer. Bu ölçüm, batch 1'in batch 4, 8 ve 16'dan anlamlı derecede hızlı olduğunu göstermez; yalnızca batch 32'nin belirgin yavaş olduğunu (%22) gösterir. Batch 1 bu yüzden kuralın sonucudur, kanıtlanmış bir üstünlük değildir.
+
+### Sınırlar
+- Tek makine, 6 CPU iş parçacığı; sayılar başka donanımda değişir. Tek koşu (iki koşunun ilki ölçüm üretmeden durdu), arka plan yükü denetlenmedi.
+- Hız örneği 64 sabit parça (tümü yaklaşık 1000 karakter). Madde bazlı parçalar için ayrı hız ölçülmedi.
+- Dolgu ölçümü 15 soru-parça çifti ve beş yapılandırma ile sınırlıdır; tolerans bu örneklemden türetildi.
+- Norm ölçümü batch 16 ile yapıldı; varsayılan artık 1. Commit 3'teki gerçek model sözleşme testi normu batch 1 ile yeniden doğrulayacak.
+- Ölçüm gömme kalitesini (Recall, MRR) ölçmez.
+
+### `kernels` gözlemi
+Koşuda `kernels` modülü `sys.modules` içindeydi (`USE_HUB_KERNELS=0` ve `use_kernels=False` iken). Ayrı bir kontrolle (`from sentence_transformers import SentenceTransformer`, ortam import'tan önce ayarlı, model açılmadan) modülün yalnızca kütüphane içe aktarmasıyla geldiği görüldü. Kod okumasıyla uyumlu: `transformers/integrations/hub_kernels.py:110-126`, `kernels` kurulu ve sürümü uygunsa içe aktarır; `USE_HUB_KERNELS` yalnızca kullanım kararını etkiler (`hub_kernels.py:67,72`). **İçe aktarma gözlendi, bir kernel'in çalıştırıldığı doğrulanmadı.**
+
+### Bellek eşiği notu
+Betiğin boş RAM eşiği 7,0 GiB idi (Görev Yöneticisi'nde ölçülen 7,5 GiB; betik 7,35 ve 7,64 GiB okudu). Ölçülen tepe çalışma kümesi 2,51 GiB olduğundan eşik temkinliydi: model ve ölçüm yaklaşık 2,5 GiB ile çalıştı.
