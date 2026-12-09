@@ -77,6 +77,7 @@ M6 mentor denetiminde istendi; M6b ve M7 uygulayan tarafından eklendi. M6/M6b 1
 - `exegesis-mut` (mutasyon klonu; içinde `.venv` ve `.git` var)
 - `mutate.py` (mutasyon betiği)
 - `check.txt` (`make check` tam çıktısı)
+- `clone2` (bge-m3 adaptörü mutasyon ve CI benzeri ortam klonu), `ci2-venv` (embedding grubu olmayan ortam), `mutate_bge.py` (mutasyon betiği), `test_bge_m3_model.py` (yazıldı, çalıştırılmadı; commit 3'te repoya taşınır, silinmeden önce taşı)
 
 ## Bağımlılık ve model
 Commit'ler (hepsi yerel `main`'de, push edilmedi; `Co-Authored-By: Claude Sonnet 5.5`):
@@ -103,8 +104,11 @@ Commit'ler (hepsi yerel `main`'de, push edilmedi; `Co-Authored-By: Claude Sonnet
 - `%TEMP%` altında: `sync_out.txt`, `check_out.txt`, `check_c1.txt`, `hf_dl.txt`, `audit-embedding.txt`, `audit_out.txt` (komut çıktıları; yerel kullanıcı yolu içerebilir, repoya girmez).
 
 ## Açık (Gün 7 kalanı)
-- bge-m3 adaptörü: `src/exegesis/infrastructure/bge_m3.py` (ADR-0002, Proposed). Kapılar: `TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD` tanımlıysa reddet, `HF_HUB_OFFLINE` import anında okunduğu için tembel import öncesi ayarla ve kapalı hata, `use_kernels` önlemi (`model_kwargs={"use_kernels": False}`, `USE_HUB_KERNELS=0`). `trust_remote_code=False` yükleme sonucu, normun gerçek sapması, dolgu toleransı ve gömme hızı ADR-0002'ye yazılır.
-- mypy override (`sentence_transformers.*`, `torch.*`) ve import-linter yasak listesi (`sentence_transformers`, `torch`, `transformers`, `huggingface_hub`).
+- bge-m3 adaptörü: kod ve modelsiz testler yazıldı (`de55b3a`, `feat: add bge-m3 embedder adapter`; `src/exegesis/infrastructure/bge_m3.py`, `tests/unit/test_bge_m3.py`; ADR-0002, Proposed). Kapılar (`TORCH_FORCE_NO_WEIGHTS_ONLY_LOAD`, `HF_HUB_OFFLINE` ayarlama sırası ve denetimi, `use_kernels=False`/`USE_HUB_KERNELS=0`) kodda ve modelsiz testlerle korunur; mutasyon kanıtı klonda 11 mutantla alındı (hepsi öldü). Açık: gerçek model yüklemesi ve `trust_remote_code=False` sonucu, normun gerçek sapması, dolgu toleransı, `batch_size` ve gömme hızı ölçümü (varsayılan 16 geçici); model testleri (commit 3) ve ADR-0002'ye ölçüm eki.
+- mypy override (`sentence_transformers.*`, `torch.*`, `transformers.*`, `huggingface_hub.*`; `follow_imports = "skip"`) ve import-linter yasak listesi (`sentence_transformers`, `torch`, `transformers`, `huggingface_hub`) yapıldı (`de55b3a`, `pyproject.toml`). CI benzeri ortamda (embedding grubu yok) `make check`, `lint-imports` ve `mypy` temiz (exit 0); `ci.yml` değişmedi.
+- Kural (eval/retriever): adaptörden önce `huggingface_hub` içe aktarılmaz; ilk `embed` çağrısı onu içe aktaran ilk yerdir, yoksa adaptör `HF_HUB_OFFLINE` nedeniyle yüklemeyi reddeder (ADR-0002 "Adaptör kararları" eki).
+- Bilinen sınır (adaptör testleri): `use_kernels=False` (M4), `trust_remote_code=False` ve `device="cpu"` yalnızca `_load_kwargs` eşitlik testiyle korunur; kütüphanenin bu argümanları gerçekten uyguladığı modelsiz sınanmaz.
+- Açık: `StubLoader(cached_revision=...)` taklidinin gerçek kütüphanenin çevrimdışı davranışını (yalnızca önbellekteki revizyon yüklenir, `local_files_only=True` ile) yansıtıp yansıtmadığı henüz sınanmadı; commit 3'te gerçek modelle (`test_load_fails_for_a_revision_that_is_not_cached`, `test_cached_snapshot_is_the_pinned_revision`) sınanacak.
 - `chunks_fixed` tablosu ve yazımı (ADR-0006 eki)
 - `PgVectorRetriever`
 - eval komutu
