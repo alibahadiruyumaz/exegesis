@@ -27,7 +27,8 @@ Son güncelleme: 9 Aralık 2026, Gün 7 (altın set 25 soru verified). Ayrıntı
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- Son `make check` (DB değişkenleri yokken, `7ea719d` itibarıyla): exit 0; 172 birim test geçti, 14 entegrasyon testi seçilmedi; kapsama %94,39; "Contracts: 2 kept, 0 broken."; ruff format "59 files already formatted"
+- Son `make check` (`.env` yüklenmeden, `ad51d96` itibarıyla; `.venv` ve grupsuz `ci2-venv`): exit 0; 274 test geçti, 25 test seçilmedi (14 entegrasyon, 11 model); kapsama %95,50; "Contracts: 2 kept, 0 broken."; ruff format "69 files already formatted"; mypy "no issues found in 24 source files"
+- Son `make test-model` (çalışma ağacı, `ad51d96` ile aynı kod; sonradan yalnızca bir yorum ve `AGENTS.md` değişti): 11 passed, 26,46 sn, exit 0. Ayrıntı, mutasyon tablosu ve `BATCH_TOLERANCE` 1e-5 kararı (Ali): ADR-0002 "Model testleri ve tolerans" eki
 - Son `make test-integration` (`.env` ile, `exegesis_test`, `f8a0575`): 14 passed, exit 0; kapsama toplam %87, `infrastructure/postgres.py` %84 (eksik 68-69, 77-78, 90-91, 139-140). CI #17 (`c195e7d`) `integration` işi: 14 passed
 - Son eval sayıları: yok (Gün 7'de ilk ölçüm)
 - Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 ve 56 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-01.md`. Not: repo private, CI rozeti yetkili hesapla görünür

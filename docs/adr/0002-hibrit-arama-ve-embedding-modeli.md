@@ -170,3 +170,31 @@ Koşuda `kernels` modülü `sys.modules` içindeydi (`USE_HUB_KERNELS=0` ve `use
 
 ### Bellek eşiği notu
 Betiğin boş RAM eşiği 7,0 GiB idi (Görev Yöneticisi'nde ölçülen 7,5 GiB; betik 7,35 ve 7,64 GiB okudu). Ölçülen tepe çalışma kümesi 2,51 GiB olduğundan eşik temkinliydi: model ve ölçüm yaklaşık 2,5 GiB ile çalıştı.
+
+## Model testleri ve tolerans (ek, 9 Aralık 2026)
+Commit `ad51d96` (`test: run embedder contract against bge-m3`): `tests/model/test_bge_m3_model.py` (3 test), `tests/conftest.py` (`bge_m3_embedder` fikstürü), `tests/unit/test_embedder.py` içindeki 8 sözleşme testinin `fake` ve `bge-m3` parametreleri, `make test-model`. ADR `Proposed` kalır. Bu ek, "Adaptör ölçümleri" ekindeki "Kararlar" maddesinin `BATCH_TOLERANCE` satırını günceller: oradaki "henüz repoda değildir" ve ters sıra için "yaklaşık 1e-2 (ölçülmedi)" ifadeleri bu ekle geçersizdir.
+
+### Tolerans
+- Ölçüm 6,53e-7 (ham değer 6,5286e-7; 15 soru-parça çifti ve 30 metinlik karışık liste, batch 1/8/16/32; batch 1'de 0). ADR önerisi 6,53e-6 (ölçümün 10 katı). Test sabiti `BATCH_TOLERANCE = 1e-5`: ölçümün 15,3 katı, ADR önerisinin 1,53 katı. **`BATCH_TOLERANCE` 1e-5: Ali kararı, `ad51d96`.**
+- Sınır: adaptörün varsayılan batch boyutu 1'dir ve orada ölçülen fark 0'dır; varsayılanla bu testler tam uyumu sınar, tolerans fiilen sınanmaz. Sabitin değerini gevşemeye karşı koruyan test yoktur. Batch 8 ile ikinci bir model yüklemesi bu commit'e alınmadı; bu bir sınırdır.
+- Ters sıra: ters sıra mutantında ölçülen en büyük bileşen farkı 0,102 ve 0,118 (3 metinlik liste ve 2 metinlik çift, tek koşu). "~1e-2" beklentisi çürüdü; genel bir büyüklük iddiası yoktur.
+
+### Koşular
+- L1 (`make test-model`, çalışma ağacında): 11 passed, 26,46 sn, exit 0. Boşluk-yalnızca metinler gerçek modelde birim vektör verdi. Koşudan sonra kodda yalnızca bir yorum satırı ve `AGENTS.md` değişti.
+- `make check`, `.venv`'de (embedding grubu kurulu, `.env` yüklenmeden): exit 0, 274 passed, 25 deselected (önceki 14 entegrasyon + 11 model), kapsama %95,50, "Contracts: 2 kept, 0 broken.", mypy "no issues found in 24 source files". Aynı sonuç grup olmayan ortamda (aşağıda).
+- CI benzeri ortam (`ci2-venv`, embedding grubu yok): `exegesis.pth` eski bir klonu (`clone2\src`) gösteriyordu; ilk `make check` yanlış kodu sınadı (exit 2, kapsama %0) ve geçersiz sayıldı. `PYTHONPATH=<repo>\src` ile (`exegesis.__file__` doğrulandı) `make check` exit 0, 274 passed, 25 deselected.
+
+### Mutasyon kanıtı (klonda, repoya girmez)
+Klon HEAD'den açıldı, beş dosya kopyalandı, mutantlar yalnızca klonda uygulandı (`PYTHONPATH` ile klonun `src`'si; `exegesis.__file__` doğrulandı). Her mutant bir `make test-model` koşusu.
+
+| Mutant | Sonuç |
+| --- | --- |
+| M1: çıktı ters sıra (`rows[::-1]`) | öldü: 2 test (`test_returns_one_vector_per_text_in_input_order[bge-m3]`, `test_vector_does_not_depend_on_other_texts_in_the_batch[bge-m3]`); fark 0,102 ve 0,118 |
+| M2: `normalize_embeddings=False` | yaşadı, eşdeğer: modelde `2_Normalize` katmanı var (`modules.json`). "Norm denetimi Normalize çıkarılırsa yakalar" bir çıkarımdır, sınanmadı |
+| M3: `float()` dönüşümü kaldırıldı | öldü: `test_returns_python_floats_not_numpy_scalars`; hata mesajı öğe türünü göstermiyor (`float32` yalnızca "Adaptör ölçümleri"ndeki önceki ölçümden alıntıdır) |
+| M4: `revision` argümanı yok sayıldı | öldü: `test_load_fails_for_a_revision_that_is_not_cached`, `DID NOT RAISE EmbeddingError`; başka test düşmedi |
+| M5: `local_files_only=False` | yaşadı, savunma derinliği (eşdeğer değil). `HF_HUB_OFFLINE=1` ayarlanıp kütüphane içe aktarıldığında `huggingface_hub.constants.HF_HUB_OFFLINE` `True` (adaptörün sırasını taklit eden ayrı süreçte); ağın M5 koşusunda gerçekten kapalı kaldığı ayrıca gözlenmedi |
+
+### Sınırlar ve gözlemler
+- `StubLoader(cached_revision=...)` taklidinin gerçek kütüphanenin çevrimdışı davranışını yansıtıp yansıtmadığı ayrıca karşılaştırılmadı. `test_cached_snapshot_is_the_pinned_revision` ve `test_load_fails_for_a_revision_that_is_not_cached` gerçek modelde geçti.
+- Açıklanamayan gözlem: `lint-imports --no-cache` bash'te stdout `/dev/null` iken exit 1 verdi (traceback: `rich` eski Windows renderer, cp1254 `UnicodeEncodeError`); PowerShell `> $null` ve dosya/boru yönlendirmesinde exit 0. Kök neden bilinmiyor, araştırılmadı. `make check` içindeki `make arch` her ortamda exit 0.
