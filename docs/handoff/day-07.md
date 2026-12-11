@@ -1,6 +1,6 @@
 # Gün 7 (sürüyor)
 
-Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
+Durum: Gün 7 devam ediyor; kabul 56 geçti (aşağıda); anlat testi ve kapanış kaldı. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
 
 (iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest yapıldı (11 Aralık, `HEAD` `59fd2b8`; 356 sabit parça gömülü).
 
@@ -8,7 +8,21 @@ Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. 
 
 Eval raporu (`c75ce50`) ve salt okunur bağlantı (`8592df1`) tamam. `8592df1` CI yeşil (koşu 48750783256: check, security, integration). Testler: 378 birim, 59 entegrasyon; eval raporu 27. Mutasyon: rapor 14/14, salt okunur bağlantı 6/6 (E53 yeni birim testte assert ile öldü). Önceki adımların ham mutasyon çıktıları: `C:\dev\inceleme\mutation-output-*.txt` (repo dışı); rapor ve salt okunur mutantlarının çıktısı orada yok.
 
-## Bugünkü commit'ler (`8592df1`'e kadar push'landı; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
+Eval CLI tamam (`4159331`, CI 48782276451: üç iş yeşil): 401 birim, 63 entegrasyon. Mutasyon: 13 mutant assert ile öldü (N2b dahil); N6 gerekçeli yaşıyor.
+
+## İlk dev ölçümü
+Recall@5 0.7500, MRR@5 0.5833; 12 ölçülen / 3 cevaplanamaz / 0 taslak. Rapor (`41d859f`): `eval/reports/fixed-dev-20261211T122919Z-4159331.json` ve `.md`.
+
+## Gün 7 hedefi ve kanıt (ROADMAP)
+| Hedef | Kanıt |
+| --- | --- |
+| İlk Recall@5 ve MRR | yukarıdaki rapor |
+| Altın set 25 soru | `eval/gold_set.jsonl` (`c50ea57`) |
+| Ölçüm: 15 dev | 15 dev sorusu seçildi: 12 ölçüldü, 3 cevaplanamaz |
+| Kabul 56 | Geçti: rapor dosyası |
+| Anlat testi | henüz yapılmadı |
+
+## Bugünkü commit'ler (`4159331`'e kadar push'landı; `41d859f` push edilmedi; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |
 | --- | --- |
 | `c50ea57` | `docs: verify day 7 gold set questions` |
@@ -30,6 +44,9 @@ Eval raporu (`c75ce50`) ve salt okunur bağlantı (`8592df1`) tamam. `8592df1` C
 | `33459b9` | `docs: record the manual fixed-chunk ingest` |
 | `c75ce50` | `feat: add the retrieval eval report` |
 | `8592df1` | `feat: add a read-only database connection` (koşu 48750783256) |
+| `96129db` | `docs: record the eval report and the read-only connection` |
+| `4159331` | `feat: add the eval command for the fixed-chunk baseline` (koşu 48782276451) |
+| `41d859f` | `docs: add the first fixed-chunk baseline eval report` |
 
 Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `0910c49`, `06a6105` dahildir.)
 
@@ -110,7 +127,11 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 - Durum: Hugging Face token'ı Ali tarafından iptal edildi ve ortam değişkeni silindi (9 Aralık 2026); yeni PowerShell oturumunda Process, User ve Machine kapsamlarında `HF_` veya `HUGGING` adlı değişken yok (Ali'nin yerel kontrolü). Önlem: `AGENTS.md`'de ortam değişkeni değeri yazdırma yasağı (`b092f25`).
 
 ## Açık (Gün 7 kalanı)
-- Sıradaki: Adım 3, `exegesis eval` CLI.
-- Eval komutu, ilk ölçüm (baseline A, 15 dev; kabul 56; test seti Gün 16'ya kadar kullanılmaz).
+- Sıradaki: anlat testi, kapanış; ardından Gün 8.
+- `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor.
+- Parçasız kanun için servis testi yok.
+- `schema.sql:19` "Day 7" ile ADR-0006 "Gün 8" çelişiyor (kod dosyası, ayrı küçük commit).
+- Rapor, salt okunur ve eval mutasyonlarının ham çıktıları diskte yok; yalnızca özet sayıları var.
+- Eval süresi ve tepe belleği ölçülmedi.
 - `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit).
 - Gün kapanışı temizliği (Ali izniyle, mutlak yol ve ReparsePoint kontrolüyle): geçici mutasyon klonları ve betikleri, CI benzeri sanal ortam, ölçüm betiği ve ham ölçüm sonuçları, inceleme klasörü `C:\dev\inceleme`, geçici komut çıktıları. Ham mutasyon çıktıları Ali'ye yüklendikten sonra silinir.

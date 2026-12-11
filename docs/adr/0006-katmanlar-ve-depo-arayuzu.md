@@ -26,13 +26,14 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - `cli.py` psycopg import etmez; depo hatası olarak yalnızca `StorageError`'ı yakalar ve onu `ingestion/ports.py`'den alır. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
 - (7 Aralık, reviewer bulgu 5) `StorageError` `infrastructure/postgres.py`'den `ingestion/ports.py`'ye taşındı. Gerekçe: depo hatası port sözleşmesinin parçasıdır; port'u uygulayan her adaptör aynı hatayı fırlatır ve hatayı yakalayan katman altyapıya bağımlı olmaz. Yön: dış katman (`infrastructure`) iç katmanı (`ingestion`) import eder; bağımlılık içe doğru. Alternatif (sınıfı altyapıda bırakıp bu kararı yazmak) reddedildi: `ChunkStore`'un hata sözleşmesi port dosyasında görünmezdi.
 
-### CLI çıkış kodları (`exegesis ingest`)
+### CLI çıkış kodları (`exegesis ingest` ve `exegesis eval`)
 - 0: başarı.
-- 1: manifest, metin veya ayrıştırma hatası (`SourceError`, `ParseError`).
+- 1: `ingest`: manifest, metin veya ayrıştırma hatası (`SourceError`, `ParseError`). `eval`: altın set okunamadı (`GoldSetError`, `OSError`), ölçülecek soru yok (`EvalError`) veya rapor yazılamadı (`ReportError`).
 - 2: kullanım hatası veya `EXEGESIS_DATABASE_URL` tanımsız/boş.
 - 3: veritabanı hatası (`StorageError`).
-- 4: gömme hatası (`EmbeddingError`); yalnızca `--chunking fixed`. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
-- Uygulama hataları (1, 3, 4 ve URL eksikliği) stderr'e `error: ...` biçiminde tek log satırı olarak yazılır, traceback basılmaz (`cli.py`). (11 Aralık 2026'da güncellendi: çıkış kodu 4)
+- 4: gömme hatası (`EmbeddingError`); `ingest`'te yalnızca `--chunking fixed`. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
+- 5: yalnızca `eval`: indeks aranamıyor (`RetrievalError`). (11 Aralık 2026'da güncellendi: `eval` ve çıkış kodu 5)
+- Uygulama hataları (1, 3, 4, 5 ve URL eksikliği) stderr'e `error: ...` biçiminde tek log satırı olarak yazılır, traceback basılmaz (`cli.py`). (11 Aralık 2026'da güncellendi: çıkış kodu 4)
 - Alt komut eksik veya hatalıysa argparse kendi kullanım mesajını basar ve 2 ile çıkar.
 
 ### Idempotency
@@ -85,7 +86,13 @@ Satır numaraları `7d1a0dc` içeriğine göredir.
 - `RetrievedChunk` yeni alanları: `kanun_no`, `sira`, `score` (`retrieval/ports.py:29-32`). `score` kosinüs benzerliğidir, `1 - (embedding <=> soru)` (`postgres.py:259`); gömmesiz parça aranmaz (`postgres.py:261`).
 - Eşitlik bozma tek kuraldır: skor azalan, sonra `kanun_no`, sonra `sira` (`retrieval/ports.py:48`, `postgres.py:262`).
 - `RetrievalError` (`retrieval/ports.py:14`): (a) indekste parça yoksa (`vector.py:33`); (b) parçası olan kanunların kimlik kümesi yalnızca gömücünün kimliği değilse (`vector.py:35`): başka model, başka revizyon, tek bir kanunun farklı olması veya kimliksiz kanun. İki durumda da soru gömülmez. `k < 1` `ValueError`'dır (`vector.py:23`).
-- Öneri (eval planında kesinleşecek): `exegesis eval` `RetrievalError` için 5 ile çıkar. Bugün eval komutu yoktur (`cli.py:90` yalnızca `ingest`).
+- `exegesis eval` `RetrievalError` için 5 ile çıkar (`cli.py`, `4159331`).
+
+### Eval komutu notları (ek, 11 Aralık 2026)
+- Salt okunur bağlantı ayarı kod hatasına karşı korumadır, güvenlik sınırı değildir.
+- Rapordaki yanlılık notu config'e göre değişmeli (`article`/`hybrid` eklenince).
+- Ölçülecek dev sorusu yoksa komut veritabanına bağlandıktan sonra 1 ile çıkar; veritabanına da ulaşılamıyorsa 3 döner.
+- Dosya yolları hata mesajlarında görünür.
 
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
