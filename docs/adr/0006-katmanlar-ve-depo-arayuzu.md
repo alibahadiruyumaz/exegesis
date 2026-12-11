@@ -79,13 +79,21 @@ Satır numaraları `0ac35e0` içeriğine göredir (`infrastructure/schema.sql`).
 - Sınır: M5 (boş `madde_nolar` yerine NULL yazan mutant) iki katmanla korunur (`NOT NULL` + test); test tek başına kanıtlanmadı.
 - Sınır: `test_replace_for_a_law_that_was_never_stored_fails_with_storage_error` mutasyonla sınanmadı; okuma hatası kolları (`stored_hashes`, `stored_fixed_state`) test edilmiyor.
 
+### Vektör araması (ek, 11 Aralık 2026)
+Satır numaraları `7d1a0dc` içeriğine göredir.
+- Ayrım: `VectorRetriever` (`retrieval/vector.py:9`) soruyu gömer ve kuralları uygular; `FixedChunkSearch` (`retrieval/ports.py:35`) depo portudur; SQL yalnızca `PgVectorSearch`'tedir (`infrastructure/postgres.py:267`). Böylece kurallar veritabanı olmadan test edilir; port bellek içi fake ile PostgreSQL'e aynı sözleşmeyi uygular (`tests/search_contract.py`).
+- `RetrievedChunk` yeni alanları: `kanun_no`, `sira`, `score` (`retrieval/ports.py:29-32`). `score` kosinüs benzerliğidir, `1 - (embedding <=> soru)` (`postgres.py:259`); gömmesiz parça aranmaz (`postgres.py:261`).
+- Eşitlik bozma tek kuraldır: skor azalan, sonra `kanun_no`, sonra `sira` (`retrieval/ports.py:48`, `postgres.py:262`).
+- `RetrievalError` (`retrieval/ports.py:14`): (a) indekste parça yoksa (`vector.py:33`); (b) parçası olan kanunların kimlik kümesi yalnızca gömücünün kimliği değilse (`vector.py:35`): başka model, başka revizyon, tek bir kanunun farklı olması veya kimliksiz kanun. İki durumda da soru gömülmez. `k < 1` `ValueError`'dır (`vector.py:23`).
+- Öneri (eval planında kesinleşecek): `exegesis eval` `RetrievalError` için 5 ile çıkar. Bugün eval komutu yoktur (`cli.py:90` yalnızca `ingest`).
+
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
 - Port'suz doğrudan psycopg (`ingestion` içinden): kabul 42-43'ü ihlal eder ve ingest servisini veritabanı olmadan test edilemez yapar.
 - import-linter yerine yalnızca kod incelemesi: kabul 42 bir mimari kural aracı ister; inceleme ihlali her değişiklikte otomatik ve tekrarlanabilir biçimde yakalamaz.
 
 ## Sonuçlar
-- Bugün boş geçen kurallar: `evaluation`, `generation`, `retrieval` boş paket olduğu için katman ve yasak sözleşmeleri onlar için şimdilik bir şey denetlemez. `src`'de uvicorn import'u yok; dış yasak modül ancak bir modül onu import ettiğinde grafiğe girdiği için uvicorn kuralı da şimdilik boş geçer.
+- Bugün boş geçen kurallar: `evaluation`, `generation`, `retrieval` boş paket olduğu için katman ve yasak sözleşmeleri onlar için şimdilik bir şey denetlemez. (11 Aralık 2026'da güncellendi: `evaluation` (`gold_set.py`, `metrics.py`, `retrieval_eval.py`) ve `retrieval` (`ports.py`, `vector.py`) artık boş değil; `generation` hâlâ boş.) `src`'de uvicorn import'u yok; dış yasak modül ancak bir modül onu import ettiğinde grafiğe girdiği için uvicorn kuralı da şimdilik boş geçer.
 - Entegrasyon testleri `make check`'e dahil değildir; CI'da ayrı `integration` işinde, pgvector servis konteynerine (compose ile aynı digest, parolasız `trust`, yalnızca o geçici konteynerde) karşı çalışır; ortamda yalnızca `EXEGESIS_TEST_DATABASE_URL` tanımlıdır. CI #10'da 12 passed.
 - Python: kök ve `tools/security` `.python-version` ile 3.12'ye sabittir; CI'da üç iş de CPython 3.12.16 kullanır (#12, `2442f1e`). Öncesinde CI, runner'daki sistem Python'unu (3.14.4) kullanıyordu.
 - Çok kanunlu ingest tek transaction değildir: her kanun kendi transaction'ındadır. Bir kanunda hata olursa (çıkış 1, 3 veya 4) önceki kanunlar yazılmış kalır, sonrakiler denenmez (`cli.py` `_ingest`). Yeniden çalıştırmak güvenlidir: değişmemiş kanunlar `skipped` döner. (11 Aralık 2026'da güncellendi: çıkış kodu 4)

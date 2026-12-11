@@ -4,6 +4,8 @@ Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. 
 
 (iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest henüz yapılmadı.
 
+(iv) tamam ve commit edildi (`7d1a0dc`, CI #33 yeşil): `VectorRetriever` + `PgVectorSearch`; `make check` 349 passed, `make test-integration` 52 passed, mutasyon 19/19 öldü (E16–E31, E29b, E29c, E27b). Test dağılımı (kabul 22): 349 birim, 52 entegrasyon, 12 model.
+
 ## Bugünkü commit'ler (`0464add` (CI #28), `0233a7b` ve `6b63bd2` push'landı ve CI yeşil; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |
 | --- | --- |
@@ -99,8 +101,7 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 - Durum: Hugging Face token'ı Ali tarafından iptal edildi ve ortam değişkeni silindi (9 Aralık 2026); yeni PowerShell oturumunda Process, User ve Machine kapsamlarında `HF_` veya `HUGGING` adlı değişken yok (Ali'nin yerel kontrolü). Önlem: `AGENTS.md`'de ortam değişkeni değeri yazdırma yasağı (`b092f25`).
 
 ## Açık (Gün 7 kalanı)
-- (iii-b): entegrasyon kırmızısı, implementasyon, kapılar, mutasyon, commit; gerçek-model elle ingest.
-- `PgVectorRetriever`, eval komutu, ilk ölçüm (baseline A, 15 dev; kabul 56; test seti Gün 16'ya kadar kullanılmaz).
-- Docs commit'i (yukarıdaki notlar, ADR-0006 şema eki, ADR-0002 notu).
+- Gerçek-model elle ingest.
+- Eval komutu, ilk ölçüm (baseline A, 15 dev; kabul 56; test seti Gün 16'ya kadar kullanılmaz).
 - `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit).
 - Gün kapanışı temizliği (Ali izniyle, mutlak yol ve ReparsePoint kontrolüyle): geçici mutasyon klonları ve betikleri, CI benzeri sanal ortam, ölçüm betiği ve ham ölçüm sonuçları, inceleme klasörü `C:\dev\inceleme`, geçici komut çıktıları. Ham mutasyon çıktıları Ali'ye yüklendikten sonra silinir.
