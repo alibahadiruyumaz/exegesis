@@ -2,11 +2,13 @@
 
 Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
 
-(iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest henüz yapılmadı.
+(iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest yapıldı (11 Aralık, `HEAD` `59fd2b8`; 356 sabit parça gömülü).
 
 (iv) tamam ve commit edildi (`7d1a0dc`, CI #33 yeşil): `VectorRetriever` + `PgVectorSearch`; `make check` 349 passed, `make test-integration` 52 passed, mutasyon 19/19 öldü (E16–E31, E29b, E29c, E27b). Test dağılımı (kabul 22): 349 birim, 52 entegrasyon, 12 model.
 
-## Bugünkü commit'ler (`0464add` (CI #28), `0233a7b` ve `6b63bd2` push'landı ve CI yeşil; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
+Eval raporu (`c75ce50`) ve salt okunur bağlantı (`8592df1`) tamam. `8592df1` CI yeşil (koşu 48750783256: check, security, integration). Testler: 378 birim, 59 entegrasyon; eval raporu 27. Mutasyon: rapor 14/14, salt okunur bağlantı 6/6 (E53 yeni birim testte assert ile öldü). Önceki adımların ham mutasyon çıktıları: `C:\dev\inceleme\mutation-output-*.txt` (repo dışı); rapor ve salt okunur mutantlarının çıktısı orada yok.
+
+## Bugünkü commit'ler (`8592df1`'e kadar push'landı; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |
 | --- | --- |
 | `c50ea57` | `docs: verify day 7 gold set questions` |
@@ -21,6 +23,13 @@ Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. 
 | `0464add` | `feat: store fixed-size chunks` |
 | `0233a7b` | `feat: ingest fixed-size chunks with --chunking fixed` |
 | `6b63bd2` | `feat: add embedding identity to the Embedder port` |
+| `0ac35e0` | `feat: embed fixed-size chunks during ingest` (CI #32) |
+| `49da33d` | `docs: record fixed-chunk schema and close the embedding step` |
+| `7d1a0dc` | `feat: add vector retriever over fixed-size chunks` (CI #33) |
+| `59fd2b8` | `docs: record vector search design and update status` (CI #34) |
+| `33459b9` | `docs: record the manual fixed-chunk ingest` |
+| `c75ce50` | `feat: add the retrieval eval report` |
+| `8592df1` | `feat: add a read-only database connection` (koşu 48750783256) |
 
 Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `0910c49`, `06a6105` dahildir.)
 
@@ -59,7 +68,7 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 - (ii) `0233a7b`: `exegesis ingest --chunking {article,fixed}` (varsayılan `article`); `fixed` = madde bazlı + sabit parçalar, ayrı transaction'larda; sabit yol düşerse o kanunun madde bazlı parçaları kalır, yeniden çalıştırmak güvenli; metin iki kez okunur (bilinçli tolerans); toplam satırına ek `total fixed_chunks=N`. Mutasyon 15/15 öldü (M0 67 passed, `docs/adr` klonda yoktu).
 - Doğrulama (kimlik commit'i `6b63bd2` içeriği, DB değişkenleri yokken): `make check` 308 passed, 46 deselected, kapsama %92,86, "Contracts: 2 kept, 0 broken.", 75 dosya biçimli, mypy 24 kaynak dosyada temiz. `.venv`'de çıkış kodu yakalanmadı (kanıt çıktı satırları); ci2-venv çıkış 0. `make test-integration` (`(ii)` çalışma ağacı, `exegesis_test`): 34 passed, `infrastructure/postgres.py` %87. CI #27 (`e8c46d7`) yeşil; `0464add` (CI #28), `0233a7b` ve `6b63bd2` CI yeşil.
 
-## (iii-b) planı (onaylı; implementasyon sırada)
+## (iii-b) planı (onaylı; uygulandı: `0ac35e0`)
 - `EmbeddedChunk(chunk, embedding)`: `__post_init__` boyut (1024) ve sonlu değer (NaN/inf) denetler, `EmbeddingError` fırlatır. `FixedChunkStore.replace_fixed_chunks(kanun_no, chunks: Sequence[EmbeddedChunk], state)`; kimliksiz durum `StorageError`.
 - `ingest_fixed_law(source, raw_dir, fixed_store, embedder)`: önce atla mı (model çağrılmaz), değilse tek `embed` çağrısı ve sayı denetimi, sonra veritabanı işlemi (gömme işlemden önce; yarım yazım yok). Atlama koşulu tüm durum eşitliği (hash, size, overlap, model, revision).
 - CLI: `EXIT_EMBEDDING_ERROR = 4`; `main(argv=None, embedder=None)` (gerçek `BgeM3Embedder` yalnızca `fixed` modunda ve tembel). `AGENTS.md`: çıkış 4, gömme, ölçülen süre.
@@ -85,7 +94,7 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 | E15 | `EmbeddedChunk` doğru uzunluktaki vektörü reddeder | `test_accepts_a_vector_with_the_schema_dimension` ("other exception", mesaj `length`) |
 
 - Entegrasyon mutantları `.env` ister (yalnızca `EXEGESIS_TEST_DATABASE_URL`); `_test` ile biten ve ana veritabanından farklı ad koruması, alt süreçlerden LLM anahtarı değişkeninin silinmesi, çıktıda URL taraması korunur.
-- Gerçek-model elle ingest (ayrı açık onayla): `exegesis` veritabanı, `data/sources.json` (4857, 6502, 6698), `data/raw/`; ~2,6 dk + yükleme.
+- Gerçek-model elle ingest (yapıldı, 11 Aralık, 3m35s): `exegesis` veritabanı, `data/sources.json` (4857, 6502, 6698), `data/raw/`.
 
 ## Docs commit'ine girecek notlar
 - ADR-0006 şema eki (`schema.sql` yorumu zorunlu kılıyor): iki tablo, `ON DELETE CASCADE`, `UNIQUE (kanun_no, sira)`, kimlik çifti `CHECK`; M5 iki katman (NOT NULL + test, test tek başına kanıtlanmadı); `test_replace_for_a_law_that_was_never_stored...` mutasyonla sınanmadı; okuma hatası kolları (`stored_hashes`, `stored_fixed_state`) test edilmiyor.
@@ -101,7 +110,7 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 - Durum: Hugging Face token'ı Ali tarafından iptal edildi ve ortam değişkeni silindi (9 Aralık 2026); yeni PowerShell oturumunda Process, User ve Machine kapsamlarında `HF_` veya `HUGGING` adlı değişken yok (Ali'nin yerel kontrolü). Önlem: `AGENTS.md`'de ortam değişkeni değeri yazdırma yasağı (`b092f25`).
 
 ## Açık (Gün 7 kalanı)
-- Gerçek-model elle ingest.
+- Sıradaki: Adım 3, `exegesis eval` CLI.
 - Eval komutu, ilk ölçüm (baseline A, 15 dev; kabul 56; test seti Gün 16'ya kadar kullanılmaz).
 - `ci.yml` `pip-audit` adımına `--group embedding` (günün sonunda, ayrı commit).
 - Gün kapanışı temizliği (Ali izniyle, mutlak yol ve ReparsePoint kontrolüyle): geçici mutasyon klonları ve betikleri, CI benzeri sanal ortam, ölçüm betiği ve ham ölçüm sonuçları, inceleme klasörü `C:\dev\inceleme`, geçici komut çıktıları. Ham mutasyon çıktıları Ali'ye yüklendikten sonra silinir.
