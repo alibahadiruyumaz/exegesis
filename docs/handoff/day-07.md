@@ -2,12 +2,7 @@
 
 Durum: Gün 7 devam ediyor; kabul 56 (ilk ölçüm: baseline A, 15 dev) açık. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
 
-**Çalışma ağacı temiz değil ve `make check` bilinçli kırmızı.** Commit edilmemiş, kırmızı başlangıç durumu (9 Aralık, (iii-b) testleri yazıldı, implementasyon yok). Bu dosyalar yalnızca yerel diskte, GitHub'da YOK:
-- `src/exegesis/ingestion/ports.py`: `EmbeddedChunk` iskeleti (`chunk`, `embedding`; doğrulama yok).
-- Yeni: `tests/embedder_doubles.py`, `tests/unit/test_embedded_chunk.py`.
-- Değişen: `tests/fake_fixed_chunk_store.py`, `tests/fixed_store_contract.py`, `tests/unit/test_fake_fixed_chunk_store.py`, `tests/unit/test_ingest_fixed_service.py`, `tests/integration/test_postgres_fixed_store.py`, `tests/integration/test_ingest_fixed.py`.
-- Birim kırmızı: 23 failed, 304 passed, 53 deselected (6 `DID NOT RAISE`, 17 `TypeError`: `ingest_fixed_law` henüz `embedder` almıyor). Entegrasyon kırmızısı henüz koşulmadı. Bu durum commit edilmez.
-- Sıradaki adım: entegrasyon kırmızısı (ayrı izinle), sonra implementasyon, `make check` (iki ortam), `make arch`, `make test-integration`, `make test-model` (12), mutasyon, commit onayı.
+(iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest henüz yapılmadı.
 
 ## Bugünkü commit'ler (`0464add` (CI #28), `0233a7b` ve `6b63bd2` push'landı ve CI yeşil; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |

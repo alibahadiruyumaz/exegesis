@@ -36,6 +36,8 @@ Model adaptöründen önce, parçaları ve soruyu gömen kodun bağlanacağı ar
 - Boyut sabiti ile şema ayrışmasın diye `test_dimension_matches_the_schema_column` `schema.sql`'de `vector(1024)` kalıbını arar. `chunks_fixed` sütunu adaptör adımında ayrıca sınanır.
 - Test dublörü: `tests/fake_embedder.py`, kelime torbası + özellik karması (sha256, `hash()` değil: `PYTHONHASHSEED` ile değişir). Kelime paylaşan metinler yakın çıkar; sonraki retriever testleri sıralamayı modelsiz doğrular. Port'u uygulayan bellek içi sınıftır, çağrı kaydı tutmaz (ADR-0006 "Test dublörleri").
 - Sınır: `mypy` yalnızca `src`'yi denetler; fake'in port'a uyumu tip denetiminden değil testlerden gelir.
+- Sınır (11 Aralık 2026): `EmbeddingIdentity(model, revision)` girdi dönüşümünü kapsamaz; Gün 8'de embedding girdisi (başlık) değişirse kimliğe girdi biçimi sürümü eklenir.
+- Sınır (11 Aralık 2026): `REVISION` ve bu dosyadaki hash birlikte değişirse `test_revision_is_the_one_recorded_in_adr_0002` yakalamaz.
 - Mutasyon kanıtı: `docs/handoff/day-07.md` (gün kapanışında yazılır).
 
 ## Bağımlılık ve güvenli yükleme (ek, 9 Aralık 2026)

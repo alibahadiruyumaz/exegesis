@@ -23,7 +23,7 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 ### Sürücü hatalarının sarılması
 - psycopg hataları `infrastructure/postgres.py` içinde `StorageError`'a (`ingestion/ports.py`) çevrilir: sabit metin + sürücü hata sınıfının adı + varsa SQLSTATE; sunucunun hata metni taşınmaz. Özgün hata `from None` ile bastırılır, çevirme transaction bloğunun dışındadır.
 - Gerekçe: libpq'nun bağlantı hata metni bağlantı dizesini, parola dahil, içerebiliyordu; bu durum kırmızı/yeşil testle gösterildi (`tests/unit/test_postgres_connect.py`). `test_storage_error_hides_server_text_when_query_fails` sorgu hatasında sunucu metninin mesaja girmediğini gerçek PostgreSQL'de doğrular.
-- `cli.py` psycopg import etmez; yalnızca `StorageError`'ı yakalar ve onu `ingestion/ports.py`'den alır.
+- `cli.py` psycopg import etmez; depo hatası olarak yalnızca `StorageError`'ı yakalar ve onu `ingestion/ports.py`'den alır. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
 - (7 Aralık, reviewer bulgu 5) `StorageError` `infrastructure/postgres.py`'den `ingestion/ports.py`'ye taşındı. Gerekçe: depo hatası port sözleşmesinin parçasıdır; port'u uygulayan her adaptör aynı hatayı fırlatır ve hatayı yakalayan katman altyapıya bağımlı olmaz. Yön: dış katman (`infrastructure`) iç katmanı (`ingestion`) import eder; bağımlılık içe doğru. Alternatif (sınıfı altyapıda bırakıp bu kararı yazmak) reddedildi: `ChunkStore`'un hata sözleşmesi port dosyasında görünmezdi.
 
 ### CLI çıkış kodları (`exegesis ingest`)
@@ -31,7 +31,8 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - 1: manifest, metin veya ayrıştırma hatası (`SourceError`, `ParseError`).
 - 2: kullanım hatası veya `EXEGESIS_DATABASE_URL` tanımsız/boş.
 - 3: veritabanı hatası (`StorageError`).
-- Uygulama hataları (1, 3 ve URL eksikliği) stderr'e `error: ...` biçiminde tek log satırı olarak yazılır, traceback basılmaz (`cli.py`).
+- 4: gömme hatası (`EmbeddingError`); yalnızca `--chunking fixed`. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
+- Uygulama hataları (1, 3, 4 ve URL eksikliği) stderr'e `error: ...` biçiminde tek log satırı olarak yazılır, traceback basılmaz (`cli.py`). (11 Aralık 2026'da güncellendi: çıkış kodu 4)
 - Alt komut eksik veya hatalıysa argparse kendi kullanım mesajını basar ve 2 ile çıkar.
 
 ### Idempotency
@@ -69,6 +70,15 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - Bedel: İki tablo ve iki retriever sorgusu.
 - Başlık: Madde başlığının embedding girdisine eklenmesi Gün 7'den Gün 8'e alındı ve B (madde bazlı + vektör) ile birlikte, başlıksız ve başlıklı, dev sette ölçülür. Gerekçe: konu bölünen madde bazlı parçalarla ilgilidir; A'ya başlık eklemek baseline'ın tanımını değiştirir ve A ile B'nin tek değişkende (parçalama) ayrılmasını bozar. Başlık eklenirse `Article`'a başlık alanı eklenir ve `metin_hash` tanımı yeniden ele alınır (ADR-0001).
 
+### Sabit parça şeması (ek, 11 Aralık 2026)
+Satır numaraları `0ac35e0` içeriğine göredir (`infrastructure/schema.sql`).
+- `chunks_fixed` (36-47): `kanun_no` → `laws`, `ON DELETE CASCADE` (38); `sira`, `baslangic`, `bitis`, `metin`, `metin_hash`, `madde_nolar` `NOT NULL` (39-44); `embedding vector(1024)` NULL kabul eder (45); `chunks_fixed_key` `UNIQUE (kanun_no, sira)` (46).
+- `chunks_fixed_sets` (51-61): kanun başına bir satır; sütunlar `kanun_no` (birincil anahtar, `laws`'a `ON DELETE CASCADE`), `chunk_set_hash`, `chunk_size`, `chunk_overlap`, `embedding_model`, `embedding_revision`, `ingested_at` (52-58). `embedding_model` ve `embedding_revision` NULL kabul eder; `chunks_fixed_sets_identity` `CHECK ((embedding_model IS NULL) = (embedding_revision IS NULL))` (59-60): ikisi birlikte dolu ya da birlikte boştur.
+- Gömmenin ve kimliğin dolu olması şemada zorunlu değildir, uygulama zorlar: `EmbeddedChunk` boyutu ve sonlu değeri denetler; `PostgresFixedChunkStore` iki kimlik alanı da boşsa yazmayı reddeder (`postgres.py` 209-212), yarım kimliği `CHECK` reddeder.
+- Atlama anahtarı (`ingest_fixed_law`, `StoredFixedState` eşitliği): `chunk_set_hash`, `size` (sütun `chunk_size`), `overlap` (sütun `chunk_overlap`), `embedding_model`, `embedding_revision`.
+- Sınır: M5 (boş `madde_nolar` yerine NULL yazan mutant) iki katmanla korunur (`NOT NULL` + test); test tek başına kanıtlanmadı.
+- Sınır: `test_replace_for_a_law_that_was_never_stored_fails_with_storage_error` mutasyonla sınanmadı; okuma hatası kolları (`stored_hashes`, `stored_fixed_state`) test edilmiyor.
+
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
 - Port'suz doğrudan psycopg (`ingestion` içinden): kabul 42-43'ü ihlal eder ve ingest servisini veritabanı olmadan test edilemez yapar.
@@ -78,8 +88,8 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - Bugün boş geçen kurallar: `evaluation`, `generation`, `retrieval` boş paket olduğu için katman ve yasak sözleşmeleri onlar için şimdilik bir şey denetlemez. `src`'de uvicorn import'u yok; dış yasak modül ancak bir modül onu import ettiğinde grafiğe girdiği için uvicorn kuralı da şimdilik boş geçer.
 - Entegrasyon testleri `make check`'e dahil değildir; CI'da ayrı `integration` işinde, pgvector servis konteynerine (compose ile aynı digest, parolasız `trust`, yalnızca o geçici konteynerde) karşı çalışır; ortamda yalnızca `EXEGESIS_TEST_DATABASE_URL` tanımlıdır. CI #10'da 12 passed.
 - Python: kök ve `tools/security` `.python-version` ile 3.12'ye sabittir; CI'da üç iş de CPython 3.12.16 kullanır (#12, `2442f1e`). Öncesinde CI, runner'daki sistem Python'unu (3.14.4) kullanıyordu.
-- Çok kanunlu ingest tek transaction değildir: her kanun kendi transaction'ındadır. Bir kanunda hata olursa (çıkış 1 veya 3) önceki kanunlar yazılmış kalır, sonrakiler denenmez (`cli.py` `_ingest`). Yeniden çalıştırmak güvenlidir: değişmemiş kanunlar `skipped` döner.
-- "Traceback basılmaz" yalnızca `SourceError`, `ParseError` ve `StorageError` için geçerlidir (`cli.main` içindeki `except` blokları); bunların dışındaki beklenmeyen bir hata bugün traceback ile çıkar. Genel çözüm kabul 41 ile ele alınacak.
+- Çok kanunlu ingest tek transaction değildir: her kanun kendi transaction'ındadır. Bir kanunda hata olursa (çıkış 1, 3 veya 4) önceki kanunlar yazılmış kalır, sonrakiler denenmez (`cli.py` `_ingest`). Yeniden çalıştırmak güvenlidir: değişmemiş kanunlar `skipped` döner. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
+- "Traceback basılmaz" yalnızca `SourceError`, `ParseError`, `StorageError` ve `EmbeddingError` için geçerlidir (`cli.main` içindeki `except` blokları); bunların dışındaki beklenmeyen bir hata bugün traceback ile çıkar. Genel çözüm kabul 41 ile ele alınacak. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
 - Sözleşmeler yalnızca `exegesis` paketini denetler, `tests/` kapsam dışıdır.
 - Yeni bir alt paket veya modül eklendiğinde `exhaustive` gereği katman listesine eklenmesi gerekir; aksi halde `make arch` kırmızıdır.
 - Parçayı kanun metaverisiyle birlikte okuyan bir sorgu henüz yok (retrieval, `ROADMAP.md` Hafta 2); JOIN'in testi o sorguyla birlikte yazılacak.
