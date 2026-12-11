@@ -1,11 +1,11 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 11 Aralık 2026, Gün 7 (devam ediyor; kabul 56 geçti; kalan: anlat testi, kapanış). Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 11 Aralık 2026, Gün 7 (kapandı; kabul 56 geçti; anlat testi yapıldı). Sıradaki: Gün 8. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
 `exegesis eval --config fixed` tamam (`4159331`, CI koşusu 48782276451: check, security, integration yeşil). İlk dev ölçümü yapıldı, rapor commit'i `41d859f`.
 
 ## Şu an
-- Gün: 7. Altın set 25 soru `verified` (dev 15, test 10). Baseline A: sabit parça depolama, ingest ve gömme tamam (`0464add`, `0233a7b`, `6b63bd2`, `0ac35e0`), vektör araması tamam (`7d1a0dc`), gerçek modelle elle ingest tamam (11 Aralık), eval komutu ve ilk dev ölçümü tamam.
+- Gün: 7 kapandı; anlat testi "Embedding ve cosine benzerlik, Recall@k" yapıldı (11 Aralık 2026). Altın set 25 soru `verified` (dev 15, test 10). Baseline A: sabit parça depolama, ingest ve gömme tamam (`0464add`, `0233a7b`, `6b63bd2`, `0ac35e0`), vektör araması tamam (`7d1a0dc`), gerçek modelle elle ingest tamam (11 Aralık), eval komutu ve ilk dev ölçümü tamam.
 - (iii-b) kanıtı: mutasyon E1–E10, E12–E15, E7f, E4b, E7b; 17/17 öldü (E11 numarası kullanılmadı). E4 kimlik assert'ine ulaşmadan (`StorageError`), E7 karşılaştırma yapılmadan (`ValueError`) düşmüştü; bu iki assert E4b ve E7b ile kanıtlandı. Açık: servis düzeyinde parçasız kanun testi yok (`BgeM3Embedder` boş listede modeli yüklemeden `[]` döner, `test_bge_m3.py:163`); `_local_embedder()` hiçbir testte çalışmıyor.
 - (iv) kanıtı: mutasyon E16–E31, E29b, E29c, E27b; 19/19 öldü. E27 assert'e ulaşmadan (`ValueError`) düşmüştü; E27b (iki değişiklik) `[1]` assert'ini kanıtladı. E29c sızıntı testinin "dimensions" assert'ini kanıtladı. E11 numarası kullanılmadı. Açık: `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor (önceden var).
 - Repo: push'u Ali GitHub Desktop'tan yapar; `7d1a0dc` (CI #33), `59fd2b8` (CI #34), `8592df1` (koşu 48750783256) ve `4159331` (koşu 48782276451: check, security, integration) yeşil; `33459b9` ve `c75ce50`'nin ayrı koşusu yok. Güncel durum: `git status -sb`.
@@ -21,7 +21,7 @@ Son güncelleme: 11 Aralık 2026, Gün 7 (devam ediyor; kabul 56 geçti; kalan: 
 
 ## Açık işler (bu hafta)
 - Karpathy kurallarının (`~/.claude/CLAUDE.md`) oturum davranışına etkisi Gün 5–9 (7–11 Aralık) gözlenecek; çakışma görülürse kaldırılır.
-- **Gün 7:** kalan: anlat testi, kapanış. Test seti Gün 16'ya kadar ölçümde kullanılmaz.
+- **Gün 7 kapandı.** Test seti Gün 16'ya kadar ölçümde kullanılmaz.
 - `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor.
 - Parçasız kanun için servis testi yok.
 - `schema.sql:19` "Day 7" ile ADR-0006 "Gün 8" çelişiyor (kod dosyası, ayrı küçük commit).
@@ -45,5 +45,3 @@ Son güncelleme: 11 Aralık 2026, Gün 7 (devam ediyor; kabul 56 geçti; kalan: 
 
 ## Sıradaki
 Gün 8 (`ROADMAP.md`): "B: madde bazlı + vektör"; bitişte "B sayıları, altın set 35 soru (ölçüm: 21 dev)"; kabul 56; anlat testi "Parçalama retrieval'ı nasıl etkiler".
-
-Önce Gün 7'den kalan: anlat testi "Embedding ve cosine benzerlik, Recall@k".

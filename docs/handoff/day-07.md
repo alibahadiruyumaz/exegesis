@@ -1,6 +1,13 @@
-# Gün 7 (sürüyor)
+# Gün 7 (kapandı)
 
-Durum: Gün 7 devam ediyor; kabul 56 geçti (aşağıda); anlat testi ve kapanış kaldı. Bu dosya durum kaydıdır; gün kapanışında yeniden yazılır.
+Durum: Gün 7 kapandı; kabul 56 geçti ve anlat testi yapıldı (aşağıda). Bu dosya durum kaydıdır.
+
+## Anlat testi
+Yapıldı (11 Aralık 2026, Ali kendi cümleleriyle); konu: "Embedding ve cosine benzerlik, Recall@k". Düzeltilen noktalar:
+- Soru ve parçalar aynı model ve revizyonla gömülmelidir (indeks kimlik denetimi; uyuşmazlıkta çıkış 5).
+- Vektörler normalizedir.
+- `k` parça sayısıdır, eşleştirme madde düzeyindedir ve Recall soru başına, bulunan beklenen maddelerin oranıdır.
+- Dev setin 12 cevaplanabilir sorusunda beklenen fıkra girdisi sayıları 1×8, 2×2, 3×2'dir; madde düzeyinde (`retrieval_eval.py:54`) 11 soruda tek, 1 soruda iki beklenen madde kalır. Bu koşuda 9 soruda Recall 1, 3 soruda 0'dır; genel olarak ortalama Recall soru sayısı olarak okunmaz.
 
 (iii-b) tamam ve commit edildi (`0ac35e0`, CI #32 yeşil): `make check` 327 passed, `make test-integration` 41 passed, `make test-model` 12 passed, mutasyon 17/17 öldü. Gerçek modelle elle ingest yapıldı (11 Aralık, `HEAD` `59fd2b8`; 356 sabit parça gömülü).
 
@@ -20,9 +27,9 @@ Recall@5 0.7500, MRR@5 0.5833; 12 ölçülen / 3 cevaplanamaz / 0 taslak. Rapor 
 | Altın set 25 soru | `eval/gold_set.jsonl` (`c50ea57`) |
 | Ölçüm: 15 dev | 15 dev sorusu seçildi: 12 ölçüldü, 3 cevaplanamaz |
 | Kabul 56 | Geçti: rapor dosyası |
-| Anlat testi | henüz yapılmadı |
+| Anlat testi | yapıldı (11 Aralık 2026) |
 
-## Bugünkü commit'ler (`4159331`'e kadar push'landı; `41d859f` push edilmedi; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
+## Bugünkü commit'ler (`4159331`'e kadar push'landı; push'u Ali yapar; `Co-Authored-By: Claude Sonnet 5.5`)
 | Hash | Mesaj |
 | --- | --- |
 | `c50ea57` | `docs: verify day 7 gold set questions` |
@@ -47,6 +54,7 @@ Recall@5 0.7500, MRR@5 0.5833; 12 ölçülen / 3 cevaplanamaz / 0 taslak. Rapor 
 | `96129db` | `docs: record the eval report and the read-only connection` |
 | `4159331` | `feat: add the eval command for the fixed-chunk baseline` (koşu 48782276451) |
 | `41d859f` | `docs: add the first fixed-chunk baseline eval report` |
+| `deb426e` | `docs: close day 7 with the first baseline numbers` (push'landı; CI yeşil (check, security, integration)) |
 
 Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `0910c49`, `06a6105` dahildir.)
 
@@ -126,8 +134,8 @@ Kaynak: `git log --oneline c50ea57^..HEAD`. (Ara docs commit'leri `81ced64`, `09
 - Ortam değişkeni kontrolü sırasında bir Hugging Face token'ının değeri araç çıktısına basıldı; dosyaya, diff'e veya commit'e girmedi (`git grep`, `git grep --cached`, `git log --all -G`, çalışma ağacı taraması boş). Token indirmede kullanılmadı.
 - Durum: Hugging Face token'ı Ali tarafından iptal edildi ve ortam değişkeni silindi (9 Aralık 2026); yeni PowerShell oturumunda Process, User ve Machine kapsamlarında `HF_` veya `HUGGING` adlı değişken yok (Ali'nin yerel kontrolü). Önlem: `AGENTS.md`'de ortam değişkeni değeri yazdırma yasağı (`b092f25`).
 
-## Açık (Gün 7 kalanı)
-- Sıradaki: anlat testi, kapanış; ardından Gün 8.
+## Açık işler (Gün 7'den)
+- Sıradaki: Gün 8.
 - `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor.
 - Parçasız kanun için servis testi yok.
 - `schema.sql:19` "Day 7" ile ADR-0006 "Gün 8" çelişiyor (kod dosyası, ayrı küçük commit).
