@@ -8,16 +8,46 @@ from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
 
+from exegesis.ingestion.ports import EmbeddingIdentity
+
+
+class RetrievalError(RuntimeError):
+    """The index cannot be searched. The message never carries connection details."""
+
 
 @dataclass(frozen=True, slots=True)
 class RetrievedChunk:
-    """One retrieved chunk of text, identified by the articles it holds.
+    """One retrieved chunk of text.
 
+    ``sira`` is its position within the law ``kanun_no``; ``score`` is the cosine
+    similarity to the question, higher is closer.
     ``articles`` lists ``(kanun_no, madde_no)`` pairs. It has more than one entry
-    when a chunk spans articles, as fixed-size chunking can.
+    when a chunk spans articles, as fixed-size chunking can, and is empty when
+    the chunk touches no article.
     """
 
+    kanun_no: int
+    sira: int
     articles: tuple[tuple[int, str], ...]
+    score: float
+
+
+class FixedChunkSearch(Protocol):
+    """What the vector retriever needs from the store of fixed-size chunks."""
+
+    def stored_identities(self) -> frozenset[EmbeddingIdentity | None]:
+        """Return the identities of all laws that have chunks.
+
+        None stands for a law stored without one. Empty means nothing is indexed.
+        """
+        ...
+
+    def nearest(self, embedding: tuple[float, ...], k: int) -> Sequence[RetrievedChunk]:
+        """Return at most ``k`` embedded chunks, most similar first.
+
+        Ties are ordered by ``kanun_no``, then ``sira``.
+        """
+        ...
 
 
 class Retriever(Protocol):

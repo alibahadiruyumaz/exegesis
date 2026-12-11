@@ -1,0 +1,152 @@
+"""Vector search against a real PostgreSQL test database.
+
+Shared expectations (tests/search_contract.py) run against ``PgVectorSearch``.
+The harness seeds chunks with SQL, because the store cannot write a law without an
+identity or a chunk without an embedding.
+"""
+
+from collections.abc import Sequence
+
+import psycopg
+import pytest
+from fixed_store_contract import HASH, chunks_of, embedded, make_state, one_hot
+from integration.db_guard import SecretUrl
+from integration.law_rows import add_law as add_law_row
+from search_contract import (
+    IDENTITY,
+    LAW_A,
+    SAME,
+    SeedChunk,
+    check_ignores_the_identity_of_a_law_without_chunks,
+    check_leaves_out_chunks_without_an_embedding,
+    check_nothing_indexed_gives_nothing,
+    check_orders_ties_by_law_then_position,
+    check_pairs_articles_with_the_law,
+    check_reports_the_identity_of_every_law_with_chunks,
+    check_returns_at_most_k,
+    check_returns_the_most_similar_first_with_its_score,
+)
+
+from exegesis.infrastructure.postgres import PgVectorSearch, PostgresFixedChunkStore, connect
+from exegesis.ingestion.ports import EmbeddingIdentity, StorageError
+
+pytestmark = pytest.mark.integration
+
+Connection = psycopg.Connection[tuple[object, ...]]
+
+_INSERT_SET = """
+INSERT INTO chunks_fixed_sets (kanun_no, chunk_set_hash, chunk_size, chunk_overlap,
+                               embedding_model, embedding_revision)
+VALUES (%s, %s, %s, %s, %s, %s)
+"""
+_INSERT_CHUNK = """
+INSERT INTO chunks_fixed (kanun_no, sira, baslangic, bitis, metin, metin_hash, madde_nolar,
+                          embedding)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s::vector)
+"""
+
+
+def literal(vector: tuple[float, ...] | None) -> str | None:
+    return None if vector is None else "[" + ",".join(map(repr, vector)) + "]"
+
+
+class PostgresSearchHarness(PgVectorSearch):
+    """The search under test plus the seeding the port does not offer."""
+
+    def __init__(self, conn: Connection) -> None:
+        super().__init__(conn)
+        self._seed_conn = conn
+
+    def add_law(
+        self, kanun_no: int, chunks: Sequence[SeedChunk], identity: EmbeddingIdentity | None
+    ) -> None:
+        model = None if identity is None else identity.model
+        revision = None if identity is None else identity.revision
+        with self._seed_conn.transaction(), self._seed_conn.cursor() as cur:
+            add_law_row(self._seed_conn, kanun_no)
+            cur.execute(_INSERT_SET, (kanun_no, HASH, 1000, 200, model, revision))
+            cur.executemany(
+                _INSERT_CHUNK,
+                [
+                    (
+                        kanun_no,
+                        sira,
+                        sira * 10,
+                        sira * 10 + 10,
+                        f"parça {sira}",
+                        HASH,
+                        list(chunk.madde_nolar),
+                        literal(chunk.embedding),
+                    )
+                    for sira, chunk in enumerate(chunks)
+                ],
+            )
+
+
+@pytest.fixture
+def harness(conn: Connection) -> PostgresSearchHarness:
+    return PostgresSearchHarness(conn)
+
+
+def test_returns_the_most_similar_first_with_its_score(harness: PostgresSearchHarness) -> None:
+    check_returns_the_most_similar_first_with_its_score(harness)
+
+
+def test_orders_ties_by_law_then_position(harness: PostgresSearchHarness) -> None:
+    check_orders_ties_by_law_then_position(harness)
+
+
+def test_returns_at_most_k(harness: PostgresSearchHarness) -> None:
+    check_returns_at_most_k(harness)
+
+
+def test_leaves_out_chunks_without_an_embedding(harness: PostgresSearchHarness) -> None:
+    check_leaves_out_chunks_without_an_embedding(harness)
+
+
+def test_pairs_articles_with_the_law(harness: PostgresSearchHarness) -> None:
+    check_pairs_articles_with_the_law(harness)
+
+
+def test_reports_the_identity_of_every_law_with_chunks(harness: PostgresSearchHarness) -> None:
+    check_reports_the_identity_of_every_law_with_chunks(harness)
+
+
+def test_ignores_the_identity_of_a_law_without_chunks(harness: PostgresSearchHarness) -> None:
+    check_ignores_the_identity_of_a_law_without_chunks(harness)
+
+
+def test_nothing_indexed_gives_nothing(harness: PostgresSearchHarness) -> None:
+    check_nothing_indexed_gives_nothing(harness)
+
+
+def test_finds_what_the_fixed_chunk_store_wrote(conn: Connection) -> None:
+    add_law_row(conn, LAW_A)
+    chunks = chunks_of(LAW_A)
+    state = make_state(model=IDENTITY.model, revision=IDENTITY.revision)
+    PostgresFixedChunkStore(conn).replace_fixed_chunks(LAW_A, embedded(chunks), state)
+    search = PgVectorSearch(conn)
+
+    [found] = search.nearest(one_hot(1), 1)
+
+    assert search.stored_identities() == {IDENTITY}
+    assert (found.sira, found.articles) == (chunks[1].sira, chunks[1].articles)
+
+
+def test_a_failed_search_does_not_leak_server_text(harness: PostgresSearchHarness) -> None:
+    harness.add_law(LAW_A, [SAME], IDENTITY)
+
+    with pytest.raises(StorageError) as caught:
+        harness.nearest((1.0,), 1)  # one component against vector(1024)
+
+    # pgvector's own text is "different vector dimensions 1024 and 1" (sqlstate 22000).
+    assert "sqlstate 22000" in str(caught.value)
+    assert "dimensions" not in str(caught.value)
+
+
+def test_reading_identities_fails_with_storage_error(test_database_url: SecretUrl) -> None:
+    connection = connect(test_database_url.reveal())
+    connection.close()
+
+    with pytest.raises(StorageError):
+        PgVectorSearch(connection).stored_identities()

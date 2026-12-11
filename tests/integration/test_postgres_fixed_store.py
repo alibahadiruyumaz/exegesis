@@ -14,7 +14,6 @@ from typing import cast
 import psycopg
 import pytest
 from fixed_store_contract import (
-    HASH,
     LAW_A,
     Harness,
     StoredChunk,
@@ -32,6 +31,7 @@ from fixed_store_contract import (
     embedded,
     make_state,
 )
+from integration.law_rows import add_law
 
 from exegesis.infrastructure.postgres import PostgresChunkStore, PostgresFixedChunkStore
 from exegesis.ingestion.models import LawSource
@@ -43,11 +43,6 @@ pytestmark = pytest.mark.integration
 
 Connection = psycopg.Connection[tuple[object, ...]]
 
-_INSERT_LAW = """
-INSERT INTO laws (kanun_no, kanun_adi, resmi_gazete_tarihi, kaynak_tarihi,
-                  text_sha256, chunk_set_hash, chunk_char_limit)
-VALUES (%s, %s, %s, %s, %s, %s, %s)
-"""
 _CHUNK_ROWS = """
 SELECT sira, baslangic, bitis, metin, metin_hash, madde_nolar
 FROM chunks_fixed WHERE kanun_no = %s ORDER BY sira
@@ -87,13 +82,6 @@ def stored_embeddings(conn: Connection, kanun_no: int) -> list[tuple[float, ...]
     """The vectors as PostgreSQL holds them (pgvector prints ``[1,0,...]``)."""
     rows = conn.execute(_EMBEDDING_ROWS, (kanun_no,)).fetchall()
     return [tuple(float(x) for x in str(row[0]).strip("[]").split(",")) for row in rows]
-
-
-def add_law(conn: Connection, kanun_no: int) -> None:
-    conn.execute(
-        _INSERT_LAW,
-        (kanun_no, "Örnek Kütüphane Kanunu", date(2000, 1, 1), date(2026, 12, 2), HASH, HASH, 1500),
-    )
 
 
 @pytest.fixture

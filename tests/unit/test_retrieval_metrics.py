@@ -12,7 +12,9 @@ OTHER = (6698, "5")
 
 
 def chunk(*articles: tuple[int, str]) -> RetrievedChunk:
-    return RetrievedChunk(articles=articles)
+    # A chunk can touch no article; it still belongs to a law.
+    kanun_no = articles[0][0] if articles else 4857
+    return RetrievedChunk(kanun_no=kanun_no, sira=0, articles=articles, score=0.0)
 
 
 def test_recall_is_the_share_of_expected_articles_found() -> None:

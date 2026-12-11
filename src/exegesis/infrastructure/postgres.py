@@ -1,4 +1,4 @@
-"""PostgreSQL implementation of the ingestion ``ChunkStore`` and ``FixedChunkStore`` ports.
+"""PostgreSQL adapters: the ingestion stores and the retrieval ``FixedChunkSearch``.
 
 Every statement is a constant SQL string; values are always passed separately
 as parameters (``%s``), never formatted into the SQL text (acceptance 33).
@@ -12,16 +12,19 @@ transaction has already been rolled back when the conversion happens.
 
 from collections.abc import Sequence
 from importlib.resources import files
+from typing import cast
 
 import psycopg
 
 from exegesis.ingestion.models import Chunk, LawSource
 from exegesis.ingestion.ports import (
     EmbeddedChunk,
+    EmbeddingIdentity,
     StorageError,
     StoredFixedState,
     StoredHashes,
 )
+from exegesis.retrieval.ports import RetrievedChunk
 
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
@@ -244,3 +247,52 @@ class PostgresFixedChunkStore:
             raise StorageError(
                 f"cannot write fixed chunks of law {kanun_no} ({_failure(error)})"
             ) from None
+
+
+_SELECT_IDENTITIES = """
+SELECT DISTINCT s.embedding_model, s.embedding_revision
+FROM chunks_fixed_sets s
+WHERE EXISTS (SELECT 1 FROM chunks_fixed c WHERE c.kanun_no = s.kanun_no)
+"""
+
+_SELECT_NEAREST = """
+SELECT kanun_no, sira, madde_nolar, 1 - (embedding <=> %s::vector) AS score
+FROM chunks_fixed
+WHERE embedding IS NOT NULL
+ORDER BY embedding <=> %s::vector, kanun_no, sira
+LIMIT %s
+"""
+
+
+class PgVectorSearch:
+    """Searches fixed-size chunks with pgvector; implements ``retrieval.ports.FixedChunkSearch``."""
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+        self._conn = conn
+
+    def stored_identities(self) -> frozenset[EmbeddingIdentity | None]:
+        try:
+            rows = self._conn.execute(_SELECT_IDENTITIES).fetchall()
+        except psycopg.Error as error:
+            raise StorageError(f"cannot read the index identities ({_failure(error)})") from None
+        # The table's CHECK keeps model and revision both set or both NULL.
+        return frozenset(
+            None if model is None else EmbeddingIdentity(str(model), str(revision))
+            for model, revision in rows
+        )
+
+    def nearest(self, embedding: tuple[float, ...], k: int) -> Sequence[RetrievedChunk]:
+        vector = _vector_literal(embedding)
+        try:
+            rows = self._conn.execute(_SELECT_NEAREST, (vector, vector, k)).fetchall()
+        except psycopg.Error as error:
+            raise StorageError(f"cannot search the fixed chunks ({_failure(error)})") from None
+        return [
+            RetrievedChunk(
+                kanun_no=int(str(row[0])),
+                sira=int(str(row[1])),
+                articles=tuple((int(str(row[0])), str(m)) for m in cast(Sequence[str], row[2])),
+                score=float(str(row[3])),
+            )
+            for row in rows
+        ]

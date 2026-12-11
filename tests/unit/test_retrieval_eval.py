@@ -26,7 +26,10 @@ class FakeRetriever:
         self._answers = answers
 
     def retrieve(self, question: str, k: int) -> Sequence[RetrievedChunk]:
-        return [RetrievedChunk(articles=(article,)) for article in self._answers[question]][:k]
+        return [
+            RetrievedChunk(kanun_no=article[0], sira=0, articles=(article,), score=0.0)
+            for article in self._answers[question]
+        ][:k]
 
 
 def item(
