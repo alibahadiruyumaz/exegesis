@@ -15,9 +15,13 @@ from importlib.resources import files
 
 import psycopg
 
-from exegesis.ingestion.fixed_chunker import FixedChunk
 from exegesis.ingestion.models import Chunk, LawSource
-from exegesis.ingestion.ports import StorageError, StoredFixedState, StoredHashes
+from exegesis.ingestion.ports import (
+    EmbeddedChunk,
+    StorageError,
+    StoredFixedState,
+    StoredHashes,
+)
 
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
@@ -163,9 +167,15 @@ ON CONFLICT (kanun_no) DO UPDATE SET
 _DELETE_FIXED_CHUNKS = "DELETE FROM chunks_fixed WHERE kanun_no = %s"
 
 _INSERT_FIXED_CHUNK = """
-INSERT INTO chunks_fixed (kanun_no, sira, baslangic, bitis, metin, metin_hash, madde_nolar)
-VALUES (%s, %s, %s, %s, %s, %s, %s)
+INSERT INTO chunks_fixed (kanun_no, sira, baslangic, bitis, metin, metin_hash, madde_nolar,
+                          embedding)
+VALUES (%s, %s, %s, %s, %s, %s, %s, %s::vector)
 """
+
+
+def _vector_literal(vector: tuple[float, ...]) -> str:
+    """pgvector's text form, ``[x,y,...]``; passed as a parameter, never as SQL text."""
+    return "[" + ",".join(str(float(value)) for value in vector) + "]"
 
 
 class PostgresFixedChunkStore:
@@ -193,8 +203,13 @@ class PostgresFixedChunkStore:
         )
 
     def replace_fixed_chunks(
-        self, kanun_no: int, chunks: Sequence[FixedChunk], state: StoredFixedState
+        self, kanun_no: int, chunks: Sequence[EmbeddedChunk], state: StoredFixedState
     ) -> None:
+        # A half-filled identity is left to the table's CHECK constraint.
+        if state.embedding_model is None and state.embedding_revision is None:
+            raise StorageError(
+                f"cannot write fixed chunks of law {kanun_no} (no embedding identity)"
+            )
         try:
             with self._conn.transaction(), self._conn.cursor() as cur:
                 cur.execute(
@@ -214,14 +229,15 @@ class PostgresFixedChunkStore:
                     [
                         (
                             kanun_no,
-                            c.sira,
-                            c.start,
-                            c.end,
-                            c.metin,
-                            c.metin_hash,
-                            [madde_no for _, madde_no in c.articles],
+                            e.chunk.sira,
+                            e.chunk.start,
+                            e.chunk.end,
+                            e.chunk.metin,
+                            e.chunk.metin_hash,
+                            [madde_no for _, madde_no in e.chunk.articles],
+                            _vector_literal(e.embedding),
                         )
-                        for c in chunks
+                        for e in chunks
                     ],
                 )
         except psycopg.Error as error:

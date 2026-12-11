@@ -18,7 +18,13 @@ import pytest
 from exegesis.ingestion.fixed_chunker import FixedChunk, chunk_fixed
 from exegesis.ingestion.models import Article
 from exegesis.ingestion.normalize import text_hash
-from exegesis.ingestion.ports import FixedChunkStore, StorageError, StoredFixedState
+from exegesis.ingestion.ports import (
+    EMBEDDING_DIMENSION,
+    EmbeddedChunk,
+    FixedChunkStore,
+    StorageError,
+    StoredFixedState,
+)
 
 LAW_A = 9001
 LAW_B = 9002
@@ -33,11 +39,12 @@ StoredChunk = tuple[int, int, int, str, str, tuple[str, ...]]
 
 @dataclass(frozen=True)
 class Harness:
-    """A store plus the two things the checks need that the port does not offer."""
+    """A store plus the things the checks need that the port does not offer."""
 
     store: FixedChunkStore
     add_law: Callable[[int], None]
     chunks: Callable[[int], list[StoredChunk]]
+    embeddings: Callable[[int], list[tuple[float, ...]]]
 
 
 def make_article(kanun_no: int, madde_no: str, *blocks: str) -> Article:
@@ -62,6 +69,16 @@ def chunks_of(kanun_no: int) -> list[FixedChunk]:
     return chunk_fixed(articles, size=SIZE, overlap=OVERLAP)
 
 
+def one_hot(position: int) -> tuple[float, ...]:
+    """A unit vector that is 1.0 at ``position``: exact in float32, different per chunk."""
+    return tuple(1.0 if i == position else 0.0 for i in range(EMBEDDING_DIMENSION))
+
+
+def embedded(chunks: list[FixedChunk]) -> list[EmbeddedChunk]:
+    """Give every chunk its own embedding (the n-th chunk gets ``one_hot(n)``)."""
+    return [EmbeddedChunk(chunk, one_hot(n)) for n, chunk in enumerate(chunks)]
+
+
 def as_stored(chunk: FixedChunk) -> StoredChunk:
     return (
         chunk.sira,
@@ -74,7 +91,7 @@ def as_stored(chunk: FixedChunk) -> StoredChunk:
 
 
 def make_state(
-    chunk_set_hash: str = HASH, model: str | None = None, revision: str | None = None
+    chunk_set_hash: str = HASH, model: str | None = "test-model", revision: str | None = "1"
 ) -> StoredFixedState:
     return StoredFixedState(chunk_set_hash, SIZE, OVERLAP, model, revision)
 
@@ -86,7 +103,7 @@ def check_returns_nothing_for_a_law_never_stored(h: Harness) -> None:
 def check_state_is_reported_after_replace(h: Harness) -> None:
     h.add_law(LAW_A)
 
-    h.store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
 
     assert h.store.stored_fixed_state(LAW_A) == make_state()
 
@@ -95,7 +112,7 @@ def check_embedding_identity_is_reported_when_both_parts_are_set(h: Harness) -> 
     h.add_law(LAW_A)
     state = make_state(model="bge-m3", revision="5617a9f")
 
-    h.store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), state)
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), state)
 
     assert h.store.stored_fixed_state(LAW_A) == state
 
@@ -103,12 +120,34 @@ def check_embedding_identity_is_reported_when_both_parts_are_set(h: Harness) -> 
 def check_half_filled_embedding_identity_is_rejected(h: Harness) -> None:
     h.add_law(LAW_A)
 
-    for state in (make_state(model="bge-m3"), make_state(revision="5617a9f")):
+    for state in (make_state(model="bge-m3", revision=None), make_state(model=None, revision="1")):
         with pytest.raises(StorageError):
-            h.store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), state)
+            h.store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), state)
 
     assert h.store.stored_fixed_state(LAW_A) is None
     assert h.chunks(LAW_A) == []
+
+
+def check_replace_without_an_embedding_identity_is_rejected(h: Harness) -> None:
+    h.add_law(LAW_A)
+
+    with pytest.raises(StorageError):
+        h.store.replace_fixed_chunks(
+            LAW_A, embedded(chunks_of(LAW_A)), make_state(model=None, revision=None)
+        )
+
+    assert h.store.stored_fixed_state(LAW_A) is None
+    assert h.chunks(LAW_A) == []
+
+
+def check_embeddings_are_stored_with_their_chunks(h: Harness) -> None:
+    h.add_law(LAW_A)
+    chunks = embedded(chunks_of(LAW_A))
+    assert len({e.embedding for e in chunks}) == len(chunks) >= 3
+
+    h.store.replace_fixed_chunks(LAW_A, chunks, make_state())
+
+    assert h.embeddings(LAW_A) == [e.embedding for e in chunks]
 
 
 def check_replace_keeps_chunks_in_order_with_their_articles(h: Harness) -> None:
@@ -117,7 +156,7 @@ def check_replace_keeps_chunks_in_order_with_their_articles(h: Harness) -> None:
     assert len(chunks) >= 3
     assert any(len(chunk.articles) > 1 for chunk in chunks), "the law needs a spanning chunk"
 
-    h.store.replace_fixed_chunks(LAW_A, chunks, make_state())
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks), make_state())
 
     assert h.chunks(LAW_A) == [as_stored(chunk) for chunk in chunks]
 
@@ -125,12 +164,12 @@ def check_replace_keeps_chunks_in_order_with_their_articles(h: Harness) -> None:
 def check_replace_removes_the_previous_chunks_of_that_law_only(h: Harness) -> None:
     h.add_law(LAW_A)
     h.add_law(LAW_B)
-    h.store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
-    h.store.replace_fixed_chunks(LAW_B, chunks_of(LAW_B), make_state())
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
+    h.store.replace_fixed_chunks(LAW_B, embedded(chunks_of(LAW_B)), make_state())
     other_before = h.chunks(LAW_B)
     fewer = chunks_of(LAW_A)[:1]
 
-    h.store.replace_fixed_chunks(LAW_A, fewer, make_state(OTHER_HASH))
+    h.store.replace_fixed_chunks(LAW_A, embedded(fewer), make_state(OTHER_HASH))
 
     assert h.chunks(LAW_A) == [as_stored(chunk) for chunk in fewer]
     assert h.store.stored_fixed_state(LAW_A) == make_state(OTHER_HASH)
@@ -140,7 +179,7 @@ def check_replace_removes_the_previous_chunks_of_that_law_only(h: Harness) -> No
 
 def check_replace_with_no_chunks_still_stores_the_state(h: Harness) -> None:
     h.add_law(LAW_A)
-    h.store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
 
     h.store.replace_fixed_chunks(LAW_A, [], make_state(OTHER_HASH))
 
@@ -157,7 +196,7 @@ def check_a_chunk_touching_no_article_keeps_an_empty_article_list(h: Harness) ->
     chunks = chunk_fixed(articles)
     assert chunks[0].articles == (), "the precondition: a chunk that touches no article"
 
-    h.store.replace_fixed_chunks(LAW_A, chunks, make_state())
+    h.store.replace_fixed_chunks(LAW_A, embedded(chunks), make_state())
 
     assert h.chunks(LAW_A) == [as_stored(chunk) for chunk in chunks]
     assert h.chunks(LAW_A)[0][5] == ()

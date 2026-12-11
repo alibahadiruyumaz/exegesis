@@ -20,13 +20,16 @@ from fixed_store_contract import (
     StoredChunk,
     check_a_chunk_touching_no_article_keeps_an_empty_article_list,
     check_embedding_identity_is_reported_when_both_parts_are_set,
+    check_embeddings_are_stored_with_their_chunks,
     check_half_filled_embedding_identity_is_rejected,
     check_replace_keeps_chunks_in_order_with_their_articles,
     check_replace_removes_the_previous_chunks_of_that_law_only,
     check_replace_with_no_chunks_still_stores_the_state,
+    check_replace_without_an_embedding_identity_is_rejected,
     check_returns_nothing_for_a_law_never_stored,
     check_state_is_reported_after_replace,
     chunks_of,
+    embedded,
     make_state,
 )
 
@@ -49,6 +52,7 @@ _CHUNK_ROWS = """
 SELECT sira, baslangic, bitis, metin, metin_hash, madde_nolar
 FROM chunks_fixed WHERE kanun_no = %s ORDER BY sira
 """
+_EMBEDDING_ROWS = "SELECT embedding::text FROM chunks_fixed WHERE kanun_no = %s ORDER BY sira"
 _COUNT_CHUNKS = "SELECT count(*) FROM chunks_fixed"
 _COUNT_SETS = "SELECT count(*) FROM chunks_fixed_sets"
 _TABLES = "SELECT to_regclass('chunks_fixed'), to_regclass('chunks_fixed_sets')"
@@ -79,6 +83,12 @@ def stored_chunks(conn: Connection, kanun_no: int) -> list[StoredChunk]:
     return [cast(StoredChunk, (*row[:5], tuple(cast(Sequence[str], row[5])))) for row in rows]
 
 
+def stored_embeddings(conn: Connection, kanun_no: int) -> list[tuple[float, ...]]:
+    """The vectors as PostgreSQL holds them (pgvector prints ``[1,0,...]``)."""
+    rows = conn.execute(_EMBEDDING_ROWS, (kanun_no,)).fetchall()
+    return [tuple(float(x) for x in str(row[0]).strip("[]").split(",")) for row in rows]
+
+
 def add_law(conn: Connection, kanun_no: int) -> None:
     conn.execute(
         _INSERT_LAW,
@@ -97,6 +107,7 @@ def harness(conn: Connection, store: PostgresFixedChunkStore) -> Harness:
         store=store,
         add_law=lambda kanun_no: add_law(conn, kanun_no),
         chunks=lambda kanun_no: stored_chunks(conn, kanun_no),
+        embeddings=lambda kanun_no: stored_embeddings(conn, kanun_no),
     )
 
 
@@ -114,6 +125,14 @@ def test_embedding_identity_is_reported_when_both_parts_are_set(harness: Harness
 
 def test_half_filled_embedding_identity_is_rejected(harness: Harness) -> None:
     check_half_filled_embedding_identity_is_rejected(harness)
+
+
+def test_replace_without_an_embedding_identity_is_rejected(harness: Harness) -> None:
+    check_replace_without_an_embedding_identity_is_rejected(harness)
+
+
+def test_embeddings_are_stored_with_their_chunks(harness: Harness) -> None:
+    check_embeddings_are_stored_with_their_chunks(harness)
 
 
 def test_replace_keeps_chunks_in_order_with_their_articles(harness: Harness) -> None:
@@ -144,7 +163,7 @@ def test_replace_for_a_law_that_was_never_stored_fails_with_storage_error(
     store: PostgresFixedChunkStore,
 ) -> None:
     with pytest.raises(StorageError):
-        store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
+        store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
 
     assert store.stored_fixed_state(LAW_A) is None
 
@@ -153,7 +172,7 @@ def test_deleting_the_law_removes_its_fixed_chunks_and_state(
     conn: Connection, store: PostgresFixedChunkStore
 ) -> None:
     add_law(conn, LAW_A)
-    store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
+    store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
 
     conn.execute(_DELETE_LAW, (LAW_A,))
 
@@ -166,12 +185,12 @@ def test_a_failed_replace_keeps_the_previous_state(
 ) -> None:
     add_law(conn, LAW_A)
     chunks = chunks_of(LAW_A)
-    store.replace_fixed_chunks(LAW_A, chunks, make_state())
+    store.replace_fixed_chunks(LAW_A, embedded(chunks), make_state())
     before = stored_chunks(conn, LAW_A)
     same_position = [replace(chunk, sira=0) for chunk in chunks[:2]]
 
     with pytest.raises(StorageError):
-        store.replace_fixed_chunks(LAW_A, same_position, make_state("b" * 64))
+        store.replace_fixed_chunks(LAW_A, embedded(same_position), make_state("b" * 64))
 
     assert stored_chunks(conn, LAW_A) == before
     assert store.stored_fixed_state(LAW_A) == make_state()
@@ -182,9 +201,9 @@ def test_ingested_at_is_set_and_moves_forward_on_replace(
 ) -> None:
     add_law(conn, LAW_A)
 
-    store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state())
+    store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state())
     first = conn.execute(_INGESTED_AT, (LAW_A,)).fetchone()
-    store.replace_fixed_chunks(LAW_A, chunks_of(LAW_A), make_state("b" * 64))
+    store.replace_fixed_chunks(LAW_A, embedded(chunks_of(LAW_A)), make_state("b" * 64))
     second = conn.execute(_INGESTED_AT, (LAW_A,)).fetchone()
 
     assert first is not None and second is not None

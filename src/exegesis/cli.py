@@ -2,12 +2,13 @@
 
 ``exegesis ingest`` reads the source manifest, connects to PostgreSQL using the
 ``EXEGESIS_DATABASE_URL`` environment variable, applies the schema and ingests
-every law. With ``--chunking fixed`` it also writes fixed-size chunks. Only this
-module builds the concrete stores and hands them to the ingestion layer.
+every law. With ``--chunking fixed`` it also writes fixed-size chunks and their
+embeddings (local bge-m3, ADR-0002). Only this module builds the concrete stores
+and the embedder and hands them to the ingestion layer.
 
 Output goes through ``logging`` to stderr. Exit codes:
 0 success; 1 manifest, text or parse error; 2 usage error or missing
-``EXEGESIS_DATABASE_URL``; 3 database error.
+``EXEGESIS_DATABASE_URL``; 3 database error; 4 embedding error.
 """
 
 import argparse
@@ -24,7 +25,7 @@ from exegesis.infrastructure.postgres import (
     connect,
 )
 from exegesis.ingestion.parser import ParseError
-from exegesis.ingestion.ports import StorageError
+from exegesis.ingestion.ports import Embedder, EmbeddingError, StorageError
 from exegesis.ingestion.service import (
     FixedIngestResult,
     IngestResult,
@@ -44,10 +45,14 @@ EXIT_OK = 0
 EXIT_DATA_ERROR = 1
 EXIT_USAGE_ERROR = 2
 EXIT_STORAGE_ERROR = 3
+EXIT_EMBEDDING_ERROR = 4
 
 
-def main(argv: Sequence[str] | None = None) -> int:
-    """Run the command named in ``argv`` and return the process exit code."""
+def main(argv: Sequence[str] | None = None, embedder: Embedder | None = None) -> int:
+    """Run the command named in ``argv`` and return the process exit code.
+
+    ``embedder`` replaces the local bge-m3 model; only ``--chunking fixed`` uses it.
+    """
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     args = _parser().parse_args(argv)
 
@@ -57,13 +62,16 @@ def main(argv: Sequence[str] | None = None) -> int:
         return EXIT_USAGE_ERROR
 
     try:
-        results, fixed_results = _ingest(url, args.manifest, args.raw_dir, args.chunking)
+        results, fixed_results = _ingest(url, args.manifest, args.raw_dir, args.chunking, embedder)
     except (SourceError, ParseError) as error:
         logger.error("error: %s", error)
         return EXIT_DATA_ERROR
     except StorageError as error:
         logger.error("error: %s", error)
         return EXIT_STORAGE_ERROR
+    except EmbeddingError as error:
+        logger.error("error: %s", error)
+        return EXIT_EMBEDDING_ERROR
 
     logger.info(
         "total laws=%d articles=%d chunks=%d",
@@ -107,8 +115,15 @@ def _parser() -> argparse.ArgumentParser:
     return parser
 
 
+def _local_embedder() -> Embedder:
+    # Imported here so that article-only runs never touch the embedding adapter.
+    from exegesis.infrastructure.bge_m3 import BgeM3Embedder
+
+    return BgeM3Embedder()  # cheap: the model is loaded by the first embed call
+
+
 def _ingest(
-    url: str, manifest: Path, raw_dir: Path, chunking: str
+    url: str, manifest: Path, raw_dir: Path, chunking: str, embedder: Embedder | None
 ) -> tuple[list[IngestResult], list[FixedIngestResult]]:
     """Ingest every law in the manifest; the manifest is read before connecting.
 
@@ -116,6 +131,9 @@ def _ingest(
     row the fixed chunks refer to), then its fixed chunks, in separate transactions.
     """
     sources = load_manifest(manifest)
+    fixed_embedder: Embedder | None = None
+    if chunking == CHUNKING_FIXED:
+        fixed_embedder = _local_embedder() if embedder is None else embedder
     with connect(url) as conn:
         apply_schema(conn)
         store = PostgresChunkStore(conn)
@@ -124,6 +142,6 @@ def _ingest(
         fixed_results: list[FixedIngestResult] = []
         for source in sources:
             results.append(ingest_law(source, raw_dir, store))
-            if chunking == CHUNKING_FIXED:
-                fixed_results.append(ingest_fixed_law(source, raw_dir, fixed_store))
+            if fixed_embedder is not None:
+                fixed_results.append(ingest_fixed_law(source, raw_dir, fixed_store, fixed_embedder))
         return results, fixed_results

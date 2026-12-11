@@ -15,6 +15,8 @@ from pathlib import Path
 
 import psycopg
 import pytest
+from embedder_doubles import FailingEmbedder, IdentifiedEmbedder
+from fake_embedder import FakeEmbedder
 from integration.db_guard import SecretUrl
 from integration.test_postgres_store import (
     LAW_NO,
@@ -27,6 +29,7 @@ from integration.test_postgres_store import (
 )
 
 from exegesis import cli
+from exegesis.ingestion.ports import Embedder
 
 pytestmark = pytest.mark.integration
 
@@ -56,10 +59,14 @@ def run_ingest(
     test_database_url: SecretUrl,
     text: str,
     *options: str,
+    embedder: Embedder | None = None,
 ) -> int:
     monkeypatch.setenv(cli.DATABASE_URL_VARIABLE, test_database_url.reveal())
     manifest = write_manifest(tmp_path, write_law(tmp_path, text))
-    return cli.main(["ingest", "--manifest", str(manifest), "--raw-dir", str(tmp_path), *options])
+    return cli.main(
+        ["ingest", "--manifest", str(manifest), "--raw-dir", str(tmp_path), *options],
+        embedder=embedder or FakeEmbedder(),
+    )
 
 
 def fixed_rows(conn: Connection) -> list[tuple[object, ...]]:
@@ -206,3 +213,116 @@ def test_rerun_after_a_fixed_failure_completes_the_fixed_chunks(
     assert article_line is not None and article_line.group(1) == "skipped"
     assert fixed_line is not None and fixed_line.group(2) == "written"
     assert len(fixed_rows(conn)) > 1 and fixed_state(conn) is not None
+
+
+# Embedding
+
+_EMPTY_EMBEDDINGS = "SELECT count(*) FROM chunks_fixed WHERE embedding IS NULL"
+
+
+def test_fixed_chunking_stores_embeddings_and_identity(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    test_database_url: SecretUrl,
+) -> None:
+    code = run_ingest(tmp_path, monkeypatch, test_database_url, LONG_TEXT, "--chunking", "fixed")
+
+    assert code == cli.EXIT_OK
+    assert len(fixed_rows(conn)) > 1
+    assert conn.execute(_EMPTY_EMBEDDINGS).fetchone() == (0,)
+    state = fixed_state(conn)
+    assert state is not None
+    identity = FakeEmbedder().identity
+    assert (state[3], state[4]) == (identity.model, identity.revision)
+
+
+def test_embedding_failure_exits_4_and_keeps_the_article_chunks(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    capsys: pytest.CaptureFixture[str],
+    test_database_url: SecretUrl,
+) -> None:
+    caplog.set_level(logging.INFO)
+
+    code = run_ingest(
+        tmp_path,
+        monkeypatch,
+        test_database_url,
+        LAW_TEXT,
+        "--chunking",
+        "fixed",
+        embedder=FailingEmbedder(),
+    )
+
+    assert code == cli.EXIT_EMBEDDING_ERROR == 4
+    assert "error: the embedder is not available" in caplog.text
+    assert_no_leak(caplog.text + capsys.readouterr().err, tmp_path, test_database_url)
+    assert len(chunk_rows(conn)) == 3
+    assert fixed_rows(conn) == [] and fixed_state(conn) is None
+
+
+def test_second_fixed_run_skips_without_embedding(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    test_database_url: SecretUrl,
+) -> None:
+    caplog.set_level(logging.INFO)
+    options = ("--chunking", "fixed")
+    assert run_ingest(tmp_path, monkeypatch, test_database_url, LAW_TEXT, *options) == cli.EXIT_OK
+    fixed_before, state_before = fixed_rows(conn), fixed_state(conn)
+    caplog.clear()
+
+    code = run_ingest(
+        tmp_path, monkeypatch, test_database_url, LAW_TEXT, *options, embedder=FailingEmbedder()
+    )
+
+    assert code == cli.EXIT_OK
+    fixed_line = FIXED_LINE.search(caplog.text)
+    assert fixed_line is not None and fixed_line.group(2) == "skipped"
+    assert fixed_rows(conn) == fixed_before and fixed_state(conn) == state_before
+
+
+def test_changed_embedder_revision_rewrites_the_fixed_chunks(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    test_database_url: SecretUrl,
+) -> None:
+    caplog.set_level(logging.INFO)
+    options = ("--chunking", "fixed")
+    first = IdentifiedEmbedder(revision="1")
+    assert (
+        run_ingest(tmp_path, monkeypatch, test_database_url, LAW_TEXT, *options, embedder=first)
+        == 0
+    )
+    caplog.clear()
+
+    second = IdentifiedEmbedder(revision="2")
+    code = run_ingest(tmp_path, monkeypatch, test_database_url, LAW_TEXT, *options, embedder=second)
+
+    assert code == cli.EXIT_OK
+    fixed_line = FIXED_LINE.search(caplog.text)
+    assert fixed_line is not None and fixed_line.group(2) == "written"
+    state = fixed_state(conn)
+    assert state is not None and state[4] == "2"
+
+
+def test_article_chunking_never_uses_the_embedder(
+    conn: Connection,
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    test_database_url: SecretUrl,
+) -> None:
+    code = run_ingest(
+        tmp_path, monkeypatch, test_database_url, LAW_TEXT, embedder=FailingEmbedder()
+    )
+
+    assert code == cli.EXIT_OK
+    assert len(chunk_rows(conn)) == 3
+    assert fixed_rows(conn) == [] and fixed_state(conn) is None

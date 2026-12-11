@@ -4,6 +4,7 @@ The ingestion layer owns these interfaces; storage adapters in
 ``exegesis.infrastructure`` implement them. Ingestion never imports a driver.
 """
 
+import math
 from collections.abc import Sequence
 from dataclasses import dataclass
 from typing import Protocol
@@ -50,6 +51,26 @@ class EmbeddingIdentity:
 
     model: str
     revision: str
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddedChunk:
+    """A fixed-size chunk together with its embedding.
+
+    Building one checks the vector, so no store ever receives a wrong length or a
+    NaN/inf component; either raises ``EmbeddingError``.
+    """
+
+    chunk: FixedChunk
+    embedding: tuple[float, ...]
+
+    def __post_init__(self) -> None:
+        if len(self.embedding) != EMBEDDING_DIMENSION:
+            raise EmbeddingError(
+                f"embedding has length {len(self.embedding)}, expected {EMBEDDING_DIMENSION}"
+            )
+        if not all(math.isfinite(value) for value in self.embedding):
+            raise EmbeddingError("embedding has a non-finite component")
 
 
 class Embedder(Protocol):
@@ -134,11 +155,12 @@ class FixedChunkStore(Protocol):
         ...
 
     def replace_fixed_chunks(
-        self, kanun_no: int, chunks: Sequence[FixedChunk], state: StoredFixedState
+        self, kanun_no: int, chunks: Sequence[EmbeddedChunk], state: StoredFixedState
     ) -> None:
         """Replace all fixed chunks and the state of the law, in one transaction.
 
-        The law row must already exist. If the write fails, nothing changes and
-        ``StorageError`` is raised.
+        The law row must already exist, and ``state`` must carry the embedding
+        identity. If the write fails, nothing changes and ``StorageError`` is
+        raised.
         """
         ...
