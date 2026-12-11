@@ -4,6 +4,7 @@ The URL below is malformed (an IPv6 host without its closing bracket), so libpq
 rejects it while parsing, before any connection attempt.
 """
 
+import inspect
 import traceback
 
 import psycopg
@@ -30,9 +31,17 @@ def test_raw_driver_error_contains_password_when_url_is_malformed() -> None:
     assert FAKE_PASSWORD in str(excinfo.value)
 
 
-def test_hides_connection_details_when_connect_fails() -> None:
+def test_connect_is_writable_unless_read_only_is_asked_for_by_name() -> None:
+    parameter = inspect.signature(postgres.connect).parameters["read_only"]
+
+    assert parameter.default is False
+    assert parameter.kind is inspect.Parameter.KEYWORD_ONLY
+
+
+@pytest.mark.parametrize("read_only", [False, True])
+def test_hides_connection_details_when_connect_fails(read_only: bool) -> None:
     with pytest.raises(Exception) as excinfo:
-        postgres.connect(MALFORMED_URL)
+        postgres.connect(MALFORMED_URL, read_only=read_only)
     error = excinfo.value
     rendered = "".join(traceback.format_exception(error))
 

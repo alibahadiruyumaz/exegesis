@@ -26,6 +26,8 @@ from exegesis.ingestion.ports import (
 )
 from exegesis.retrieval.ports import RetrievedChunk
 
+_READ_ONLY_OPTIONS = "-c default_transaction_read_only=on"
+
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
 _UPSERT_LAW = """
@@ -65,13 +67,22 @@ def _failure(error: psycopg.Error) -> str:
     return f"{name}, sqlstate {error.sqlstate}" if error.sqlstate else name
 
 
-def connect(url: str) -> psycopg.Connection[tuple[object, ...]]:
+def connect(url: str, *, read_only: bool = False) -> psycopg.Connection[tuple[object, ...]]:
     """Open an autocommit connection; writes group statements in explicit transactions.
+
+    With ``read_only`` every transaction of the session starts read-only. The
+    setting is a startup option, not psycopg's ``conn.read_only``: on an
+    autocommit connection that attribute only affects ``transaction()`` blocks
+    (psycopg 3 documentation). It replaces any ``options`` in the URL or
+    ``PGOPTIONS``. It guards against bugs; it is not a security boundary, since
+    the session can switch it off.
 
     Raises StorageError on failure. libpq error texts can quote the connection
     string, password included, so the original error is suppressed (``from None``).
     """
     try:
+        if read_only:
+            return psycopg.connect(url, autocommit=True, options=_READ_ONLY_OPTIONS)
         return psycopg.connect(url, autocommit=True)
     except psycopg.Error as error:
         raise StorageError(f"cannot connect to the database ({_failure(error)})") from None
