@@ -1,0 +1,18 @@
+{
+  "config": "fixed",
+  "split": "dev",
+  "k": 5,
+  "recall_at_5": 0.75,
+  "mrr_at_5": 0.5833333333333334,
+  "measured_count": 12,
+  "unanswerable_count": 3,
+  "draft_count": 0,
+  "retriever": "vector/chunks_fixed",
+  "embedding_model": "BAAI/bge-m3",
+  "embedding_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+  "created_at": "2026-12-11T12:29:19Z",
+  "commit": "4159331f7b0b59ac4bcb1c5f84f6bb1a685cbd76",
+  "dirty": false,
+  "gold_set_sha256": "f839e1a6c05dbf2c939b1d9ec6c3448a3647f413a2790444e3003c49eca5990b",
+  "bias_note": "`k` parça sayısıdır. Sabit boy bir parça birden çok maddeye değebildiği için A, Recall'da madde bazlı yapılandırmalara göre avantajlı görünebilir. n=12 küçük bir örneklemdir; küçük farklar anlamlı olmayabilir."
+}
