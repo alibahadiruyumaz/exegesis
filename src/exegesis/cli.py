@@ -3,12 +3,20 @@
 ``exegesis ingest`` reads the source manifest, connects to PostgreSQL using the
 ``EXEGESIS_DATABASE_URL`` environment variable, applies the schema and ingests
 every law. With ``--chunking fixed`` it also writes fixed-size chunks and their
-embeddings (local bge-m3, ADR-0002). Only this module builds the concrete stores
-and the embedder and hands them to the ingestion layer.
+embeddings (local bge-m3, ADR-0002).
+
+``exegesis eval --config fixed`` measures vector search over the fixed-size
+chunks on the dev questions of the gold set, through a read-only connection, and
+writes a JSON and a Markdown report.
+
+Only this module builds the concrete stores, the search and the embedder and
+hands them to the inner layers.
 
 Output goes through ``logging`` to stderr. Exit codes:
-0 success; 1 manifest, text or parse error; 2 usage error or missing
-``EXEGESIS_DATABASE_URL``; 3 database error; 4 embedding error.
+0 success; 1 manifest, text or parse error (``eval``: gold set, nothing to
+measure or report not written); 2 usage error or missing
+``EXEGESIS_DATABASE_URL``; 3 database error; 4 embedding error; 5 the index
+cannot be searched (``eval``).
 """
 
 import argparse
@@ -16,9 +24,15 @@ import logging
 import os
 import sys
 from collections.abc import Sequence
+from datetime import UTC, datetime
 from pathlib import Path
 
+from exegesis.evaluation.gold_set import GoldItem, GoldSetError, Split, load_gold_set
+from exegesis.evaluation.report import ReportError, build_report, file_sha256, write_report
+from exegesis.evaluation.retrieval_eval import EvalError, RetrievalReport, run_retrieval_eval
+from exegesis.infrastructure.git_state import read_git_state
 from exegesis.infrastructure.postgres import (
+    PgVectorSearch,
     PostgresChunkStore,
     PostgresFixedChunkStore,
     apply_schema,
@@ -33,6 +47,8 @@ from exegesis.ingestion.service import (
     ingest_law,
 )
 from exegesis.ingestion.source import SourceError, load_manifest
+from exegesis.retrieval.ports import FixedChunkSearch, RetrievalError
+from exegesis.retrieval.vector import VectorRetriever
 
 logger = logging.getLogger(__name__)
 
@@ -46,16 +62,31 @@ EXIT_DATA_ERROR = 1
 EXIT_USAGE_ERROR = 2
 EXIT_STORAGE_ERROR = 3
 EXIT_EMBEDDING_ERROR = 4
+EXIT_RETRIEVAL_ERROR = 5
+
+EVAL_K = 5
+EVAL_RETRIEVER = "vector/chunks_fixed"
 
 
-def main(argv: Sequence[str] | None = None, embedder: Embedder | None = None) -> int:
+def main(
+    argv: Sequence[str] | None = None,
+    embedder: Embedder | None = None,
+    search: FixedChunkSearch | None = None,
+) -> int:
     """Run the command named in ``argv`` and return the process exit code.
 
-    ``embedder`` replaces the local bge-m3 model; only ``--chunking fixed`` uses it.
+    ``embedder`` replaces the local bge-m3 model; ``ingest --chunking fixed`` and
+    ``eval`` use it. ``search`` replaces the PostgreSQL search of ``eval``, which
+    then needs no database.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     args = _parser().parse_args(argv)
+    if args.command == "eval":
+        return _eval_command(args, embedder, search)
+    return _ingest_command(args, embedder)
 
+
+def _ingest_command(args: argparse.Namespace, embedder: Embedder | None) -> int:
     url = os.environ.get(DATABASE_URL_VARIABLE, "")
     if not url:
         logger.error("error: %s is not set", DATABASE_URL_VARIABLE)
@@ -82,6 +113,81 @@ def main(argv: Sequence[str] | None = None, embedder: Embedder | None = None) ->
     if args.chunking == CHUNKING_FIXED:
         logger.info("total fixed_chunks=%d", sum(result.chunks for result in fixed_results))
     return EXIT_OK
+
+
+def _eval_command(
+    args: argparse.Namespace, embedder: Embedder | None, search: FixedChunkSearch | None
+) -> int:
+    url = ""
+    if search is None:
+        url = os.environ.get(DATABASE_URL_VARIABLE, "")
+        if not url:
+            logger.error("error: %s is not set", DATABASE_URL_VARIABLE)
+            return EXIT_USAGE_ERROR
+
+    try:
+        _evaluate(url, args.gold_set, args.out_dir, embedder, search)
+    except (GoldSetError, OSError, EvalError, ReportError) as error:
+        logger.error("error: %s", error)
+        return EXIT_DATA_ERROR
+    except StorageError as error:
+        logger.error("error: %s", error)
+        return EXIT_STORAGE_ERROR
+    except EmbeddingError as error:
+        logger.error("error: %s", error)
+        return EXIT_EMBEDDING_ERROR
+    except RetrievalError as error:
+        logger.error("error: %s", error)
+        return EXIT_RETRIEVAL_ERROR
+    return EXIT_OK
+
+
+def _evaluate(
+    url: str,
+    gold_set: Path,
+    out_dir: Path,
+    embedder: Embedder | None,
+    search: FixedChunkSearch | None,
+) -> None:
+    """Measure and write the report; the gold set is read before connecting."""
+    items = load_gold_set(gold_set)
+    gold_set_sha256 = file_sha256(gold_set)
+    used_embedder = _local_embedder() if embedder is None else embedder
+    if search is None:
+        with connect(url, read_only=True) as conn:
+            result = _measure(items, PgVectorSearch(conn), used_embedder)
+    else:
+        result = _measure(items, search, used_embedder)
+
+    state = read_git_state()
+    report = build_report(
+        result,
+        used_embedder,
+        config=CHUNKING_FIXED,
+        retriever=EVAL_RETRIEVER,
+        gold_set_sha256=gold_set_sha256,
+        commit=state.commit,
+        dirty=state.dirty,
+        created_at=_now(),
+    )
+    json_path, markdown_path = write_report(report, out_dir)
+    logger.info(
+        "recall@%d=%.4f mrr@%d=%.4f measured=%d",
+        report.k,
+        report.recall_at_5,
+        report.k,
+        report.mrr_at_5,
+        report.measured_count,
+    )
+    logger.info("report: %s", json_path)
+    logger.info("report: %s", markdown_path)
+
+
+def _measure(
+    items: list[GoldItem], search: FixedChunkSearch, embedder: Embedder
+) -> RetrievalReport:
+    retriever = VectorRetriever(search, embedder)
+    return run_retrieval_eval(items, retriever, k=EVAL_K, splits={Split.DEV})
 
 
 def _parser() -> argparse.ArgumentParser:
@@ -112,7 +218,36 @@ def _parser() -> argparse.ArgumentParser:
         help="article: article chunks only; fixed: article chunks plus fixed-size chunks "
         "(default: %(default)s)",
     )
+    evaluate = commands.add_parser(
+        "eval",
+        help="measure retrieval on the dev questions of the gold set",
+        description="Measure Recall@5 and MRR@5 on the dev questions of the gold set "
+        f"({DATABASE_URL_VARIABLE}).",
+    )
+    evaluate.add_argument(
+        "--config",
+        choices=[CHUNKING_FIXED],
+        required=True,
+        help="fixed: vector search over the fixed-size chunks",
+    )
+    evaluate.add_argument(
+        "--gold-set",
+        type=Path,
+        default=Path("eval/gold_set.jsonl"),
+        help="gold set, relative to the working directory (default: %(default)s)",
+    )
+    evaluate.add_argument(
+        "--out-dir",
+        type=Path,
+        default=Path("eval/reports"),
+        help="folder for the reports, relative to the working directory (default: %(default)s)",
+    )
     return parser
+
+
+def _now() -> datetime:
+    """The time a report is stamped with; tests replace it."""
+    return datetime.now(UTC)
 
 
 def _local_embedder() -> Embedder:

@@ -1,16 +1,12 @@
 """The read-only connection the eval command reads through, on a real PostgreSQL."""
 
-import os
 from collections.abc import Iterator
-from uuid import uuid4
 
 import psycopg
 import pytest
 from fixed_store_contract import chunks_of, embedded, make_state, one_hot
-from integration.db_guard import INGEST_DATABASE_VARIABLE, SecretUrl, check_test_database
+from integration.db_guard import SecretUrl
 from integration.law_rows import add_law
-from psycopg import sql
-from psycopg.conninfo import make_conninfo
 from search_contract import IDENTITY, LAW_A
 
 from exegesis.infrastructure.postgres import (
@@ -39,27 +35,6 @@ _VECTOR_EXTENSIONS = "SELECT count(*) FROM pg_extension WHERE extname = 'vector'
 def read_only(test_database_url: SecretUrl) -> Iterator[Connection]:
     with connect(test_database_url.reveal(), read_only=True) as connection:
         yield connection
-
-
-@pytest.fixture
-def empty_database(conn: Connection, test_database_url: SecretUrl) -> Iterator[SecretUrl]:
-    """A new database without any table, dropped afterwards; the shared one is left alone."""
-    name = f"exegesis_empty_{uuid4().hex[:8]}_test"
-    url = check_test_database(
-        make_conninfo(test_database_url.reveal(), dbname=name),
-        os.environ.get(INGEST_DATABASE_VARIABLE),
-    )
-    refused = False
-    try:
-        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
-    except psycopg.errors.InsufficientPrivilege:
-        refused = True
-    if refused:
-        pytest.fail("the test role may not create a database", pytrace=False)
-    try:
-        yield url
-    finally:
-        conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 def _one_row(connection: Connection, query: str) -> tuple[object, ...]:

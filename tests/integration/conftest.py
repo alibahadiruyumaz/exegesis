@@ -8,6 +8,7 @@ message (pytest.fail, pytrace=False): never skipped, never a traceback.
 
 import os
 from collections.abc import Iterator
+from uuid import uuid4
 
 import psycopg
 import pytest
@@ -18,6 +19,8 @@ from integration.db_guard import (
     UnsafeTestDatabase,
     check_test_database,
 )
+from psycopg import sql
+from psycopg.conninfo import make_conninfo
 
 from exegesis.infrastructure.postgres import apply_schema, connect
 from exegesis.ingestion.ports import StorageError
@@ -66,6 +69,29 @@ def conn(test_database_url: SecretUrl) -> Iterator[psycopg.Connection[tuple[obje
     with _open(test_database_url) as connection:
         _prepare(connection)
         yield connection
+
+
+@pytest.fixture
+def empty_database(
+    conn: psycopg.Connection[tuple[object, ...]], test_database_url: SecretUrl
+) -> Iterator[SecretUrl]:
+    """A new database without any table, dropped afterwards; the shared one is left alone."""
+    name = f"exegesis_empty_{uuid4().hex[:8]}_test"
+    url = check_test_database(
+        make_conninfo(test_database_url.reveal(), dbname=name),
+        os.environ.get(INGEST_DATABASE_VARIABLE),
+    )
+    refused = False
+    try:
+        conn.execute(sql.SQL("CREATE DATABASE {}").format(sql.Identifier(name)))
+    except psycopg.errors.InsufficientPrivilege:
+        refused = True
+    if refused:
+        pytest.fail("the test role may not create a database", pytrace=False)
+    try:
+        yield url
+    finally:
+        conn.execute(sql.SQL("DROP DATABASE {} WITH (FORCE)").format(sql.Identifier(name)))
 
 
 @pytest.fixture(autouse=True)
