@@ -32,8 +32,8 @@ class RetrievedChunk:
     score: float
 
 
-class FixedChunkSearch(Protocol):
-    """What the vector retriever needs from the store of fixed-size chunks."""
+class ChunkSearch(Protocol):
+    """What the vector retriever needs from a store of chunks."""
 
     def stored_identities(self) -> frozenset[EmbeddingIdentity | None]:
         """Return the identities of all laws that have chunks.

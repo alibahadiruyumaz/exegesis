@@ -1,4 +1,4 @@
-"""The in-memory ``FixedChunkSearch`` fake honours the port.
+"""The in-memory ``ChunkSearch`` fake honours the port.
 
 The expectations are shared with the PostgreSQL search (tests/search_contract.py).
 """

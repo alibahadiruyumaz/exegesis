@@ -1,4 +1,4 @@
-"""An in-memory FixedChunkSearch for tests (ADR-0006 "Test dublörleri").
+"""An in-memory ChunkSearch for tests (ADR-0006 "Test dublörleri").
 
 It implements the real port and keeps no call record. Embeddings are unit
 vectors, so their dot product is the cosine similarity.

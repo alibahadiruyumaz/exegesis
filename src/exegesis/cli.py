@@ -47,7 +47,7 @@ from exegesis.ingestion.service import (
     ingest_law,
 )
 from exegesis.ingestion.source import SourceError, load_manifest
-from exegesis.retrieval.ports import FixedChunkSearch, RetrievalError
+from exegesis.retrieval.ports import ChunkSearch, RetrievalError
 from exegesis.retrieval.vector import VectorRetriever
 
 logger = logging.getLogger(__name__)
@@ -71,7 +71,7 @@ EVAL_RETRIEVER = "vector/chunks_fixed"
 def main(
     argv: Sequence[str] | None = None,
     embedder: Embedder | None = None,
-    search: FixedChunkSearch | None = None,
+    search: ChunkSearch | None = None,
 ) -> int:
     """Run the command named in ``argv`` and return the process exit code.
 
@@ -116,7 +116,7 @@ def _ingest_command(args: argparse.Namespace, embedder: Embedder | None) -> int:
 
 
 def _eval_command(
-    args: argparse.Namespace, embedder: Embedder | None, search: FixedChunkSearch | None
+    args: argparse.Namespace, embedder: Embedder | None, search: ChunkSearch | None
 ) -> int:
     url = ""
     if search is None:
@@ -147,7 +147,7 @@ def _evaluate(
     gold_set: Path,
     out_dir: Path,
     embedder: Embedder | None,
-    search: FixedChunkSearch | None,
+    search: ChunkSearch | None,
 ) -> None:
     """Measure and write the report; the gold set is read before connecting."""
     items = load_gold_set(gold_set)
@@ -183,9 +183,7 @@ def _evaluate(
     logger.info("report: %s", markdown_path)
 
 
-def _measure(
-    items: list[GoldItem], search: FixedChunkSearch, embedder: Embedder
-) -> RetrievalReport:
+def _measure(items: list[GoldItem], search: ChunkSearch, embedder: Embedder) -> RetrievalReport:
     retriever = VectorRetriever(search, embedder)
     return run_retrieval_eval(items, retriever, k=EVAL_K, splits={Split.DEV})
 

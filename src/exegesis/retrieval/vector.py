@@ -3,13 +3,13 @@
 from collections.abc import Sequence
 
 from exegesis.ingestion.ports import Embedder, EmbeddingError
-from exegesis.retrieval.ports import FixedChunkSearch, RetrievalError, RetrievedChunk
+from exegesis.retrieval.ports import ChunkSearch, RetrievalError, RetrievedChunk
 
 
 class VectorRetriever:
     """Embeds the question and returns the nearest chunks; implements ``Retriever``."""
 
-    def __init__(self, search: FixedChunkSearch, embedder: Embedder) -> None:
+    def __init__(self, search: ChunkSearch, embedder: Embedder) -> None:
         self._search = search
         self._embedder = embedder
 

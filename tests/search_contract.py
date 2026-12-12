@@ -1,4 +1,4 @@
-"""Shared expectations for every ``FixedChunkSearch``: the in-memory fake and PostgreSQL.
+"""Shared expectations for every ``ChunkSearch``: the in-memory fake and PostgreSQL.
 
 The fake is tested in tests/unit and the PostgreSQL search in tests/integration
 (see tests/fixed_store_contract.py for why); both run these checks. A harness is
@@ -13,7 +13,7 @@ from typing import Protocol
 import pytest
 
 from exegesis.ingestion.ports import EMBEDDING_DIMENSION, EmbeddingIdentity
-from exegesis.retrieval.ports import FixedChunkSearch
+from exegesis.retrieval.ports import ChunkSearch
 
 LAW_A = 4857
 LAW_B = 6698
@@ -30,7 +30,7 @@ class SeedChunk:
     embedding: tuple[float, ...] | None
 
 
-class SearchHarness(FixedChunkSearch, Protocol):
+class SearchHarness(ChunkSearch, Protocol):
     def add_law(
         self, kanun_no: int, chunks: Sequence[SeedChunk], identity: EmbeddingIdentity | None
     ) -> None: ...

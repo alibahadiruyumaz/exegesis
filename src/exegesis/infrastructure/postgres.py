@@ -1,4 +1,4 @@
-"""PostgreSQL adapters: the ingestion stores and the retrieval ``FixedChunkSearch``.
+"""PostgreSQL adapters: the ingestion stores and the retrieval ``ChunkSearch``.
 
 Every statement is a constant SQL string; values are always passed separately
 as parameters (``%s``), never formatted into the SQL text (acceptance 33).
@@ -276,7 +276,7 @@ LIMIT %s
 
 
 class PgVectorSearch:
-    """Searches fixed-size chunks with pgvector; implements ``retrieval.ports.FixedChunkSearch``."""
+    """Searches fixed-size chunks with pgvector; implements ``retrieval.ports.ChunkSearch``."""
 
     def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
         self._conn = conn
