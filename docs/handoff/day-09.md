@@ -1,6 +1,6 @@
 # Gün 9: C (madde bazlı parça + hibrit)
 
-Durum: açık (14 Aralık 2026). 0., 1. ve 5. adımlar bitti; 2., 3., 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
+Durum: açık (14 Aralık 2026). 0., 1., 2. ve 5. adımlar bitti; 3., 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
 
 ## Biten adımlar
 | Adım | İçerik | Commit |
@@ -9,10 +9,11 @@ Durum: açık (14 Aralık 2026). 0., 1. ve 5. adımlar bitti; 2., 3., 4., 6., 7.
 | 5 | 10 soru (q036–q045, `day-09`), q003/q028 notu; 2. adımın önüne alındı | `d52642c` |
 | 1 | RRF saf fonksiyonu (`retrieval/fusion.py`), `RetrievedChunk.score` docstring'i | `c08028e` |
 | 1 | ADR-0002: ulaşılamayan eşitlik adımı notu | `4142937` |
+| 2 | `TextSearch` portu, bellek içi fake, ortak sözleşme, `PostgresTextSearch` | `628627b` |
 
-Push yok (`main`, `origin/main`'den 4 commit ileride; bu notun commit'i hariç). Bu commit'lerin CI koşusu yok.
+`5f81fea`'ya kadar push edildi; CI #47'de `check`, `security`, `integration` yeşil (Ali GitHub'dan gördü). `628627b` ve sonrası henüz push edilmedi.
 
-`make check` (`4142937` içeriği): 441 passed, 107 deselected, exit 0. `make test-integration` ve `make test-model` bugün koşulmadı.
+`make check` (`628627b` içeriği): 449 passed, 129 deselected, exit 0. `make test-integration` (aynı içerik): 117 passed, exit 0. `make test-model` bugün koşulmadı.
 
 ## Sabitler (ölçümden önce sabitlendi, ADR-0002)
 - `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
@@ -25,27 +26,9 @@ Push yok (`main`, `origin/main`'den 4 commit ileride; bu notun commit'i hariç).
 - Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
 
 ## Kalan adımlar
-2-4. adımlarda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
+3-4. adımlarda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
 
 Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
-
-**2. `TextSearch` portu, fake, ortak sözleşme, PostgreSQL adaptörü** (`feat:`)
-- `retrieval/ports.py`: `TextSearch.matching(question: str, k: int) -> Sequence[RetrievedChunk]`.
-- `infrastructure/postgres.py`: `PostgresTextSearch(conn)`, sabit SQL, soru yalnızca parametre:
-
-```sql
-WITH q AS (SELECT replace(plainto_tsquery('turkish', %s)::text, '&', '|')::tsquery AS query)
-SELECT kanun_no, sira, ARRAY[madde_no], ts_rank_cd(to_tsvector('turkish', metin), q.query, 1) AS score
-FROM (SELECT kanun_no, madde_no, metin,
-             row_number() OVER (PARTITION BY kanun_no ORDER BY id) - 1 AS sira
-      FROM chunks) numbered, q
-WHERE to_tsvector('turkish', metin) @@ q.query
-ORDER BY score DESC, kanun_no, sira
-LIMIT %s
-```
-
-- `sira` vektör aramasındakiyle aynı hesaplanmalı (birleşim `(kanun_no, sira)` ile tanır).
-- Testler: OR davranışı, Türkçe ek eşleşmesi (aynı köke inen biçimlerle, ör. `işçinin` / `işçiler`), operatör, tırnak ve ters bölü içeren soru, yalnız stopword, `sira` uyumu.
 
 **3. `HybridRetriever`** (`feat:`)
 - `retrieval/hybrid.py`: `HybridRetriever(vector: Retriever, text: TextSearch)`, `RRF_K = 60`, `CANDIDATE_DEPTH = 20`; `VectorRetriever`'ı kullanır.
@@ -92,20 +75,35 @@ Ayrıca: her adımın sonunda durulur; `git status --short`, tam diff ve `make c
 | E78 | vektör sırasıyla eşitlik bozma yok | öldü (3 test) |
 | Ek1 | `kanun_no`, `sira` adımı yok | yaşadı, eşdeğer (ulaşılamaz) |
 
+2. adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-step2.txt` (kırmızı koşu: `red-day09-step2.txt`, 8 birim ve 21 entegrasyon testi `NotImplementedError` ile):
+
+| No | Mutant | Sonuç |
+| --- | --- | --- |
+| E80 | OR yerine AND | öldü (8 test) |
+| E81 | `turkish` yerine `simple` | öldü (2 test) |
+| E82 | `sira` filtreden sonra numaralanır | öldü (3 test) |
+| E83 | FTS sırası artan | öldü (3 test) |
+| E84 | `@@` koşulu yok | öldü (11 test) |
+| E85 | uzunluk normalizasyonu yok | öldü (`test_ranks_the_shorter_of_two_equal_matches_first`) |
+| Ek2 | eşitlikte `kanun_no, sira` yok | öldü (`test_orders_more_ties_than_k_by_law_then_position`) |
+
+- Ek2 ilk koşuda yaşadı; 40 eşit skorlu parça ve `k=3` testi eklendi. Testin mutantı yakalaması PostgreSQL'in top-k sıralamasına dayanır; doğru sorgunun sonucu buna bağlı değildir.
+- Ek2'nin ara koşusundaki "öldü" sahteydi (testte eksik import, `NameError`); import eklenip bütün mutantlar yeniden koşuldu. Son çıktıda `NameError`, `ImportError`, `SyntaxError`, `TypeError`, `ProgrammingError`: 0.
+
 Kalan adaylar:
 
 | No | Mutant | Adım |
 | --- | --- | --- |
 | E76 | FTS listesi birleşime girmez | 3 |
 | E79 | derinlik yerine `k` kullanılır | 3 |
-| E80 | OR yerine AND | 2 |
-| E81 | `turkish` yerine `simple` | 2 |
-| E82 | `sira` filtreden sonra numaralanır | 2 |
-| E83 | FTS sırası artan | 2 |
-| E84 | `@@` koşulu yok | 2 |
-| E85 | uzunluk normalizasyonu yok | 2 |
 | E86 | `hybrid` config'i yalnız vektör kullanır | 4 |
 | E87 | `hybrid` başka config'in notunu yazar | 4 |
+
+## Bulgu: Türkçe kökleyici (`turkish` yapılandırması)
+- `plainto_tsquery('turkish', …)` ile: `izin` → `iz`, `izni` → `izni`, `izinler` → `izin`. Üç biçim birbiriyle eşleşmez. `işçi`, `işçinin`, `işçiler`, `işçilerin` → `işçi`.
+- `ne`, `mi`, `bir` durak kelime sayılmıyor; OR aramada alakasız parçaları listeye sokabilir.
+- `e-posta` → `'e-pos'`, `'e'`, `'pos'`; OR aramada `e` ve `pos` tek başına eşleşir (`e` bent harfleriyle de eşleşebilir; bu son kısım ölçülmedi). Dev sorularında `<->` yok (27'de 0).
+- Ölçümden önce ayar yapılmadı (ADR-0002). C sonuçları yorumlanırken ve anlat testinde kullanılacak.
 
 ## Açık konular
 - CI teyidi: `213aba9` için CI #46'nın yeşil olduğu Ali'nin bildirimidir; `STATUS.md` satırı GitHub teyidini bekliyor.
