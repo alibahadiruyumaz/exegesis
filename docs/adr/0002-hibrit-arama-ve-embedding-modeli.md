@@ -200,3 +200,61 @@ Klon HEAD'den açıldı, beş dosya kopyalandı, mutantlar yalnızca klonda uygu
 ### Sınırlar ve gözlemler
 - `StubLoader(cached_revision=...)` taklidinin gerçek kütüphanenin çevrimdışı davranışını yansıtıp yansıtmadığı ayrıca karşılaştırılmadı. `test_cached_snapshot_is_the_pinned_revision` ve `test_load_fails_for_a_revision_that_is_not_cached` gerçek modelde geçti.
 - Açıklanamayan gözlem: `lint-imports --no-cache` bash'te stdout `/dev/null` iken exit 1 verdi (traceback: `rich` eski Windows renderer, cp1254 `UnicodeEncodeError`); PowerShell `> $null` ve dosya/boru yönlendirmesinde exit 0. Kök neden bilinmiyor, araştırılmadı. `make check` içindeki `make arch` her ortamda exit 0.
+
+## Hibrit arama (ek, 14 Aralık 2026)
+Bu ek, hibrit arama (C yapılandırması) kararını **kod ve ölçümden önce** kaydeder ve "Sonuçlar" bölümündeki "Hibrit arama kararı ... henüz yoktur" satırını günceller. ADR `Proposed` kalır; C ölçüldükten sonra `Accepted` olur. Aşağıdaki değerler dev sonuçlarına göre değiştirilmez.
+
+### Karar
+- C, madde bazlı parçalar (`chunks`) üzerinde FTS ile vektör aramasını RRF ile birleştirir (`spec.md` bölüm 8, FR-3). Vektör tarafı B ile aynıdır: aynı parçalar, aynı gömmeler, aynı model. B ile C arasında değişen yalnızca arama yöntemidir.
+- FTS yalnızca `chunks.metin` üzerinde, PostgreSQL'in `turkish` yapılandırmasıyla çalışır. `tsvector` sorgu anında hesaplanır; şema değişmez, indeks eklenmez.
+- Soru terimleri **OR** ile bağlanır: `plainto_tsquery` çıktısındaki `&`, `|` ile değiştirilir. Soru sorguya yalnızca parametre olarak geçer. Gerekçe: `plainto_tsquery` terimleri AND ile bağlar; doğal dildeki bir sorunun bütün terimlerini birden içeren parça beklenmez (bu bir çıkarımdır, gerçek veride ölçülmedi).
+- FTS sıralaması `ts_rank_cd(..., 1)`: `1`, skoru `1 + log(belge uzunluğu)` değerine böler (PostgreSQL 18 belgesi, bölüm 12.3.3, https://www.postgresql.org/docs/18/textsearch-controls.html, 14 Aralık 2026'da okundu).
+
+| Sabit | Değer | Gerekçe |
+| --- | --- | --- |
+| `rrf_k` | 60 | Cormack, Clarke, Büttcher, "Reciprocal Rank Fusion outperforms Condorcet and individual Rank Learning Methods", SIGIR 2009: `k = 60` bir pilot çalışmada sabitlenmiş; yazarlar seçimin kritik olmadığını yazar (https://cormack.uwaterloo.ca/cormacksigir09-rrf.pdf, 14 Aralık 2026'da okundu) |
+| Aday derinliği (her listeden) | 20 | `k=5`'in 4 katı. Ölçülmüş veya ayarlanmış bir değer değil, önceden seçilmiş bir değerdir |
+| Liste ağırlıkları | eşit | Ayar parametresi eklememek için |
+
+RRF skoru: parçanın bulunduğu her listedeki 1 tabanlı sırası `r` için `1 / (60 + r)` toplamı.
+
+### Eşitlik bozma (yalnızca RRF birleşimi)
+Sıra: RRF skoru azalan; eşitse vektör listesindeki sıra (listede olmayan parça en sona); sonra `kanun_no`; sonra `sira`.
+
+Gerekçe: eşit RRF skoru yapısaldır (yalnız vektörde ve yalnız FTS'te aynı sırada çıkan iki parça eşittir). Kanun numarasının soruyla ilgisi yoktur; onunla bozmak küçük numaralı kanunu kayırır. Vektör araması ölçülmüş tabandır (B); eşitlikte B'nin sırasını korumak, C'nin B'den ayrılmasını FTS'in skor kattığı yerlere bırakır. Bedeli: eşitlikte FTS'e karşı bilinçli bir tercih vardır.
+
+Bu, ADR-0006 "Vektör araması" bölümündeki `kanun_no`, `sira` kuralına yalnızca birleşim için eklenen bir ön adımdır. Tek listelerin (vektör, FTS) kendi eşitlik kuralı ADR-0006'daki gibidir.
+
+### Alternatif
+- Skorların ağırlıklı toplamı: reddedildi. Kosinüs benzerliği ile FTS skoru farklı ölçektedir; normalleştirme ve ağırlık ayarı gerekir.
+- BM25: reddedildi. PostgreSQL'de yerleşik değildir, ek eklenti (yeni bağımlılık) ister.
+
+### FTS sınırları (14 Aralık 2026'da gözlendi)
+`exegesis-db-1` (PostgreSQL 18.7, pgvector 0.8.7) üzerinde salt okunur `SELECT` ile, elle yazılmış örnek metinlerle; parçalar üzerinde arama yapılmadı.
+- `turkish` yapılandırması ve `turkish_stem` sözlüğü (`stopwords = 'turkish'`) imajda vardır.
+- Kök bulma tutarsız: `süre` → `sür`, `süresi` → `süres`; `hak` ve `hakkı` ayrı kök. Aynı kelimenin iki biçimi eşleşmeyebilir.
+- `bir`, `kadar`, `olabilir`, `mi` atılmaz.
+- Veritabanı yereli `en_US.utf8`: `lower('IŞIK')` → `işik` (doğrusu `ışık`).
+
+Gözlem değil, belgeden: sıralama fonksiyonları genel (bütün belgelere ait) bilgi kullanmaz, yani IDF yoktur ve nadir terime fazladan ağırlık verilmez (aynı bölüm 12.3.3).
+
+Bu sınırlar için özel sözlük veya stopword listesi eklenmez; C raporu bu haliyle ölçülür.
+
+Yeniden üretmek için aşağıdaki SQL'i UTF-8 bir dosyaya (`fts.sql`) yazın ve Git Bash'ten çalıştırın (Windows PowerShell 5.1 boru hattı Türkçe karakterleri bozabilir):
+
+```bash
+docker exec -i -e PGOPTIONS='-c default_transaction_read_only=on' -e PGCLIENTENCODING=UTF8 \
+  exegesis-db-1 psql -U exegesis -d exegesis -X -P pager=off -v ON_ERROR_STOP=1 -e < fts.sql
+```
+
+```sql
+SHOW server_version;
+SELECT extversion FROM pg_extension WHERE extname = 'vector';
+SELECT cfgname FROM pg_ts_config WHERE cfgname = 'turkish';
+SELECT dictname, dictinitoption FROM pg_ts_dict WHERE dictname = 'turkish_stem';
+SELECT word, to_tsvector('turkish', word) AS lexemes
+FROM unnest(ARRAY['süre', 'süresi', 'hak', 'hakkı', 'bir', 'kadar', 'olabilir', 'mi']) AS word;
+SELECT datcollate, datctype FROM pg_database WHERE datname = current_database();
+SELECT lower('IŞIK') AS lowered;
+SELECT plainto_tsquery('turkish', 'Deneme süresi en fazla ne kadar olabilir?') AS query;
+```
