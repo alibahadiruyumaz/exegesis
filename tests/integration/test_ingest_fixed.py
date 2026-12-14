@@ -48,6 +48,8 @@ FROM chunks_fixed_sets WHERE kanun_no = %s
 _DROP_TEST_INDEX = "DROP INDEX IF EXISTS test_one_fixed_chunk_per_law"
 _CREATE_TEST_INDEX = "CREATE UNIQUE INDEX test_one_fixed_chunk_per_law ON chunks_fixed (kanun_no)"
 _TEST_INDEX_EXISTS = "SELECT 1 FROM pg_indexes WHERE indexname = 'test_one_fixed_chunk_per_law'"
+_EMBEDDED_ARTICLE_CHUNKS = "SELECT count(*) FROM chunks WHERE embedding IS NOT NULL"
+_ARTICLE_SETS = "SELECT count(*) FROM chunks_sets"
 
 ARTICLE_LINE = re.compile(rf"law={LAW_NO} articles=3 chunks=3 status=(\w+)")
 FIXED_LINE = re.compile(rf"law={LAW_NO} fixed_chunks=(\d+) status=(\w+)")
@@ -102,6 +104,9 @@ def test_fixed_chunking_also_writes_article_chunks(
     assert len(chunk_rows(conn)) == 3
     assert len(fixed_rows(conn)) >= 1
     assert fixed_state(conn) is not None
+    # Article embeddings are written only with --embed-articles.
+    assert conn.execute(_EMBEDDED_ARTICLE_CHUNKS).fetchone() == (0,)
+    assert conn.execute(_ARTICLE_SETS).fetchone() == (0,)
     assert "total laws=1 articles=3 chunks=3" in caplog.text
     assert re.search(r"total fixed_chunks=\d+", caplog.text)
 
