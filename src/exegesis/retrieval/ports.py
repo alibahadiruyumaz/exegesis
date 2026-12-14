@@ -19,8 +19,11 @@ class RetrievalError(RuntimeError):
 class RetrievedChunk:
     """One retrieved chunk of text.
 
-    ``sira`` is its position within the law ``kanun_no``; ``score`` is the cosine
-    similarity to the question, higher is closer.
+    ``sira`` is its position within the law ``kanun_no``. ``score`` ranks the
+    chunk within the search that returned it, higher is better. Its scale depends
+    on that search: cosine similarity to the question (vector), ``ts_rank_cd``
+    (full-text) or the reciprocal rank fusion sum (hybrid), so scores of different
+    searches are not comparable.
     ``articles`` lists ``(kanun_no, madde_no)`` pairs. It has more than one entry
     when a chunk spans articles, as fixed-size chunking can, and is empty when
     the chunk touches no article.
