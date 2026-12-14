@@ -225,6 +225,8 @@ Gerekçe: eşit RRF skoru yapısaldır (yalnız vektörde ve yalnız FTS'te ayn�
 
 Bu, ADR-0006 "Vektör araması" bölümündeki `kanun_no`, `sira` kuralına yalnızca birleşim için eklenen bir ön adımdır. Tek listelerin (vektör, FTS) kendi eşitlik kuralı ADR-0006'daki gibidir.
 
+`kanun_no`, `sira` adımına bugünkü iki listeyle ulaşılamaz (eşdeğer mutant Ek1); belirlenimcilik için kodda durur.
+
 ### Alternatif
 - Skorların ağırlıklı toplamı: reddedildi. Kosinüs benzerliği ile FTS skoru farklı ölçektedir; normalleştirme ve ağırlık ayarı gerekir.
 - BM25: reddedildi. PostgreSQL'de yerleşik değildir, ek eklenti (yeni bağımlılık) ister.
