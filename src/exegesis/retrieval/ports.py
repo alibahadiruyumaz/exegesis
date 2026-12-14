@@ -54,6 +54,21 @@ class ChunkSearch(Protocol):
         ...
 
 
+class TextSearch(Protocol):
+    """What the hybrid retriever needs from a full-text search of the chunks."""
+
+    def matching(self, question: str, k: int) -> Sequence[RetrievedChunk]:
+        """Return at most ``k`` chunks sharing a term with ``question``, best first.
+
+        One shared term is enough. ``question`` is plain text, never a query
+        language. What a term is (suffixes, stopwords) and how matches are
+        scored is up to the adapter; scores are above 0, higher is better.
+        Ties are ordered by ``kanun_no``, then ``sira``, which counts every
+        chunk of the law in document order, as ``ChunkSearch`` does.
+        """
+        ...
+
+
 class Retriever(Protocol):
     """Finds the chunks that are relevant to a question."""
 

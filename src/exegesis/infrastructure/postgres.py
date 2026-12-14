@@ -1,4 +1,4 @@
-"""PostgreSQL adapters: the ingestion stores and the retrieval ``ChunkSearch``.
+"""PostgreSQL adapters: the ingestion stores and the retrieval searches.
 
 Every statement is a constant SQL string; values are always passed separately
 as parameters (``%s``), never formatted into the SQL text (acceptance 33).
@@ -397,6 +397,23 @@ LIMIT %s
 """
 
 
+# plainto_tsquery reads the question as plain text and ANDs its terms; "&" is then
+# turned into "|" so one shared term is enough (ADR-0002). sira is numbered over
+# every chunk of the law, before the match filter, as in the vector search. The
+# last argument of ts_rank_cd (1) divides by 1 + log of the chunk's length.
+_SELECT_MATCHING_ARTICLES = """
+WITH q AS (SELECT replace(plainto_tsquery('turkish', %s)::text, '&', '|')::tsquery AS query)
+SELECT kanun_no, sira, ARRAY[madde_no] AS madde_nolar,
+       ts_rank_cd(to_tsvector('turkish', metin), q.query, 1) AS score
+FROM (SELECT kanun_no, madde_no, metin,
+             row_number() OVER (PARTITION BY kanun_no ORDER BY id) - 1 AS sira
+      FROM chunks) numbered, q
+WHERE to_tsvector('turkish', metin) @@ q.query
+ORDER BY score DESC, kanun_no, sira
+LIMIT %s
+"""
+
+
 class ChunkIndex(Enum):
     """Which chunk table is searched: fixed-size (baseline A) or article (baseline B)."""
 
@@ -409,6 +426,17 @@ _SEARCH_STATEMENTS = {
     ChunkIndex.FIXED: (_SELECT_IDENTITIES, _SELECT_NEAREST),
     ChunkIndex.ARTICLE: (_SELECT_ARTICLE_IDENTITIES, _SELECT_NEAREST_ARTICLES),
 }
+
+
+def _retrieved(row: tuple[object, ...]) -> RetrievedChunk:
+    """Build a chunk from a ``(kanun_no, sira, madde_nolar, score)`` row."""
+    kanun_no = int(str(row[0]))
+    return RetrievedChunk(
+        kanun_no=kanun_no,
+        sira=int(str(row[1])),
+        articles=tuple((kanun_no, str(m)) for m in cast(Sequence[str], row[2])),
+        score=float(str(row[3])),
+    )
 
 
 class PgVectorSearch:
@@ -441,12 +469,18 @@ class PgVectorSearch:
             raise StorageError(
                 f"cannot search the {self._index.value} chunks ({_failure(error)})"
             ) from None
-        return [
-            RetrievedChunk(
-                kanun_no=int(str(row[0])),
-                sira=int(str(row[1])),
-                articles=tuple((int(str(row[0])), str(m)) for m in cast(Sequence[str], row[2])),
-                score=float(str(row[3])),
-            )
-            for row in rows
-        ]
+        return [_retrieved(row) for row in rows]
+
+
+class PostgresTextSearch:
+    """Full-text search of the article chunks; implements ``retrieval.ports.TextSearch``."""
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+        self._conn = conn
+
+    def matching(self, question: str, k: int) -> Sequence[RetrievedChunk]:
+        try:
+            rows = self._conn.execute(_SELECT_MATCHING_ARTICLES, (question, k)).fetchall()
+        except psycopg.Error as error:
+            raise StorageError(f"cannot search the chunk texts ({_failure(error)})") from None
+        return [_retrieved(row) for row in rows]
