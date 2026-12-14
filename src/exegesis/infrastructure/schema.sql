@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS laws (
 );
 
 -- Article-based chunks. fikra_no is NULL when the chunk is the whole article.
--- embedding stays NULL until embeddings are added (Day 7).
+-- embedding stays NULL until ingest --embed-articles embeds the chunks.
 CREATE TABLE IF NOT EXISTS chunks (
     id         bigint   GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     kanun_no   integer  NOT NULL REFERENCES laws (kanun_no) ON DELETE CASCADE,
