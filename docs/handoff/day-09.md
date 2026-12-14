@@ -1,6 +1,6 @@
 # Gün 9: C (madde bazlı parça + hibrit)
 
-Durum: açık (14 Aralık 2026). 0., 1., 2. ve 5. adımlar bitti; 3., 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
+Durum: açık (14 Aralık 2026). 0., 1., 2., 3. ve 5. adımlar bitti; 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
 
 ## Biten adımlar
 | Adım | İçerik | Commit |
@@ -10,10 +10,11 @@ Durum: açık (14 Aralık 2026). 0., 1., 2. ve 5. adımlar bitti; 3., 4., 6., 7.
 | 1 | RRF saf fonksiyonu (`retrieval/fusion.py`), `RetrievedChunk.score` docstring'i | `c08028e` |
 | 1 | ADR-0002: ulaşılamayan eşitlik adımı notu | `4142937` |
 | 2 | `TextSearch` portu, bellek içi fake, ortak sözleşme, `PostgresTextSearch` | `628627b` |
+| 3 | `HybridRetriever` (`retrieval/hybrid.py`): her listeden 20 aday, `rrf_k`=60, hata yutulmaz | `b6d850c` |
 
-`5f81fea`'ya kadar push edildi; CI #47'de `check`, `security`, `integration` yeşil (Ali GitHub'dan gördü). `628627b` ve sonrası henüz push edilmedi.
+`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). `b6d850c` ve sonrası henüz push edilmedi.
 
-`make check` (`628627b` içeriği): 449 passed, 129 deselected, exit 0. `make test-integration` (aynı içerik): 117 passed, exit 0. `make test-model` bugün koşulmadı.
+`make check` (`b6d850c` içeriği): 461 passed, 129 deselected, exit 0. `make test-integration` son kez `628627b` içeriğinde koşuldu: 117 passed, exit 0 (3. adımda veritabanı kodu değişmedi). `make test-model` bugün koşulmadı.
 
 ## Sabitler (ölçümden önce sabitlendi, ADR-0002)
 - `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
@@ -26,14 +27,9 @@ Durum: açık (14 Aralık 2026). 0., 1., 2. ve 5. adımlar bitti; 3., 4., 6., 7.
 - Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
 
 ## Kalan adımlar
-3-4. adımlarda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
+4. adımda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
 
 Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
-
-**3. `HybridRetriever`** (`feat:`)
-- `retrieval/hybrid.py`: `HybridRetriever(vector: Retriever, text: TextSearch)`, `RRF_K = 60`, `CANDIDATE_DEPTH = 20`; `VectorRetriever`'ı kullanır.
-- `reciprocal_rank_fusion(vector, text, k, rrf_k)` (plandaki `rankings` listesi yerine iki açık parametre).
-- Testler: derinlik 20, boş FTS'te vektör sırası, yarım gömülü indekste `RetrievalError`, `k < 1`.
 
 **4. `eval --config hybrid`** (`feat:`)
 - Retriever adı `hybrid/chunks(rrf_k=60,depth=20)`.
@@ -90,12 +86,22 @@ Ayrıca: her adımın sonunda durulur; `git status --short`, tam diff ve `make c
 - Ek2 ilk koşuda yaşadı; 40 eşit skorlu parça ve `k=3` testi eklendi. Testin mutantı yakalaması PostgreSQL'in top-k sıralamasına dayanır; doğru sorgunun sonucu buna bağlı değildir.
 - Ek2'nin ara koşusundaki "öldü" sahteydi (testte eksik import, `NameError`); import eklenip bütün mutantlar yeniden koşuldu. Son çıktıda `NameError`, `ImportError`, `SyntaxError`, `TypeError`, `ProgrammingError`: 0.
 
+3. adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-step3.txt` (kırmızı koşu: `red-day09-step3.txt`, 12 birim testi iskelet yüzünden başarısız):
+
+| No | Mutant | Sonuç |
+| --- | --- | --- |
+| E76 | FTS listesi birleşime girmez | öldü (4 test) |
+| E79 | iki aramada da derinlik yerine `k` | öldü (4 test) |
+| E79a | yalnız vektör aramasında derinlik yerine `k` | öldü (4 test) |
+| E79b | yalnız metin aramasında derinlik yerine `k` | öldü (2 test) |
+| Ek3 | metin araması hatası yutulur, yalnız vektöre düşülür | öldü (`test_passes_a_text_search_error_through_without_vector_only_results`) |
+
+- İlk mutant koşusu E76'dan sonra betiğin yazdırma hatasıyla (`UnicodeEncodeError`, cp1254) durdu; UTF-8 ile beş mutant baştan koşuldu. Son çıktıda `NameError`, `ImportError`, `SyntaxError`, `TypeError`, `AttributeError`: 0.
+
 Kalan adaylar:
 
 | No | Mutant | Adım |
 | --- | --- | --- |
-| E76 | FTS listesi birleşime girmez | 3 |
-| E79 | derinlik yerine `k` kullanılır | 3 |
 | E86 | `hybrid` config'i yalnız vektör kullanır | 4 |
 | E87 | `hybrid` başka config'in notunu yazar | 4 |
 
