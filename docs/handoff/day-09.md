@@ -1,6 +1,6 @@
 # Gün 9: C (madde bazlı parça + hibrit)
 
-Durum: açık (14 Aralık 2026). 0., 1., 2., 3. ve 5. adımlar bitti; 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
+Durum: açık (14 Aralık 2026). 0.–5. adımlar bitti; 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
 
 ## Biten adımlar
 | Adım | İçerik | Commit |
@@ -11,10 +11,11 @@ Durum: açık (14 Aralık 2026). 0., 1., 2., 3. ve 5. adımlar bitti; 4., 6., 7.
 | 1 | ADR-0002: ulaşılamayan eşitlik adımı notu | `4142937` |
 | 2 | `TextSearch` portu, bellek içi fake, ortak sözleşme, `PostgresTextSearch` | `628627b` |
 | 3 | `HybridRetriever` (`retrieval/hybrid.py`): her listeden 20 aday, `rrf_k`=60, hata yutulmaz | `b6d850c` |
+| 4 | `eval --config hybrid`, retriever adı `hybrid/chunks(rrf_k=60,depth=20)`, C'nin yanlılık notu, `AGENTS.md`, `spec.md` FR-3 ve FR-8 | `4d83c86` |
 
-`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). `b6d850c` ve sonrası henüz push edilmedi.
+`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). CI #49, `766e507`: success (mentor sohbetinden GitHub API ile bakıldı). `4d83c86` henüz push edilmedi.
 
-`make check` (`b6d850c` içeriği): 461 passed, 129 deselected, exit 0. `make test-integration` son kez `628627b` içeriğinde koşuldu: 117 passed, exit 0 (3. adımda veritabanı kodu değişmedi). `make test-model` bugün koşulmadı.
+`make check` (`4d83c86` içeriği): 469 passed, 134 deselected, exit 0. `make test-integration` (aynı içerik): 122 passed, exit 0. `make test-model` bugün koşulmadı.
 
 ## Sabitler (ölçümden önce sabitlendi, ADR-0002)
 - `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
@@ -27,14 +28,9 @@ Durum: açık (14 Aralık 2026). 0., 1., 2., 3. ve 5. adımlar bitti; 4., 6., 7.
 - Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
 
 ## Kalan adımlar
-4. adımda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
+Soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
 
 Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
-
-**4. `eval --config hybrid`** (`feat:`)
-- Retriever adı `hybrid/chunks(rrf_k=60,depth=20)`.
-- Yanlılık notu (`evaluation/report.py`): aynı maddenin birden çok parçası ilk 5'te birden çok yer tutabilir.
-- `AGENTS.md` "Komutlar", `spec.md` FR-3 ve FR-8.
 
 **Soru bazlı sonuç** (ayrı adım, ayrı commit, testleriyle; 6. adımdan önce)
 - JSON raporuna soru başına sonuç (plandaki içerik: soru kimliği, Recall, RR, ilk 5 madde).
@@ -51,7 +47,7 @@ Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi,
 1. Eşitlik bozma yalnız RRF birleşiminde önce vektör sırası; ADR-0002'de gerekçesiyle; test ve E78 bunu hedefler. **Yapıldı.**
 2. Altın set commit'i 2. adımdan önce; sorular gelmeden FTS koduna başlanmaz. **Yapıldı.**
 3. q003 (test) / q028 (dev) notu `docs/eval/gold-set.md`'de, `split` değişmez. **Yapıldı.**
-4. `hybrid` yanlılık notu aynı maddenin birden çok parçasını anar. 4. adımda.
+4. `hybrid` yanlılık notu aynı maddenin birden çok parçasını anar. **Yapıldı.**
 5. `RetrievedChunk.score` docstring'i FTS ve RRF'yi kapsar. **Yapıldı.**
 6. Soru bazlı sonuç JSON raporuna: gerçek koşudan önce, ayrı adım ve commit, testleriyle. Duruyor.
 7. `STATUS.md`'ye CI #46 satırı, Ali GitHub'dan teyit ettikten sonra yazılır. **Bekliyor.**
@@ -61,6 +57,8 @@ Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi,
 Ayrıca: her adımın sonunda durulur; `git status --short`, tam diff ve `make check` özeti verilir; commit onaydan sonra.
 
 ## Mutantlar
+Kural: Mutant ancak çıktıda gerçek FAILED satırı varsa VE düşme nedeni mutantın amaçlamadığı bir hata değilse (NameError, ImportError, SyntaxError, TypeError vb. sayımı 0) öldü sayılır; betik sys.executable kullanır ve geri alınan kaynakta testlerin geçtiğini gösterir. (Gün 9'da iki olayda sahte 'öldü' görüldü.)
+
 1. adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-step1.txt`:
 
 | No | Mutant | Sonuç |
@@ -98,12 +96,16 @@ Ayrıca: her adımın sonunda durulur; `git status --short`, tam diff ve `make c
 
 - İlk mutant koşusu E76'dan sonra betiğin yazdırma hatasıyla (`UnicodeEncodeError`, cp1254) durdu; UTF-8 ile beş mutant baştan koşuldu. Son çıktıda `NameError`, `ImportError`, `SyntaxError`, `TypeError`, `AttributeError`: 0.
 
-Kalan adaylar:
+4. adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-step4.txt`, betik `mutate_day09_step4.py` (kırmızı koşu: `red-day09-step4.txt`, iskelet üzerinde 8 birim ve 5 entegrasyon testi düştü: `NotImplementedError` 9, `KeyError` 4):
 
-| No | Mutant | Adım |
+| No | Mutant | Sonuç |
 | --- | --- | --- |
-| E86 | `hybrid` config'i yalnız vektör kullanır | 4 |
-| E87 | `hybrid` başka config'in notunu yazar | 4 |
+| E86 | `hybrid` config'i yalnız vektör kullanır | öldü (2 test: birim ve entegrasyon) |
+| E87 | `hybrid` `article` notunu yazar | öldü (2 test) |
+| E87b | `hybrid` `fixed` notunu yazar | öldü (2 test) |
+| Ek4 | `eval` yazılabilir bağlanır | öldü (`test_hybrid_eval_reads_through_a_read_only_connection`) |
+
+- İlk koşu geçersizdi: betik `python` adıyla pytest'i olmayan sistem Python'ını çağırdı ve dört mutantı da "öldü" yazdı; geri alınan kaynakta da çıkış 1 görüldü. `sys.executable` ve `FAILED` satırı koşuluyla baştan koşuldu; geri alınan kaynakta 67 passed. Son çıktıda mutantların hata adı sayımı (`NameError`, `ImportError`, `SyntaxError`, `TypeError`, `AttributeError`, `ProgrammingError`, `ValueError`, `KeyError`, `NotImplementedError`): 0.
 
 ## Bulgu: Türkçe kökleyici (`turkish` yapılandırması)
 - `plainto_tsquery('turkish', …)` ile: `izin` → `iz`, `izni` → `izni`, `izinler` → `izin`. Üç biçim birbiriyle eşleşmez. `işçi`, `işçinin`, `işçiler`, `işçilerin` → `işçi`.
