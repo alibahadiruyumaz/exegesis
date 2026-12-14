@@ -1,6 +1,6 @@
 # Gün 9: C (madde bazlı parça + hibrit)
 
-Durum: açık (14 Aralık 2026). 0.–5. adımlar bitti; 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
+Durum: açık (14 Aralık 2026). 0.–5. adımlar ve soru bazlı rapor adımı bitti; 6., 7. adımlar duruyor.
 
 ## Biten adımlar
 | Adım | İçerik | Commit |
@@ -12,10 +12,13 @@ Durum: açık (14 Aralık 2026). 0.–5. adımlar bitti; 6., 7. adımlar ve soru
 | 2 | `TextSearch` portu, bellek içi fake, ortak sözleşme, `PostgresTextSearch` | `628627b` |
 | 3 | `HybridRetriever` (`retrieval/hybrid.py`): her listeden 20 aday, `rrf_k`=60, hata yutulmaz | `b6d850c` |
 | 4 | `eval --config hybrid`, retriever adı `hybrid/chunks(rrf_k=60,depth=20)`, C'nin yanlılık notu, `AGENTS.md`, `spec.md` FR-3 ve FR-8 | `4d83c86` |
+| Soru bazlı | JSON raporunda `questions`: ölçülen her dev sorusu için kimlik, Recall@5, RR@5, ilk 5 parçanın maddeleri (sıra korunur); test sorusu girmez, Markdown değişmedi | `75dfa66` |
 
-`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). CI #49, `766e507`: success (mentor sohbetinden GitHub API ile bakıldı). `4d83c86` henüz push edilmedi.
+`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). CI #49, `766e507`: success (mentor sohbetinden GitHub API ile bakıldı). CI #50, `4fd6f21`: success (mentor sohbetinden bakıldı). `75dfa66` henüz push edilmedi.
 
-`make check` (`4d83c86` içeriği): 469 passed, 134 deselected, exit 0. `make test-integration` (aynı içerik): 122 passed, exit 0. `make test-model` bugün koşulmadı.
+`make test-model` bugün koşulmadı.
+
+`make check` (`75dfa66` içeriği): 477 passed, 134 deselected, exit 0. `make test-integration` (aynı içerik): 122 passed, exit 0. Gerçek modelle eval koşulmadı.
 
 ## Sabitler (ölçümden önce sabitlendi, ADR-0002)
 - `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
@@ -28,12 +31,7 @@ Durum: açık (14 Aralık 2026). 0.–5. adımlar bitti; 6., 7. adımlar ve soru
 - Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
 
 ## Kalan adımlar
-Soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
-
 Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
-
-**Soru bazlı sonuç** (ayrı adım, ayrı commit, testleriyle; 6. adımdan önce)
-- JSON raporuna soru başına sonuç (plandaki içerik: soru kimliği, Recall, RR, ilk 5 madde).
 
 **6. Gerçek koşu** (ayrı izin)
 - A, B, C temiz çalışma ağacından, aynı `gold_set_sha256` ile, tek model süreciyle. C kötü çıkarsa ayar yapılmaz.
@@ -49,7 +47,7 @@ Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi,
 3. q003 (test) / q028 (dev) notu `docs/eval/gold-set.md`'de, `split` değişmez. **Yapıldı.**
 4. `hybrid` yanlılık notu aynı maddenin birden çok parçasını anar. **Yapıldı.**
 5. `RetrievedChunk.score` docstring'i FTS ve RRF'yi kapsar. **Yapıldı.**
-6. Soru bazlı sonuç JSON raporuna: gerçek koşudan önce, ayrı adım ve commit, testleriyle. Duruyor.
+6. Soru bazlı sonuç JSON raporuna: gerçek koşudan önce, ayrı adım ve commit, testleriyle. **Yapıldı.**
 7. `STATUS.md`'ye CI #46 satırı, Ali GitHub'dan teyit ettikten sonra yazılır. **Bekliyor.**
 8. Commit: Conventional Commits konu, boş satır, `Co-Authored-By`. Push yok.
 9. Plan modunda Docker başlatmak gibi durum değiştiren işlerden önce onay istenir.
@@ -106,6 +104,26 @@ Kural: Mutant ancak çıktıda gerçek FAILED satırı varsa VE düşme nedeni m
 | Ek4 | `eval` yazılabilir bağlanır | öldü (`test_hybrid_eval_reads_through_a_read_only_connection`) |
 
 - İlk koşu geçersizdi: betik `python` adıyla pytest'i olmayan sistem Python'ını çağırdı ve dört mutantı da "öldü" yazdı; geri alınan kaynakta da çıkış 1 görüldü. `sys.executable` ve `FAILED` satırı koşuluyla baştan koşuldu; geri alınan kaynakta 67 passed. Son çıktıda mutantların hata adı sayımı (`NameError`, `ImportError`, `SyntaxError`, `TypeError`, `AttributeError`, `ProgrammingError`, `ValueError`, `KeyError`, `NotImplementedError`): 0.
+
+Soru bazlı adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-questions.txt`, betik `mutate_day09_questions.py` (kırmızı koşu: `red-day09-questions.txt`, 9 test `questions` alanı olmadığı için düştü):
+
+| No | Mutant | Sonuç |
+| --- | --- | --- |
+| E88 | test sorusu da listelenir | öldü (`test_report_json_never_carries_a_test_question_even_when_that_split_is_measured`) |
+| E89 | ilk `k` yerine bütün parçalar listelenir | öldü (`test_report_json_lists_no_more_than_k_chunks_of_a_question`) |
+| E90 | parça sırası ters | öldü (3 test) |
+| E91 | maddesiz parça atılır | öldü (1 test) |
+| E92 | parçanın yalnız ilk maddesi yazılır | öldü (1 test) |
+| E93 | Recall ile RR yer değiştirir | öldü (3 test) |
+| E94 | soru değerleri 4 haneye yuvarlanır | öldü (2 test) |
+| E95 | ölçülmeyen dev soruları 0 ile listelenir | öldü (`test_report_json_lists_measured_questions_only`) |
+| E96 | soru sırası ters | öldü (5 test) |
+| E97 | rapordaki Recall soru değerlerinin ortalaması değil (medyan) | öldü (7 test) |
+| E98 | rapordaki MRR soru değerlerinin ortalaması değil (medyan) | öldü (8 test) |
+| E99 | rapor soru sonuçlarını atar | öldü (8 test) |
+
+- E99'un ilk koşusu geçersizdi: bir test boş listeyi açarken `assert` yerine `ValueError` ile düşüyordu. Test `assert` ile düşecek hale getirildi ve 12 mutant baştan koşuldu. Son çıktıda `NameError`, `ImportError`, `SyntaxError`, `TypeError`, `AttributeError`: 0; geri alınan kaynakta 76 passed.
+- Sınır: test seti de ölçülürse `questions` yalnız dev sorularını içerir; ortalaması rapordaki Recall@5 ve MRR@5'e eşit olmaz. Bugünkü CLI yalnız dev ölçer.
 
 ## Bulgu: Türkçe kökleyici (`turkish` yapılandırması)
 - `plainto_tsquery('turkish', …)` ile: `izin` → `iz`, `izni` → `izni`, `izinler` → `izin`. Üç biçim birbiriyle eşleşmez. `işçi`, `işçinin`, `işçiler`, `işçilerin` → `işçi`.
