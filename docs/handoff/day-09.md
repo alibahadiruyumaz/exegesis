@@ -1,0 +1,112 @@
+# Gün 9: C (madde bazlı parça + hibrit)
+
+Durum: açık (14 Aralık 2026). 0., 1. ve 5. adımlar bitti; 2., 3., 4., 6., 7. adımlar ve soru bazlı rapor adımı duruyor.
+
+## Biten adımlar
+| Adım | İçerik | Commit |
+| --- | --- | --- |
+| 0 | ADR-0002 hibrit eki (`Proposed`), koddan ve ölçümden önce | `49c72db` |
+| 5 | 10 soru (q036–q045, `day-09`), q003/q028 notu; 2. adımın önüne alındı | `d52642c` |
+| 1 | RRF saf fonksiyonu (`retrieval/fusion.py`), `RetrievedChunk.score` docstring'i | `c08028e` |
+| 1 | ADR-0002: ulaşılamayan eşitlik adımı notu | `4142937` |
+
+Push yok (`main`, `origin/main`'den 4 commit ileride; bu notun commit'i hariç). Bu commit'lerin CI koşusu yok.
+
+`make check` (`4142937` içeriği): 441 passed, 107 deselected, exit 0. `make test-integration` ve `make test-model` bugün koşulmadı.
+
+## Sabitler (ölçümden önce sabitlendi, ADR-0002)
+- `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
+- Eşitlik (yalnız birleşim): vektör listesindeki sıra (listede olmayan en sona), sonra `kanun_no`, `sira`.
+- Dev sonuçlarına göre ayar yapılmaz. Test seti Gün 16'ya kadar ölçülmez.
+
+## Altın set
+- 45 soru: dev 27 (22 cevaplanabilir, 5 cevaplanamaz), test 18 (14 + 4). Hepsi `verified`.
+- `gold_set_sha256`: `b63dcd93835e0b016c731dfc86aac715435c532c7c80f37138d50161e2009a37`.
+- Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
+
+## Kalan adımlar
+2-4. adımlarda ve soru bazlı raporda önce kırmızı test yazılır (çıktısı gösterilir), sonra kod, make check ve o adımın mutantları koşulur.
+
+Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
+
+**2. `TextSearch` portu, fake, ortak sözleşme, PostgreSQL adaptörü** (`feat:`)
+- `retrieval/ports.py`: `TextSearch.matching(question: str, k: int) -> Sequence[RetrievedChunk]`.
+- `infrastructure/postgres.py`: `PostgresTextSearch(conn)`, sabit SQL, soru yalnızca parametre:
+
+```sql
+WITH q AS (SELECT replace(plainto_tsquery('turkish', %s)::text, '&', '|')::tsquery AS query)
+SELECT kanun_no, sira, ARRAY[madde_no], ts_rank_cd(to_tsvector('turkish', metin), q.query, 1) AS score
+FROM (SELECT kanun_no, madde_no, metin,
+             row_number() OVER (PARTITION BY kanun_no ORDER BY id) - 1 AS sira
+      FROM chunks) numbered, q
+WHERE to_tsvector('turkish', metin) @@ q.query
+ORDER BY score DESC, kanun_no, sira
+LIMIT %s
+```
+
+- `sira` vektör aramasındakiyle aynı hesaplanmalı (birleşim `(kanun_no, sira)` ile tanır).
+- Testler: OR davranışı, Türkçe ek eşleşmesi (aynı köke inen biçimlerle, ör. `işçinin` / `işçiler`), operatör, tırnak ve ters bölü içeren soru, yalnız stopword, `sira` uyumu.
+
+**3. `HybridRetriever`** (`feat:`)
+- `retrieval/hybrid.py`: `HybridRetriever(vector: Retriever, text: TextSearch)`, `RRF_K = 60`, `CANDIDATE_DEPTH = 20`; `VectorRetriever`'ı kullanır.
+- `reciprocal_rank_fusion(vector, text, k, rrf_k)` (plandaki `rankings` listesi yerine iki açık parametre).
+- Testler: derinlik 20, boş FTS'te vektör sırası, yarım gömülü indekste `RetrievalError`, `k < 1`.
+
+**4. `eval --config hybrid`** (`feat:`)
+- Retriever adı `hybrid/chunks(rrf_k=60,depth=20)`.
+- Yanlılık notu (`evaluation/report.py`): aynı maddenin birden çok parçası ilk 5'te birden çok yer tutabilir.
+- `AGENTS.md` "Komutlar", `spec.md` FR-3 ve FR-8.
+
+**Soru bazlı sonuç** (ayrı adım, ayrı commit, testleriyle; 6. adımdan önce)
+- JSON raporuna soru başına sonuç (plandaki içerik: soru kimliği, Recall, RR, ilk 5 madde).
+
+**6. Gerçek koşu** (ayrı izin)
+- A, B, C temiz çalışma ağacından, aynı `gold_set_sha256` ile, tek model süreciyle. C kötü çıkarsa ayar yapılmaz.
+- Ön kontrol (Gün 8'deki gibi): `exegesis-db-1` `healthy`, en az 4 GiB boş bellek, başka model süreci yok.
+
+**7. Kapanış**
+- ADR-0002 `Accepted` (C sayılarıyla), `STATUS.md`, bu not, anlat testi "FTS ve vektör farkı, RRF".
+- Kabul 28 ve 56 bu gün için henüz işaretlenmedi.
+
+## Ali'nin onay şartları (14 Aralık 2026)
+1. Eşitlik bozma yalnız RRF birleşiminde önce vektör sırası; ADR-0002'de gerekçesiyle; test ve E78 bunu hedefler. **Yapıldı.**
+2. Altın set commit'i 2. adımdan önce; sorular gelmeden FTS koduna başlanmaz. **Yapıldı.**
+3. q003 (test) / q028 (dev) notu `docs/eval/gold-set.md`'de, `split` değişmez. **Yapıldı.**
+4. `hybrid` yanlılık notu aynı maddenin birden çok parçasını anar. 4. adımda.
+5. `RetrievedChunk.score` docstring'i FTS ve RRF'yi kapsar. **Yapıldı.**
+6. Soru bazlı sonuç JSON raporuna: gerçek koşudan önce, ayrı adım ve commit, testleriyle. Duruyor.
+7. `STATUS.md`'ye CI #46 satırı, Ali GitHub'dan teyit ettikten sonra yazılır. **Bekliyor.**
+8. Commit: Conventional Commits konu, boş satır, `Co-Authored-By`. Push yok.
+9. Plan modunda Docker başlatmak gibi durum değiştiren işlerden önce onay istenir.
+
+Ayrıca: her adımın sonunda durulur; `git status --short`, tam diff ve `make check` özeti verilir; commit onaydan sonra.
+
+## Mutantlar
+1. adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-day09-step1.txt`:
+
+| No | Mutant | Sonuç |
+| --- | --- | --- |
+| E74 | sıra 0'dan başlar | öldü (5 test) |
+| E75 | `rrf_k` yok sayılır | öldü (`test_uses_the_given_rrf_constant`) |
+| E77 | skorlar toplanmaz, en büyüğü alınır | öldü (2 test) |
+| E78 | vektör sırasıyla eşitlik bozma yok | öldü (3 test) |
+| Ek1 | `kanun_no`, `sira` adımı yok | yaşadı, eşdeğer (ulaşılamaz) |
+
+Kalan adaylar:
+
+| No | Mutant | Adım |
+| --- | --- | --- |
+| E76 | FTS listesi birleşime girmez | 3 |
+| E79 | derinlik yerine `k` kullanılır | 3 |
+| E80 | OR yerine AND | 2 |
+| E81 | `turkish` yerine `simple` | 2 |
+| E82 | `sira` filtreden sonra numaralanır | 2 |
+| E83 | FTS sırası artan | 2 |
+| E84 | `@@` koşulu yok | 2 |
+| E85 | uzunluk normalizasyonu yok | 2 |
+| E86 | `hybrid` config'i yalnız vektör kullanır | 4 |
+| E87 | `hybrid` başka config'in notunu yazar | 4 |
+
+## Açık konular
+- CI teyidi: `213aba9` için CI #46'nın yeşil olduğu Ali'nin bildirimidir; `STATUS.md` satırı GitHub teyidini bekliyor.
+- Docker Desktop ve `exegesis-db-1` plan sırasında başlatıldı ve açık bırakıldı.
