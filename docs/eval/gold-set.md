@@ -65,3 +65,5 @@ Kodla denetlenmeyen kurallar:
 Sabit boy parçalamada (A yapılandırması) bir parça birden çok madde içerebilir. İlk 5 parça daha çok maddeye değebileceği için A, Recall'da madde bazlı yapılandırmalara göre avantajlı görünebilir. A/B/C karşılaştırması bu notla okunmalıdır.
 
 Uzun bir madde, parçaları birden çok olduğu için ilk 5'te birden çok yer tutabilir; bu her iki parçalamada da geçerlidir ve başka maddelere kalan yeri azaltır.
+
+q003 (test) ve q028 (dev) ikisi de 6502 m.11/1'i bekliyor. Dev sette yapılan bir ayar bu fıkra üzerinden bir test sorusunu da etkileyebilir; `split` değiştirilmez.
