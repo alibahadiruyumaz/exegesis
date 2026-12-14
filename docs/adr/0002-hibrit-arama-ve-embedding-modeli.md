@@ -1,9 +1,9 @@
 # ADR-0002: Hibrit arama ve embedding modeli
 
-Durum: Proposed
-Tarih: 9 Aralık 2026
+Durum: Accepted
+Tarih: 9 Aralık 2026 (kabul: 14 Aralık 2026)
 
-Bu ADR'nin embedding bölümü Gün 7'de yazıldı. Hibrit arama (FTS + vektör + RRF) bölümü Gün 9'da eklenir ve ADR o gün `Accepted` olur.
+Bu ADR'nin embedding bölümü Gün 7'de yazıldı. Hibrit arama (FTS + vektör + RRF) bölümü ve ölçüm sonucu Gün 9'da eklendi. Eklerdeki "ADR `Proposed` kalır" ifadeleri yazıldıkları günün durumudur.
 
 ## Bağlam
 `spec.md` mimarisi embedding modeli olarak bge-m3'ü adlandırır (bölüm 6); şemadaki `embedding vector(1024)` sütunu bu modelin boyutuna göredir (ADR-0006). Hangi sağlayıcının ve hangi sürümün kullanılacağı bugüne kadar bir kararla kayda geçmedi. Baseline A (Gün 7) ve B (Gün 8) ölçümleri aynı modelle yapılacağı için karar ölçümden önce verilmelidir.
@@ -260,3 +260,46 @@ SELECT datcollate, datctype FROM pg_database WHERE datname = current_database();
 SELECT lower('IŞIK') AS lowered;
 SELECT plainto_tsquery('turkish', 'Deneme süresi en fazla ne kadar olabilir?') AS query;
 ```
+
+## Hibrit arama sonucu (ek, 14 Aralık 2026)
+
+### Karar
+Hibrit arama "Hibrit arama" ekindeki sabitlerle uygulandı ve dev sette B'nin altında ölçüldü. Ürünün varsayılan retriever'ı seçilmedi; Gün 10 dev turundan sonra seçilecek. Sabitler (`rrf_k`=60, aday derinliği 20, `ts_rank_cd` normalizasyonu 1, eşit ağırlık, OR) değişmez.
+
+### Ölçülen
+Commit `0dd6a76` (`dirty: false`), `gold_set_sha256` `b63dcd93835e0b016c731dfc86aac715435c532c7c80f37138d50161e2009a37`, dev, k=5; ölçülen 22, cevaplanamaz 5, taslak 0. Ölçümden sonra ayar yapılmadı ve koşu tekrarlanmadı. Test seti ölçülmedi.
+
+| Yapılandırma | Recall@5 | MRR@5 | Rapor (`eval/reports/`) |
+| --- | --- | --- | --- |
+| A: sabit parça + vektör (`fixed`) | 0.7955 | 0.6288 | `fixed-dev-20261214T152844Z-0dd6a76.{json,md}` |
+| B: madde bazlı + vektör (`article`) | 0.7955 | 0.6227 | `article-dev-20261214T153216Z-0dd6a76.{json,md}` |
+| C: madde bazlı + hibrit (`hybrid`) | 0.6136 | 0.4386 | `hybrid-dev-20261214T153238Z-0dd6a76.{json,md}` |
+
+- n=22 küçüktür. A ile B'nin Recall'ı eşittir ve MRR farkı küçüktür; üstünlük iddiası yapılmaz. 17 soruluk Gün 8 sayıları (`59acfeea…`) bu tabloyla karşılaştırılamaz.
+- B'den C'ye Recall kaybı dört sorudandır; dördünde de Recall 1 → 0: q006, q009, q027, q030. C'nin Recall@5'te B'yi geçtiği soru yoktur; RR@5'te geçtiği tek soru q019'dur.
+
+Salt okunur teşhis (aynı gün; ürünün `VectorRetriever`, `PostgresTextSearch`, `HybridRetriever` ve `reciprocal_rank_fusion` kodu, yalnız dev soruları):
+- Vektör ilk 5'i B raporuyla, yeniden kurulan RRF ilk 5'i C raporuyla 22/22 soruda aynıdır. Raporlar parça kimliği tutmadığı için karşılaştırma madde düzeyindedir.
+- Beklenen maddenin ilk parçasının sırası (vektör ve FTS top-20; birleşik listede bütün adaylar):
+
+| Soru | Beklenen | Vektör | FTS | Birleşik | FTS tüm eşleşmeler içinde | FTS eşleşen parça (624 içinde) | Beklenen parçada eşleşen kök |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| q006 | 4857/34 | 3 | yok | 6 | 66 | 424 | `bir`, `iş` |
+| q009 | 6502/15 | 4 | yok | 8 | yok | 147 | yok (vektör top-20'deki üç parçada) |
+| q027 | 4857/63 | 5 | 12 | 7 | 12 | 90 | `hafta` |
+| q030 | 6698/4 | 1 | yok | 11 | 160 | 328 | `kişisel` |
+
+- C'nin ilk 5'inde hem vektör hem FTS top-20'de olan parça sayısı: q006 1, q009 1, q027 5, q030 5.
+- Bazı soru kökleri hiçbir parçada geçmez (ör. q006 `maaş`, `yatmadı`, `durdur`, `atabilir`; q009 `boyaç`, `boyadı`, `salo`).
+
+Teşhis betiği repoda değildir: `C:\dev\inceleme\diag_day09_hybrid.py` (SHA-256 `bb35f6ec3880b90695e6ea3ada7e2dff6e67d8d6d1aa9572e902f4c7beb324b9`), çıktısı `C:\dev\inceleme\diag-day09-hybrid-output.txt` (SHA-256 `44eba74bfcb12ad523e160c749a8c0dd99d40b5464e4ea759ab6fd102ce99043`).
+
+### Hesapla çıkan
+- İki listede birden olan bir parçanın skoru en az `2/(60+20) = 0.025`'tir; tek listede olanın en fazla `1/(60+1) = 0.0164`. Bu sabitlerle iki listedeki her parça, tek listedeki her parçayı geçer; vektörde 1. sıradaki parça da buna dahildir.
+- q027 ve q030'da ilk 5'in tamamını iki listeli parçalar doldurur; q030'da vektörün 1. sırası bu yüzden 11. sıraya düşer.
+- q006 ve q009'da beklenen parça yalnız vektör listesindedir. İki listeli bir parça ile vektörün ve FTS'in daha üst sıraları onun önüne geçer.
+
+### Doğrulanmamış tahmin
+- Çok parçada geçen kökler (`bir`, `iş`, `kişisel`) FTS listesine konu dışı parçalar sokuyor olabilir. Bu kökler çıkarılarak ölçüm yapılmadı.
+- Soruların günlük dili ile kanunun dili farklı olabilir (kelime uyuşmazlığı). Beklenen madde metinleri bu gözle incelenmedi.
+- q009'daki `par` kökü büyük olasılıkla "para"dan gelir; q006'daki "Paramı" `para` verir. Öyleyse aynı kelimenin biçimleri eşleşmez.

@@ -1,6 +1,9 @@
 # Gün 9: C (madde bazlı parça + hibrit)
 
-Durum: açık (14 Aralık 2026). 0.–5. adımlar ve soru bazlı rapor adımı bitti; 6., 7. adımlar duruyor.
+Durum: kapandı (14 Aralık 2026). 0.–7. adımlar ve soru bazlı rapor adımı bitti; kabul 28 ve 56 geçti.
+
+## Anlat testi
+"FTS ve vektör farkı, RRF": geçti (14 Aralık, iki düzeltme turu ve ipucuyla).
 
 ## Biten adımlar
 | Adım | İçerik | Commit |
@@ -13,12 +16,43 @@ Durum: açık (14 Aralık 2026). 0.–5. adımlar ve soru bazlı rapor adımı b
 | 3 | `HybridRetriever` (`retrieval/hybrid.py`): her listeden 20 aday, `rrf_k`=60, hata yutulmaz | `b6d850c` |
 | 4 | `eval --config hybrid`, retriever adı `hybrid/chunks(rrf_k=60,depth=20)`, C'nin yanlılık notu, `AGENTS.md`, `spec.md` FR-3 ve FR-8 | `4d83c86` |
 | Soru bazlı | JSON raporunda `questions`: ölçülen her dev sorusu için kimlik, Recall@5, RR@5, ilk 5 parçanın maddeleri (sıra korunur); test sorusu girmez, Markdown değişmedi | `75dfa66` |
+| 6 | Gerçek koşu: A, B, C dev ölçümü (ayrı izinle), ardından salt okunur teşhis | `4d80e3d` (raporlar) |
+| 7 | Kapanış dokümanları: ADR-0002 `Accepted`, bu not, `STATUS.md`, `spec.md` FR-3 ve FR-8 | bu notun commit'i |
 
-`dcc6cba`'ya kadar push edildi; CI #48, `dcc6cba`: success (mentor sohbetinden GitHub API ile bakıldı). CI #49, `766e507`: success (mentor sohbetinden GitHub API ile bakıldı). CI #50, `4fd6f21`: success (mentor sohbetinden bakıldı). `75dfa66` henüz push edilmedi.
+CI (`gh run list`, 14 Aralık 2026): #46 `213aba9`, #47 `5f81fea`, #48 `dcc6cba`, #49 `766e507`, #50 `4fd6f21`, #51 `0dd6a76`, #52 `4d80e3d`, hepsi success. `75dfa66` için ayrı koşu listede yok; `0dd6a76` onu kapsar.
 
 `make test-model` bugün koşulmadı.
 
-`make check` (`75dfa66` içeriği): 477 passed, 134 deselected, exit 0. `make test-integration` (aynı içerik): 122 passed, exit 0. Gerçek modelle eval koşulmadı.
+`make check` (`4d80e3d` içeriği): 477 passed, 134 deselected, exit 0. `make test-integration` (`75dfa66` içeriği; sonrasında kod değişmedi): 122 passed, exit 0.
+
+## 6. adım: gerçek koşu
+Ön kontrol: `git status -sb` temiz, `HEAD` = `origin/main` = `0dd6a76`; `exegesis-db-1` healthy; boş bellek 5,01 GiB; python süreci yok; `chunks` 624, `chunks_fixed` 356, NULL gömme 0 (salt okunur sayım).
+
+| Config | Çıkış | Süre | Recall@5 | MRR@5 | Rapor (`eval/reports/`) |
+| --- | --- | --- | --- | --- | --- |
+| `fixed` (A) | 0 | 38,8 sn | 0.7955 | 0.6288 | `fixed-dev-20261214T152844Z-0dd6a76.{json,md}` |
+| `article` (B) | 0 | 16,3 sn | 0.7955 | 0.6227 | `article-dev-20261214T153216Z-0dd6a76.{json,md}` |
+| `hybrid` (C) | 0 | 18,0 sn | 0.6136 | 0.4386 | `hybrid-dev-20261214T153238Z-0dd6a76.{json,md}` |
+
+Üçünde de commit `0dd6a76`, `dirty: false`, `gold_set_sha256` `b63dcd93…`, ölçülen 22, cevaplanamaz 5, taslak 0. Ayar yapılmadı, yeniden koşulmadı, test seti ölçülmedi.
+
+Teşhis (22/22 uyum, dört sorunun sıraları ve yorum sınırları): ADR-0002 "Hibrit arama sonucu" eki. Betik `C:\dev\inceleme\diag_day09_hybrid.py`, çıktı `C:\dev\inceleme\diag-day09-hybrid-output.txt` (repo dışı); çıkış 0, 34,2 sn, salt okunur bağlantı. Altın set yükleyicisi dosyanın tamamını ayrıştırdı; betik test sorularını eledi, aramadı ve basmadı.
+
+## Kabul kanıtı
+- Kabul 28: **geçti**. `docs/adr/` altında `0001-madde-bazli-parcalama.md`, `0002-hibrit-arama-ve-embedding-modeli.md`, `0006-katmanlar-ve-depo-arayuzu.md`; üçünde de `Durum: Accepted`.
+- Kabul 56: **geçti**. Yukarıdaki üç raporda `recall_at_5` ve `mrr_at_5`.
+
+## Gün 10 adayları (yalnız liste, uygulanmadı)
+Önceden kayıtlı:
+- Başlığın gömme girdisine eklenmesi (ADR-0006, 14 Aralık eki).
+- 1500 karakter eşiği ve uzun parçalar (ADR-0006).
+- Altın set 50 soruya tamamlanır ve dondurulur; A/B/C dev sette yeniden ölçülür (`ROADMAP.md`).
+- Ürünün varsayılan retriever'ının seçilmesi (ADR-0002).
+
+Teşhisten çıkan incelemeler. ADR-0002 sabitlerin değişmeyeceğini ve C için stopword listesi eklenmediğini söyler; bunlardan biri denenecekse önce yeni bir karar gerekir:
+- Çok parçada geçen köklerin (`bir`, `iş`, `kişisel`) FTS listesine etkisi.
+- Türkçe kökleme tutarsızlığı (`izin`/`izni`, `para`/`par`).
+- Soru dili ile kanun dili arasındaki kelime farkı.
 
 ## Sabitler (ölçümden önce sabitlendi, ADR-0002)
 - `rrf_k` = 60, aday derinliği = 20 (her listeden), `ts_rank_cd` normalizasyonu = 1, liste ağırlıkları eşit, FTS terimleri OR.
@@ -28,18 +62,7 @@ Durum: açık (14 Aralık 2026). 0.–5. adımlar ve soru bazlı rapor adımı b
 ## Altın set
 - 45 soru: dev 27 (22 cevaplanabilir, 5 cevaplanamaz), test 18 (14 + 4). Hepsi `verified`.
 - `gold_set_sha256`: `b63dcd93835e0b016c731dfc86aac715435c532c7c80f37138d50161e2009a37`.
-- Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B yeniden koşulacak.
-
-## Kalan adımlar
-Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi, gerekli kısmı buradadır.
-
-**6. Gerçek koşu** (ayrı izin)
-- A, B, C temiz çalışma ağacından, aynı `gold_set_sha256` ile, tek model süreciyle. C kötü çıkarsa ayar yapılmaz.
-- Ön kontrol (Gün 8'deki gibi): `exegesis-db-1` `healthy`, en az 4 GiB boş bellek, başka model süreci yok.
-
-**7. Kapanış**
-- ADR-0002 `Accepted` (C sayılarıyla), `STATUS.md`, bu not, anlat testi "FTS ve vektör farkı, RRF".
-- Kabul 28 ve 56 bu gün için henüz işaretlenmedi.
+- Gün 8 raporları eski sete aittir (`59acfeea…`); A ve B bu setle yeniden koşuldu (6. adım).
 
 ## Ali'nin onay şartları (14 Aralık 2026)
 1. Eşitlik bozma yalnız RRF birleşiminde önce vektör sırası; ADR-0002'de gerekçesiyle; test ve E78 bunu hedefler. **Yapıldı.**
@@ -48,7 +71,7 @@ Yeni port ve adaptör tasarımı onaylı plandadır; plan yalnızca sohbetteydi,
 4. `hybrid` yanlılık notu aynı maddenin birden çok parçasını anar. **Yapıldı.**
 5. `RetrievedChunk.score` docstring'i FTS ve RRF'yi kapsar. **Yapıldı.**
 6. Soru bazlı sonuç JSON raporuna: gerçek koşudan önce, ayrı adım ve commit, testleriyle. **Yapıldı.**
-7. `STATUS.md`'ye CI #46 satırı, Ali GitHub'dan teyit ettikten sonra yazılır. **Bekliyor.**
+7. `STATUS.md`'ye CI #46 satırı, Ali GitHub'dan teyit ettikten sonra yazılır. **Yapıldı.**
 8. Commit: Conventional Commits konu, boş satır, `Co-Authored-By`. Push yok.
 9. Plan modunda Docker başlatmak gibi durum değiştiren işlerden önce onay istenir.
 
@@ -132,5 +155,5 @@ Soru bazlı adım (14 Aralık), ham çıktı `C:\dev\inceleme\mutation-output-da
 - Ölçümden önce ayar yapılmadı (ADR-0002). C sonuçları yorumlanırken ve anlat testinde kullanılacak.
 
 ## Açık konular
-- CI teyidi: `213aba9` için CI #46'nın yeşil olduğu Ali'nin bildirimidir; `STATUS.md` satırı GitHub teyidini bekliyor.
+- Ürünün varsayılan retriever'ı seçilmedi (ADR-0002).
 - Docker Desktop ve `exegesis-db-1` plan sırasında başlatıldı ve açık bırakıldı.
