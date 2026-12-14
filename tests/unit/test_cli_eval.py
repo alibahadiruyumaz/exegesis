@@ -1,4 +1,4 @@
-"""``exegesis eval`` with an in-memory search: no database, no model, no .env.
+"""``exegesis eval`` with in-memory searches: no database, no model, no .env.
 
 Where a database would be reached, the URL is malformed (an IPv6 host without its
 closing bracket), so libpq rejects it before any connection attempt.
@@ -14,11 +14,12 @@ import pytest
 from embedder_doubles import FailingEmbedder
 from fake_chunk_search import FakeChunkSearch
 from fake_embedder import FakeEmbedder
+from fake_text_search import FakeTextSearch
 from git_repo import init_repository
 from search_contract import SeedChunk
 
 from exegesis import cli
-from exegesis.ingestion.ports import EMBEDDING_DIMENSION, Embedder
+from exegesis.ingestion.ports import EMBEDDING_DIMENSION, Embedder, EmbeddingIdentity
 
 FAKE_PASSWORD = "FakePass-4f1c9e"
 MALFORMED_URL = f"postgresql://exegesis:{FAKE_PASSWORD}@[::1/exegesis"
@@ -72,6 +73,14 @@ def search() -> FakeChunkSearch:
     return index
 
 
+@pytest.fixture
+def text_search() -> FakeTextSearch:
+    # Same positions as in `search`: only the sixth chunk, article 99, shares a word.
+    index = FakeTextSearch()
+    index.add_law(LAW_NO, [("1", "kedi")] * 5 + [("99", QUESTION)])
+    return index
+
+
 @pytest.fixture(autouse=True)
 def _log_info(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
@@ -83,11 +92,13 @@ def run_eval(
     search: FakeChunkSearch | None,
     embedder: Embedder | None = None,
     config: str = "fixed",
+    text_search: FakeTextSearch | None = None,
 ) -> int:
     return cli.main(
         ["eval", "--config", config, "--gold-set", str(gold_set), "--out-dir", str(out_dir)],
         embedder=embedder or FakeEmbedder(),
         search=search,
+        text_search=text_search,
     )
 
 
@@ -102,30 +113,39 @@ def json_report(out_dir: Path) -> dict[str, object]:
 
 
 @pytest.mark.parametrize(
-    ("config", "retriever"),
-    [("fixed", "vector/chunks_fixed"), ("article", "vector/chunks")],
+    ("config", "retriever", "recall", "mrr"),
+    [
+        ("fixed", "vector/chunks_fixed", 0.5, 0.5),
+        ("article", "vector/chunks", 0.5, 0.5),
+        # The text search lifts article 99 to rank 1, so article 1 comes second.
+        ("hybrid", "hybrid/chunks(rrf_k=60,depth=20)", 1.0, 0.75),
+    ],
 )
 def test_writes_both_reports_for_the_dev_questions_at_k_5_without_a_database_url(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     gold_set: Path,
     search: FakeChunkSearch,
+    text_search: FakeTextSearch,
     config: str,
     retriever: str,
+    recall: float,
+    mrr: float,
 ) -> None:
     monkeypatch.delenv(cli.DATABASE_URL_VARIABLE, raising=False)
     out_dir = tmp_path / "reports"
 
-    assert run_eval(gold_set, out_dir, search, config=config) == cli.EXIT_OK
+    code = run_eval(gold_set, out_dir, search, config=config, text_search=text_search)
 
+    assert code == cli.EXIT_OK
     assert [path.suffix for path in reports(out_dir)] == [".json", ".md"]
     document = json_report(out_dir)
     expected = {
         "config": config,
         "split": "dev",
         "k": 5,
-        "recall_at_5": 0.5,
-        "mrr_at_5": 0.5,
+        "recall_at_5": recall,
+        "mrr_at_5": mrr,
         "measured_count": 2,
         "retriever": retriever,
         "embedding_model": "fake-hash-embedder",
@@ -192,11 +212,11 @@ def test_report_records_the_commit_of_a_clean_repository(
     "options",
     [
         [],
-        ["--config", "hybrid"],
+        ["--config", "fts"],
         ["--config", "fixed", "--split", "test"],
         ["--config", "fixed", "--k", "10"],
     ],
-    ids=["no-config", "hybrid", "split", "k"],
+    ids=["no-config", "unknown-config", "split", "k"],
 )
 def test_rejects_unsupported_options_with_usage_error(options: list[str]) -> None:
     with pytest.raises(SystemExit) as stop:
@@ -284,3 +304,34 @@ def test_unreachable_database_exits_3_without_connection_details(
     assert code == cli.EXIT_STORAGE_ERROR
     assert "error: cannot connect to the database (ProgrammingError)" in caplog.text
     assert FAKE_PASSWORD not in caplog.text and "::1" not in caplog.text
+
+
+@pytest.mark.parametrize(
+    ("identities", "message"),
+    [
+        ((), "nothing is indexed"),
+        ((FakeEmbedder().identity, None), "another embedding model or revision"),
+        ((EmbeddingIdentity("other/model", "1"),), "another embedding model or revision"),
+    ],
+    ids=["empty", "partly-embedded", "other-model"],
+)
+def test_hybrid_config_exits_5_on_an_index_the_vector_side_cannot_search(
+    tmp_path: Path,
+    caplog: pytest.LogCaptureFixture,
+    gold_set: Path,
+    text_search: FakeTextSearch,
+    identities: tuple[EmbeddingIdentity | None, ...],
+    message: str,
+) -> None:
+    # The text search still matches: there is no fallback to it alone.
+    index = FakeChunkSearch()
+    chunk = SeedChunk(("1",), FakeEmbedder().embed([QUESTION])[0])
+    for offset, identity in enumerate(identities):
+        index.add_law(LAW_NO + offset, [chunk], identity)
+    out_dir = tmp_path / "reports"
+
+    code = run_eval(gold_set, out_dir, index, config="hybrid", text_search=text_search)
+
+    assert code == cli.EXIT_RETRIEVAL_ERROR
+    assert message in caplog.text
+    assert reports(out_dir) == []

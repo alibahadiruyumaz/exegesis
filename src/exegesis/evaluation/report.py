@@ -19,6 +19,9 @@ _CHUNK_BIAS = {  # config -> what counting chunks does to its numbers
     "article": "Sabit boy bir parça birden çok maddeye değebilirken madde bazlı bir parça "
     "tek maddeye değer; bu yüzden B, Recall'da A'ya göre dezavantajlı görünebilir. "
     "Uzun bir madde her iki yapılandırmada da ilk k'da birden çok yer tutabilir.",
+    "hybrid": "C, B ile aynı madde bazlı parçaları arar; madde bazlı bir parça tek "
+    "maddeye değdiği için C, Recall'da A'ya göre dezavantajlı görünebilir. "
+    "Aynı maddenin birden çok parçası ilk k'da birden çok yer tutabilir.",
 }
 _BIAS_NOTE = (
     "`k` parça sayısıdır. {chunk_bias} "

@@ -143,6 +143,7 @@ def test_report_markdown_puts_each_value_on_the_line_of_its_label(label: str, va
     [
         ("fixed", "A, Recall'da madde bazlı yapılandırmalara göre avantajlı", "dezavantajlı"),
         ("article", "B, Recall'da A'ya göre dezavantajlı", "A, Recall'da madde bazlı"),
+        ("hybrid", "C, Recall'da A'ya göre dezavantajlı", "B, Recall'da A'ya göre"),
     ],
 )
 def test_report_states_the_chunk_bias_of_its_config(config: str, said: str, not_said: str) -> None:
@@ -154,7 +155,7 @@ def test_report_states_the_chunk_bias_of_its_config(config: str, said: str, not_
         assert not_said not in text
 
 
-@pytest.mark.parametrize("config", ["fixed", "article"])
+@pytest.mark.parametrize("config", ["fixed", "article", "hybrid"])
 @pytest.mark.parametrize(("measured_count", "other"), [(7, 12), (12, 7)])
 def test_report_sample_size_note_follows_the_measured_count(
     measured_count: int, other: int, config: str
@@ -164,6 +165,13 @@ def test_report_sample_size_note_follows_the_measured_count(
     for text in (render_markdown(report), render_json(report)):
         assert f"n={measured_count}" in text
         assert f"n={other}" not in text
+
+
+def test_hybrid_report_says_one_article_can_take_several_of_the_k_places() -> None:
+    report = _report(config="hybrid")
+
+    for text in (render_markdown(report), render_json(report)):
+        assert "Aynı maddenin birden çok parçası ilk k'da birden çok yer tutabilir" in text
 
 
 def test_report_markdown_warns_that_the_gold_set_hash_depends_on_line_endings() -> None:
