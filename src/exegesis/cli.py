@@ -6,9 +6,9 @@ every law. With ``--embed-articles`` it also embeds the article chunks, and with
 ``--chunking fixed`` it also writes fixed-size chunks and their embeddings (local
 bge-m3, ADR-0002).
 
-``exegesis eval --config fixed`` measures vector search over the fixed-size
-chunks on the dev questions of the gold set, through a read-only connection, and
-writes a JSON and a Markdown report.
+``exegesis eval --config {fixed,article}`` measures vector search over the
+fixed-size or the article chunks on the dev questions of the gold set, through a
+read-only connection, and writes a JSON and a Markdown report.
 
 Only this module builds the concrete stores, the search and the embedder and
 hands them to the inner layers.
@@ -33,6 +33,7 @@ from exegesis.evaluation.report import ReportError, build_report, file_sha256, w
 from exegesis.evaluation.retrieval_eval import EvalError, RetrievalReport, run_retrieval_eval
 from exegesis.infrastructure.git_state import read_git_state
 from exegesis.infrastructure.postgres import (
+    ChunkIndex,
     PgVectorSearch,
     PostgresArticleEmbeddingStore,
     PostgresChunkStore,
@@ -68,7 +69,11 @@ EXIT_EMBEDDING_ERROR = 4
 EXIT_RETRIEVAL_ERROR = 5
 
 EVAL_K = 5
-EVAL_RETRIEVER = "vector/chunks_fixed"
+# --config value -> the index searched and the retriever name in the report.
+EVAL_CONFIGS = {
+    CHUNKING_FIXED: (ChunkIndex.FIXED, "vector/chunks_fixed"),
+    CHUNKING_ARTICLE: (ChunkIndex.ARTICLE, "vector/chunks"),
+}
 
 
 def main(
@@ -132,7 +137,7 @@ def _eval_command(
             return EXIT_USAGE_ERROR
 
     try:
-        _evaluate(url, args.gold_set, args.out_dir, embedder, search)
+        _evaluate(url, args.config, args.gold_set, args.out_dir, embedder, search)
     except (GoldSetError, OSError, EvalError, ReportError) as error:
         logger.error("error: %s", error)
         return EXIT_DATA_ERROR
@@ -150,18 +155,20 @@ def _eval_command(
 
 def _evaluate(
     url: str,
+    config: str,
     gold_set: Path,
     out_dir: Path,
     embedder: Embedder | None,
     search: ChunkSearch | None,
 ) -> None:
     """Measure and write the report; the gold set is read before connecting."""
+    index, retriever_name = EVAL_CONFIGS[config]
     items = load_gold_set(gold_set)
     gold_set_sha256 = file_sha256(gold_set)
     used_embedder = _local_embedder() if embedder is None else embedder
     if search is None:
         with connect(url, read_only=True) as conn:
-            result = _measure(items, PgVectorSearch(conn), used_embedder)
+            result = _measure(items, PgVectorSearch(conn, index), used_embedder)
     else:
         result = _measure(items, search, used_embedder)
 
@@ -169,8 +176,8 @@ def _evaluate(
     report = build_report(
         result,
         used_embedder,
-        config=CHUNKING_FIXED,
-        retriever=EVAL_RETRIEVER,
+        config=config,
+        retriever=retriever_name,
         gold_set_sha256=gold_set_sha256,
         commit=state.commit,
         dirty=state.dirty,
@@ -235,9 +242,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     evaluate.add_argument(
         "--config",
-        choices=[CHUNKING_FIXED],
+        choices=list(EVAL_CONFIGS),
         required=True,
-        help="fixed: vector search over the fixed-size chunks",
+        help="fixed: vector search over the fixed-size chunks; article: over the article chunks",
     )
     evaluate.add_argument(
         "--gold-set",

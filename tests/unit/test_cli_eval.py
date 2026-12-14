@@ -82,9 +82,10 @@ def run_eval(
     out_dir: Path,
     search: FakeChunkSearch | None,
     embedder: Embedder | None = None,
+    config: str = "fixed",
 ) -> int:
     return cli.main(
-        ["eval", "--config", "fixed", "--gold-set", str(gold_set), "--out-dir", str(out_dir)],
+        ["eval", "--config", config, "--gold-set", str(gold_set), "--out-dir", str(out_dir)],
         embedder=embedder or FakeEmbedder(),
         search=search,
     )
@@ -100,24 +101,33 @@ def json_report(out_dir: Path) -> dict[str, object]:
     return document
 
 
+@pytest.mark.parametrize(
+    ("config", "retriever"),
+    [("fixed", "vector/chunks_fixed"), ("article", "vector/chunks")],
+)
 def test_writes_both_reports_for_the_dev_questions_at_k_5_without_a_database_url(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gold_set: Path, search: FakeChunkSearch
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    gold_set: Path,
+    search: FakeChunkSearch,
+    config: str,
+    retriever: str,
 ) -> None:
     monkeypatch.delenv(cli.DATABASE_URL_VARIABLE, raising=False)
     out_dir = tmp_path / "reports"
 
-    assert run_eval(gold_set, out_dir, search) == cli.EXIT_OK
+    assert run_eval(gold_set, out_dir, search, config=config) == cli.EXIT_OK
 
     assert [path.suffix for path in reports(out_dir)] == [".json", ".md"]
     document = json_report(out_dir)
     expected = {
-        "config": "fixed",
+        "config": config,
         "split": "dev",
         "k": 5,
         "recall_at_5": 0.5,
         "mrr_at_5": 0.5,
         "measured_count": 2,
-        "retriever": "vector/chunks_fixed",
+        "retriever": retriever,
         "embedding_model": "fake-hash-embedder",
         "embedding_revision": "1",
     }
@@ -182,14 +192,13 @@ def test_report_records_the_commit_of_a_clean_repository(
     "options",
     [
         [],
-        ["--config", "article"],
         ["--config", "hybrid"],
         ["--config", "fixed", "--split", "test"],
         ["--config", "fixed", "--k", "10"],
     ],
-    ids=["no-config", "article", "hybrid", "split", "k"],
+    ids=["no-config", "hybrid", "split", "k"],
 )
-def test_rejects_options_outside_the_fixed_dev_run_with_usage_error(options: list[str]) -> None:
+def test_rejects_unsupported_options_with_usage_error(options: list[str]) -> None:
     with pytest.raises(SystemExit) as stop:
         cli.main(["eval", *options])
 

@@ -13,9 +13,15 @@ from exegesis.evaluation.retrieval_eval import RetrievalReport
 from exegesis.ingestion.ports import Embedder
 
 # Why the numbers should be read with care; docs/eval/gold-set.md "Bilinen yanlılık".
+_CHUNK_BIAS = {  # config -> what counting chunks does to its numbers
+    "fixed": "Sabit boy bir parça birden çok maddeye değebildiği için A, "
+    "Recall'da madde bazlı yapılandırmalara göre avantajlı görünebilir.",
+    "article": "Sabit boy bir parça birden çok maddeye değebilirken madde bazlı bir parça "
+    "tek maddeye değer; bu yüzden B, Recall'da A'ya göre dezavantajlı görünebilir. "
+    "Uzun bir madde her iki yapılandırmada da ilk k'da birden çok yer tutabilir.",
+}
 _BIAS_NOTE = (
-    "`k` parça sayısıdır. Sabit boy bir parça birden çok maddeye değebildiği için A, "
-    "Recall'da madde bazlı yapılandırmalara göre avantajlı görünebilir. "
+    "`k` parça sayısıdır. {chunk_bias} "
     "n={n} küçük bir örneklemdir; küçük farklar anlamlı olmayabilir."
 )
 _HASH_NOTE = (
@@ -96,11 +102,15 @@ def _created_at_text(report: EvalReport) -> str:
     return report.created_at.strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _bias_note(report: EvalReport) -> str:
+    return _BIAS_NOTE.format(chunk_bias=_CHUNK_BIAS[report.config], n=report.measured_count)
+
+
 def render_json(report: EvalReport) -> str:
     """Return the report as a JSON document."""
     document = asdict(report)
     document["created_at"] = _created_at_text(report)
-    document["bias_note"] = _BIAS_NOTE.format(n=report.measured_count)
+    document["bias_note"] = _bias_note(report)
     return json.dumps(document, ensure_ascii=False, indent=2) + "\n"
 
 
@@ -128,7 +138,7 @@ def render_markdown(report: EvalReport) -> str:
             "",
             "## Dürüstlük notu",
             "",
-            _BIAS_NOTE.format(n=report.measured_count),
+            _bias_note(report),
             "",
             _HASH_NOTE,
             "",

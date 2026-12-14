@@ -3,6 +3,7 @@
 import json
 import logging
 from pathlib import Path
+from typing import LiteralString
 
 import psycopg
 import pytest
@@ -35,7 +36,7 @@ def _log_info(caplog: pytest.LogCaptureFixture) -> None:
     caplog.set_level(logging.INFO)
 
 
-def ingest(directory: Path) -> int:
+def ingest(directory: Path, *options: str) -> int:
     (directory / f"{LAW_NO}.txt").write_text(LAW_TEXT, encoding="utf-8")
     entry = {
         "kanun_no": LAW_NO,
@@ -47,12 +48,21 @@ def ingest(directory: Path) -> int:
     manifest = directory / "sources.json"
     manifest.write_text(json.dumps({"sources": [entry]}), encoding="utf-8")
     return cli.main(
-        ["ingest", "--chunking", "fixed", "--manifest", str(manifest), "--raw-dir", str(directory)],
+        [
+            "ingest",
+            "--chunking",
+            "fixed",
+            *options,
+            "--manifest",
+            str(manifest),
+            "--raw-dir",
+            str(directory),
+        ],
         embedder=FakeEmbedder(),
     )
 
 
-def evaluate(directory: Path) -> int:
+def evaluate(directory: Path, config: str = "fixed") -> int:
     item = {
         "id": "q001",
         "question": "mor kitaplar hangi gün sayılır",
@@ -74,14 +84,20 @@ def evaluate(directory: Path) -> int:
         [
             "eval",
             "--config",
-            "fixed",
+            config,
             "--gold-set",
             str(gold_set),
             "--out-dir",
-            str(directory / "reports"),
+            str(directory / f"reports-{config}"),
         ],
         embedder=FakeEmbedder(),
     )
+
+
+def recall(directory: Path, config: str) -> float:
+    (path,) = (directory / f"reports-{config}").glob("*.json")
+    value: float = json.loads(path.read_text(encoding="utf-8"))["recall_at_5"]
+    return value
 
 
 def use_database(monkeypatch: pytest.MonkeyPatch, url: SecretUrl) -> None:
@@ -96,9 +112,41 @@ def test_eval_after_ingest_writes_a_report(
 
     assert evaluate(tmp_path) == cli.EXIT_OK
 
-    (path,) = (tmp_path / "reports").glob("*.json")
+    (path,) = (tmp_path / "reports-fixed").glob("*.json")
     document = json.loads(path.read_text(encoding="utf-8"))
     assert (document["measured_count"], document["recall_at_5"], document["mrr_at_5"]) == (1, 1, 1)
+
+
+# Each statement renames the articles of one table only, so the gold article can be
+# found in the other table alone.
+@pytest.mark.parametrize(
+    ("spoil", "fixed_recall", "article_recall"),
+    [
+        ("UPDATE chunks_fixed SET madde_nolar = ARRAY['99']", 0, 1),
+        ("UPDATE chunks SET madde_no = madde_no || '-x'", 1, 0),
+    ],
+    ids=["gold-article-only-in-chunks", "gold-article-only-in-chunks_fixed"],
+)
+def test_each_config_searches_its_own_table(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    conn: Connection,
+    test_database_url: SecretUrl,
+    spoil: LiteralString,
+    fixed_recall: int,
+    article_recall: int,
+) -> None:
+    use_database(monkeypatch, test_database_url)
+    assert ingest(tmp_path, "--embed-articles") == cli.EXIT_OK
+    conn.execute(spoil)
+
+    assert evaluate(tmp_path, "fixed") == cli.EXIT_OK
+    assert evaluate(tmp_path, "article") == cli.EXIT_OK
+
+    assert (recall(tmp_path, "fixed"), recall(tmp_path, "article")) == (
+        fixed_recall,
+        article_recall,
+    )
 
 
 def test_eval_changes_nothing_in_the_database(

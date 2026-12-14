@@ -41,12 +41,14 @@ def _result(measured_count: int = 7) -> RetrievalReport:
     )
 
 
-def _report(measured_count: int = 7, commit: str = COMMIT, dirty: bool = True) -> EvalReport:
+def _report(
+    measured_count: int = 7, commit: str = COMMIT, dirty: bool = True, config: str = "fixed"
+) -> EvalReport:
     # The embedder fails on every embed call: a report needs its identity only.
     return build_report(
         _result(measured_count),
         FailingEmbedder(IDENTITY),
-        config="fixed",
+        config=config,
         retriever="vector/chunks_fixed",
         gold_set_sha256="a" * 64,
         commit=commit,
@@ -136,18 +138,28 @@ def test_report_markdown_puts_each_value_on_the_line_of_its_label(label: str, va
     assert re.search(line, text, re.MULTILINE), f"no line says {label}: {value}"
 
 
-def test_report_markdown_states_the_chunk_bias() -> None:
-    text = render_markdown(_report())
+@pytest.mark.parametrize(
+    ("config", "said", "not_said"),
+    [
+        ("fixed", "A, Recall'da madde bazlı yapılandırmalara göre avantajlı", "dezavantajlı"),
+        ("article", "B, Recall'da A'ya göre dezavantajlı", "A, Recall'da madde bazlı"),
+    ],
+)
+def test_report_states_the_chunk_bias_of_its_config(config: str, said: str, not_said: str) -> None:
+    report = _report(config=config)
 
-    assert "`k` parça sayısıdır" in text
-    assert "avantajlı görünebilir" in text
+    for text in (render_markdown(report), render_json(report)):
+        assert "`k` parça sayısıdır" in text
+        assert said in text
+        assert not_said not in text
 
 
+@pytest.mark.parametrize("config", ["fixed", "article"])
 @pytest.mark.parametrize(("measured_count", "other"), [(7, 12), (12, 7)])
 def test_report_sample_size_note_follows_the_measured_count(
-    measured_count: int, other: int
+    measured_count: int, other: int, config: str
 ) -> None:
-    report = _report(measured_count=measured_count)
+    report = _report(measured_count=measured_count, config=config)
 
     for text in (render_markdown(report), render_json(report)):
         assert f"n={measured_count}" in text
