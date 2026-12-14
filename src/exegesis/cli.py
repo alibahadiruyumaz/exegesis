@@ -2,8 +2,9 @@
 
 ``exegesis ingest`` reads the source manifest, connects to PostgreSQL using the
 ``EXEGESIS_DATABASE_URL`` environment variable, applies the schema and ingests
-every law. With ``--chunking fixed`` it also writes fixed-size chunks and their
-embeddings (local bge-m3, ADR-0002).
+every law. With ``--embed-articles`` it also embeds the article chunks, and with
+``--chunking fixed`` it also writes fixed-size chunks and their embeddings (local
+bge-m3, ADR-0002).
 
 ``exegesis eval --config fixed`` measures vector search over the fixed-size
 chunks on the dev questions of the gold set, through a read-only connection, and
@@ -33,6 +34,7 @@ from exegesis.evaluation.retrieval_eval import EvalError, RetrievalReport, run_r
 from exegesis.infrastructure.git_state import read_git_state
 from exegesis.infrastructure.postgres import (
     PgVectorSearch,
+    PostgresArticleEmbeddingStore,
     PostgresChunkStore,
     PostgresFixedChunkStore,
     apply_schema,
@@ -43,6 +45,7 @@ from exegesis.ingestion.ports import Embedder, EmbeddingError, StorageError
 from exegesis.ingestion.service import (
     FixedIngestResult,
     IngestResult,
+    ingest_article_embeddings,
     ingest_fixed_law,
     ingest_law,
 )
@@ -75,9 +78,10 @@ def main(
 ) -> int:
     """Run the command named in ``argv`` and return the process exit code.
 
-    ``embedder`` replaces the local bge-m3 model; ``ingest --chunking fixed`` and
-    ``eval`` use it. ``search`` replaces the PostgreSQL search of ``eval``, which
-    then needs no database.
+    ``embedder`` replaces the local bge-m3 model; ``ingest --embed-articles``,
+    ``ingest --chunking fixed`` and ``eval`` use it.
+    ``search`` replaces the PostgreSQL search of ``eval``, which then needs no
+    database.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     args = _parser().parse_args(argv)
@@ -93,7 +97,9 @@ def _ingest_command(args: argparse.Namespace, embedder: Embedder | None) -> int:
         return EXIT_USAGE_ERROR
 
     try:
-        results, fixed_results = _ingest(url, args.manifest, args.raw_dir, args.chunking, embedder)
+        results, fixed_results = _ingest(
+            url, args.manifest, args.raw_dir, args.chunking, args.embed_articles, embedder
+        )
     except (SourceError, ParseError) as error:
         logger.error("error: %s", error)
         return EXIT_DATA_ERROR
@@ -216,6 +222,11 @@ def _parser() -> argparse.ArgumentParser:
         help="article: article chunks only; fixed: article chunks plus fixed-size chunks "
         "(default: %(default)s)",
     )
+    ingest.add_argument(
+        "--embed-articles",
+        action="store_true",
+        help="also embed the article chunks",
+    )
     evaluate = commands.add_parser(
         "eval",
         help="measure retrieval on the dev questions of the gold set",
@@ -256,25 +267,36 @@ def _local_embedder() -> Embedder:
 
 
 def _ingest(
-    url: str, manifest: Path, raw_dir: Path, chunking: str, embedder: Embedder | None
+    url: str,
+    manifest: Path,
+    raw_dir: Path,
+    chunking: str,
+    embed_articles: bool,
+    embedder: Embedder | None,
 ) -> tuple[list[IngestResult], list[FixedIngestResult]]:
     """Ingest every law in the manifest; the manifest is read before connecting.
 
-    With ``fixed`` each law gets its article chunks first (they write the ``laws``
-    row the fixed chunks refer to), then its fixed chunks, in separate transactions.
+    Each law gets its article chunks first (they write the ``laws`` row the other
+    tables refer to), then their embeddings if asked, then with ``fixed`` its fixed
+    chunks, in separate transactions. One embedder serves both.
     """
     sources = load_manifest(manifest)
-    fixed_embedder: Embedder | None = None
-    if chunking == CHUNKING_FIXED:
-        fixed_embedder = _local_embedder() if embedder is None else embedder
+    used_embedder: Embedder | None = None
+    if embed_articles or chunking == CHUNKING_FIXED:
+        used_embedder = _local_embedder() if embedder is None else embedder
     with connect(url) as conn:
         apply_schema(conn)
         store = PostgresChunkStore(conn)
+        embedding_store = PostgresArticleEmbeddingStore(conn)
         fixed_store = PostgresFixedChunkStore(conn)
         results: list[IngestResult] = []
         fixed_results: list[FixedIngestResult] = []
         for source in sources:
             results.append(ingest_law(source, raw_dir, store))
-            if fixed_embedder is not None:
-                fixed_results.append(ingest_fixed_law(source, raw_dir, fixed_store, fixed_embedder))
+            if used_embedder is None:
+                continue
+            if embed_articles:
+                ingest_article_embeddings(source, raw_dir, embedding_store, used_embedder)
+            if chunking == CHUNKING_FIXED:
+                fixed_results.append(ingest_fixed_law(source, raw_dir, fixed_store, used_embedder))
         return results, fixed_results

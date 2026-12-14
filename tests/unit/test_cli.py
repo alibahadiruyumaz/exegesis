@@ -121,3 +121,15 @@ def test_accepts_both_chunking_modes_before_reading_the_database_url(
 
     assert cli.main(["ingest", "--chunking", mode]) == cli.EXIT_USAGE_ERROR
     assert "error: EXEGESIS_DATABASE_URL is not set" in caplog.text
+
+
+def test_embed_articles_is_off_by_default() -> None:
+    assert cli._parser().parse_args(["ingest"]).embed_articles is False
+
+
+def test_help_names_the_embed_articles_option(capsys: pytest.CaptureFixture[str]) -> None:
+    with pytest.raises(SystemExit) as stop:
+        cli.main(["ingest", "--help"])
+
+    assert stop.value.code == 0
+    assert "--embed-articles" in capsys.readouterr().out

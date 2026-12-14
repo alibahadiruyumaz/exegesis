@@ -59,3 +59,13 @@ CREATE TABLE IF NOT EXISTS chunks_fixed_sets (
     CONSTRAINT chunks_fixed_sets_identity
         CHECK ((embedding_model IS NULL) = (embedding_revision IS NULL))
 );
+
+-- One row per law whose article chunks were embedded (baseline B): which chunk
+-- set was embedded and by which model. The vectors live in chunks.embedding.
+CREATE TABLE IF NOT EXISTS chunks_sets (
+    kanun_no           integer     PRIMARY KEY REFERENCES laws (kanun_no) ON DELETE CASCADE,
+    chunk_set_hash     char(64)    NOT NULL,
+    embedding_model    text        NOT NULL,
+    embedding_revision text        NOT NULL,
+    ingested_at        timestamptz NOT NULL DEFAULT now()
+);

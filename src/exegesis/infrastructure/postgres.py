@@ -18,9 +18,11 @@ import psycopg
 
 from exegesis.ingestion.models import Chunk, LawSource
 from exegesis.ingestion.ports import (
+    EmbeddedArticleChunk,
     EmbeddedChunk,
     EmbeddingIdentity,
     StorageError,
+    StoredEmbeddingState,
     StoredFixedState,
     StoredHashes,
 )
@@ -257,6 +259,103 @@ class PostgresFixedChunkStore:
         except psycopg.Error as error:
             raise StorageError(
                 f"cannot write fixed chunks of law {kanun_no} ({_failure(error)})"
+            ) from None
+
+
+# No row if a chunk of the law has no embedding: its chunks were rewritten since.
+_SELECT_EMBEDDING_STATE = """
+SELECT chunk_set_hash, embedding_model, embedding_revision
+FROM chunks_sets s
+WHERE s.kanun_no = %s
+  AND NOT EXISTS (SELECT 1 FROM chunks c WHERE c.kanun_no = s.kanun_no AND c.embedding IS NULL)
+"""
+
+_COUNT_LAW_CHUNKS = "SELECT count(*) FROM chunks WHERE kanun_no = %s"
+
+# IS NOT DISTINCT FROM: fikra_no is NULL when the chunk is the whole article.
+_UPDATE_EMBEDDING = """
+UPDATE chunks SET embedding = %s::vector
+WHERE kanun_no = %s AND madde_no = %s AND fikra_no IS NOT DISTINCT FROM %s AND metin_hash = %s
+"""
+
+_UPSERT_EMBEDDING_STATE = """
+INSERT INTO chunks_sets (kanun_no, chunk_set_hash, embedding_model, embedding_revision,
+                         ingested_at)
+VALUES (%s, %s, %s, %s, now())
+ON CONFLICT (kanun_no) DO UPDATE SET
+    chunk_set_hash = EXCLUDED.chunk_set_hash,
+    embedding_model = EXCLUDED.embedding_model,
+    embedding_revision = EXCLUDED.embedding_revision,
+    ingested_at = now()
+"""
+
+
+class PostgresArticleEmbeddingStore:
+    """Stores article chunk embeddings in PostgreSQL.
+
+    Implements ``ingestion.ports.ArticleEmbeddingStore``.
+    """
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+        self._conn = conn
+
+    def stored_embedding_state(self, kanun_no: int) -> StoredEmbeddingState | None:
+        try:
+            row = self._conn.execute(_SELECT_EMBEDDING_STATE, (kanun_no,)).fetchone()
+        except psycopg.Error as error:
+            raise StorageError(
+                f"cannot read embeddings of law {kanun_no} ({_failure(error)})"
+            ) from None
+        if row is None:
+            return None
+        return StoredEmbeddingState(str(row[0]), str(row[1]), str(row[2]))
+
+    def write_embeddings(
+        self,
+        kanun_no: int,
+        chunks: Sequence[EmbeddedArticleChunk],
+        state: StoredEmbeddingState,
+    ) -> None:
+        keys = {(e.chunk.madde_no, e.chunk.fikra_no) for e in chunks}
+        if len(keys) != len(chunks):
+            raise StorageError(
+                f"cannot write embeddings of law {kanun_no} (a chunk is given twice)"
+            )
+        try:
+            # Raising inside the block rolls the transaction back.
+            with self._conn.transaction(), self._conn.cursor() as cur:
+                cur.execute(_COUNT_LAW_CHUNKS, (kanun_no,))
+                if cur.fetchone() != (len(chunks),):
+                    raise StorageError(
+                        f"cannot write embeddings of law {kanun_no} (chunk count differs)"
+                    )
+                for e in chunks:
+                    cur.execute(
+                        _UPDATE_EMBEDDING,
+                        (
+                            _vector_literal(e.embedding),
+                            kanun_no,
+                            e.chunk.madde_no,
+                            e.chunk.fikra_no,
+                            e.chunk.metin_hash,
+                        ),
+                    )
+                    if cur.rowcount != 1:
+                        raise StorageError(
+                            f"cannot write embeddings of law {kanun_no} (a chunk is not stored)"
+                        )
+                cur.execute(
+                    _UPSERT_EMBEDDING_STATE,
+                    (
+                        kanun_no,
+                        state.chunk_set_hash,
+                        state.embedding_model,
+                        state.embedding_revision,
+                    ),
+                )
+        except psycopg.Error as error:
+            raise StorageError(
+                f"cannot write embeddings of law {kanun_no} ({_failure(error)})"
             ) from None
 
 
