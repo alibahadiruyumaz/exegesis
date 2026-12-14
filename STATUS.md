@@ -1,16 +1,16 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 11 Aralık 2026, Gün 7 (kapandı; kabul 56 geçti; anlat testi yapıldı). Sıradaki: Gün 8. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 14 Aralık 2026, Gün 8 (kapandı; kabul 56 ve 13 geçti; anlat testi yapıldı). Sıradaki: Gün 9. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
-`exegesis eval --config fixed` tamam (`4159331`, CI koşusu 48782276451: check, security, integration yeşil). İlk dev ölçümü yapıldı, rapor commit'i `41d859f`.
+Gün 8: B (madde bazlı + vektör) dev sette ölçüldü, A aynı altın setle yeniden ölçüldü. Son bakılan CI: `ebdccad`, koşu 49246903440: check, security, integration yeşil.
 
 ## Şu an
-- Gün: 7 kapandı; anlat testi "Embedding ve cosine benzerlik, Recall@k" yapıldı (11 Aralık 2026). Altın set 25 soru `verified` (dev 15, test 10). Baseline A: sabit parça depolama, ingest ve gömme tamam (`0464add`, `0233a7b`, `6b63bd2`, `0ac35e0`), vektör araması tamam (`7d1a0dc`), gerçek modelle elle ingest tamam (11 Aralık), eval komutu ve ilk dev ölçümü tamam.
+- Gün: 8 kapandı; anlat testi "Parçalama retrieval'ı nasıl etkiler" iki düzeltme turu ve ipucuyla geçti (14 Aralık 2026). Altın set 35 soru (dev 21, test 14). `ingest --embed-articles` (`14aceb8`, `73ccf31`), madde araması (`3cdea69`), `eval --config article` (`70658a5`), raporlar (`ebdccad`) tamam. Kapanışta `--chunking fixed` için test (`5e4f94f`) ve yorum düzeltmeleri (`034bde7`) commit edildi.
 - (iii-b) kanıtı: mutasyon E1–E10, E12–E15, E7f, E4b, E7b; 17/17 öldü (E11 numarası kullanılmadı). E4 kimlik assert'ine ulaşmadan (`StorageError`), E7 karşılaştırma yapılmadan (`ValueError`) düşmüştü; bu iki assert E4b ve E7b ile kanıtlandı. Açık: servis düzeyinde parçasız kanun testi yok (`BgeM3Embedder` boş listede modeli yüklemeden `[]` döner, `test_bge_m3.py:163`); `_local_embedder()` hiçbir testte çalışmıyor.
 - (iv) kanıtı: mutasyon E16–E31, E29b, E29c, E27b; 19/19 öldü. E27 assert'e ulaşmadan (`ValueError`) düşmüştü; E27b (iki değişiklik) `[1]` assert'ini kanıtladı. E29c sızıntı testinin "dimensions" assert'ini kanıtladı. E11 numarası kullanılmadı. Açık: `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor (önceden var).
-- Repo: push'u Ali GitHub Desktop'tan yapar; `7d1a0dc` (CI #33), `59fd2b8` (CI #34), `8592df1` (koşu 48750783256) ve `4159331` (koşu 48782276451: check, security, integration) yeşil; `33459b9` ve `c75ce50`'nin ayrı koşusu yok. Güncel durum: `git status -sb`.
+- Repo: push'u Ali GitHub Desktop'tan yapar. 14 Aralık'ta bakıldı: `63fbb6f`, `14aceb8`, `73ccf31`, `28388cd`, `3cdea69`, `70658a5`, `ebdccad` CI koşuları `success`. Güncel durum: `git status -sb`.
 - Claude Code: kullanımda (masaüstü uygulaması)
-- Veritabanı: `exegesis-db-1` (pgvector 0.8.7, PostgreSQL 18) yalnızca `127.0.0.1:5432`; volume `exegesis_pgdata`; veritabanları `exegesis` (ingest) ve `exegesis_test` (testler)
+- Veritabanı: `exegesis-db-1` (pgvector 0.8.7, PostgreSQL 18) yalnızca `127.0.0.1:5432`; volume `exegesis_pgdata`; veritabanları `exegesis` (ingest) ve `exegesis_test` (testler). `exegesis`'te madde parçaları 624 (NULL gömme 0), sabit parçalar 356 (11 Aralık).
 
 ## Geçerli kurallar (tam karar listesi `docs/status-ek.md`)
 - Birden fazla dosyaya dokunan işte önce plan ve Ali'nin onayı; commit öncesi tam diff, `git status --short`, `make check`.
@@ -21,13 +21,13 @@ Son güncelleme: 11 Aralık 2026, Gün 7 (kapandı; kabul 56 geçti; anlat testi
 
 ## Açık işler (bu hafta)
 - Karpathy kurallarının (`~/.claude/CLAUDE.md`) oturum davranışına etkisi Gün 5–9 (7–11 Aralık) gözlenecek; çakışma görülürse kaldırılır.
-- **Gün 7 kapandı.** Test seti Gün 16'ya kadar ölçümde kullanılmaz.
+- **Gün 8 kapandı.** Test seti Gün 16'ya kadar ölçümde kullanılmaz.
+- Eval raporlarında soru bazlı sonuç yok (A/B soru bazlı tablo repo dışı geçici betikten; `day-08.md` "Kabul edilen sınır").
 - `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor.
 - Parçasız kanun için servis testi yok.
-- `schema.sql:19` "Day 7" ile ADR-0006 "Gün 8" çelişiyor (kod dosyası, ayrı küçük commit).
 - Rapor, salt okunur ve eval mutasyonlarının ham çıktıları diskte yok; yalnızca özet sayıları var.
-- Eval süresi ve tepe belleği ölçülmedi.
-- Gün 8 ve sonrası konuları ADR-0006'da: başlığın embedding girdisine eklenmesi (Gün 8, B ile ölçülür), 1500'ü aşan 10 parça (Gün 8), FR-2 metaveri JOIN testi (Hafta 2). Sabit parçalar için şema kararı verildi: ayrı `chunks_fixed` tablosu (ADR-0006 eki).
+- Eval ve `ingest --embed-articles` tepe belleği ölçülmedi.
+- Gün 10 iyileştirme turuna kaldı (yalnızca dev set; ADR-0006, 14 Aralık eki): başlığın gömme girdisine eklenmesi ve 1500 karakter eşiği / uzun parçalar. FR-2 metaveri JOIN testi (Hafta 2).
 - Gün 0'dan kalan: LLM API anahtarı ve bütçe kararı
 - Gün 13 ve sonrasına ertelenen ve tarihsiz maddeler: `docs/status-ek.md`. Gün 7, 8, 13, 15, 17, 18, 19 açılışında okunur.
 
@@ -36,12 +36,15 @@ Son güncelleme: 11 Aralık 2026, Gün 7 (kapandı; kabul 56 geçti; anlat testi
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- Son yeşil birim testleri (`4159331` içeriği): 401 birim; CI `check` işi yeşil (koşu 48782276451). Eval mutasyonu: 13 mutant assert ile öldü (N2b dahil); N6 gerekçeli yaşıyor. Kapsama ve mypy dosya sayısı bu içerik için kaydedilmedi. Mutasyon: eval raporu 14/14, salt okunur bağlantı 6/6 (E53 yeni birim testte assert ile öldü). Önceki adımların ham mutasyon çıktıları: `C:\dev\inceleme\mutation-output-*.txt` (repo dışı); rapor, salt okunur ve eval mutantlarının çıktısı orada yok.
+- Son yerel `make check` / `make test-integration` (14 Aralık, Gün 8 kapanış içeriği): 430 passed (kapsama %90,21) / 95 passed, ikisi de çıkış 0. Son bakılan CI: `ebdccad` `check`, `security`, `integration` yeşil (koşu 49246903440). Mutasyon (Gün 8): E57–E73 ve ek mutantlar, sonuçlar `docs/handoff/day-08.md`; ham çıktılar `C:\dev\inceleme\` (repo dışı).
 - Son `make test-model` (`.env` olmadan): 12 passed, 39,02 sn. Ayrıntı: ADR-0002 "Model testleri ve tolerans" eki
-- Son entegrasyon testleri (`4159331` içeriği): 63 entegrasyon; CI `integration` işi yeşil (koşu 48782276451). CI #27 (`e8c46d7`) yeşil; `0464add` (CI #28), `0233a7b`, `6b63bd2` ve `0ac35e0` (CI #32) CI yeşil
+- Gerçek modelle `ingest --embed-articles` (14 Aralık 2026, `HEAD` `70658a5`): çıkış 0, 234,6 sn; 624 madde parçası gömülü, model `BAAI/bge-m3`, revizyon `5617a9f61b028005a4858fdac845db406aefb181`.
 - Gerçek modelle elle ingest (11 Aralık 2026, `HEAD` `59fd2b8`): `uv run --env-file .env exegesis ingest --chunking fixed`, çıkış 0, süre 3m35s. Model yükleme 2,5 sn (ADR-0002'deki 9–33 sn aralığından hızlı; büyük olasılıkla dosya önbelleği, doğrulanmadı). Sabit parça: 4857 153, 6502 148, 6698 55, toplam 356; hepsi gömülü, NULL 0, boyut 1024; model `BAAI/bge-m3`, revizyon `5617a9f61b028005a4858fdac845db406aefb181`. Madde bazlı tablolar değişmedi (`skipped`). Tepe bellek ölçülmedi.
-- Son eval sayıları (dev, `fixed`, `4159331`): Recall@5 0.7500, MRR@5 0.5833; ölçülen 12, cevaplanamaz 3, taslak 0. Rapor: `eval/reports/fixed-dev-20261211T122919Z-4159331.{json,md}`. Raporun notu: "n=12 küçük bir örneklemdir; küçük farklar anlamlı olmayabilir."
-- Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-01.md`. Not: repo private, CI rozeti yetkili hesapla görünür
+- Son eval sayıları (dev, k=5, commit `70658a5`, `dirty: false`, aynı `gold_set_sha256` `59acfeea…`; ölçülen 17, cevaplanamaz 4, taslak 0):
+  - A (`fixed`): Recall@5 0.7941, MRR@5 0.6176. Rapor: `eval/reports/fixed-dev-20261214T083717Z-70658a5.{json,md}`
+  - B (`article`): Recall@5 0.8235, MRR@5 0.5706. Rapor: `eval/reports/article-dev-20261214T083731Z-70658a5.{json,md}`
+  - n=17 küçük; bu farklar bir üstünlük iddiasına yetmez.
+- Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Gün 8: 56 geçti (yukarıdaki A ve B raporları); 13 geçti (bağımsız `reviewer`, `63fbb6f..ebdccad`; bloklayıcı yok, bulgular işlendi, `docs/handoff/day-08.md`). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-01.md`. Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 8 (`ROADMAP.md`): "B: madde bazlı + vektör"; bitişte "B sayıları, altın set 35 soru (ölçüm: 21 dev)"; kabul 56; anlat testi "Parçalama retrieval'ı nasıl etkiler".
+Gün 9 (`ROADMAP.md`): "C: hibrit (FTS + vektör + RRF)"; bitişte "C sayıları, altın set 45 soru (ölçüm: 27 dev), ADR-0002"; kabul 28, 56; anlat testi "FTS ve vektör farkı, RRF".

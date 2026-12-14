@@ -94,6 +94,20 @@ Satır numaraları `7d1a0dc` içeriğine göredir.
 - Ölçülecek dev sorusu yoksa komut veritabanına bağlandıktan sonra 1 ile çıkar; veritabanına da ulaşılamıyorsa 3 döner.
 - Dosya yolları hata mesajlarında görünür.
 
+### Madde gömmeleri ve B ölçümü (ek, 14 Aralık 2026)
+Bu ek, yukarıda Gün 8'e bırakılan konuları ve eskiyen ifadeleri günceller; çelişen yerde bu ek geçerlidir.
+- Başlık: Madde başlığının embedding girdisine eklenmesi ertelendi; Gün 8'de başlıklı varyant ölçülmedi. B'nin gömme girdisi yalnızca `chunk.metin`'dir. Gerekçe: (a) A'nın girdisinde de başlık eklemesi yoktur, böylece A ile B arasında bilerek değiştirilen parçalama kalır; (b) başlıklı varyant `Article`'a başlık alanı, `metin_hash` tanımının yeniden ele alınması (ADR-0001), gömme kimliğine girdi biçimi sürümü (ADR-0002) ve ayrı bir yeniden gömme koşusu ister; bunlar Gün 8 planında yoktu. Ne zaman: Gün 10 iyileştirme turu (`ROADMAP.md`), yalnızca dev sette.
+- Port adı: `FixedChunkSearch`, `ChunkSearch` olarak yeniden adlandırıldı (`retrieval/ports.py`, `63fbb6f`); port iki indekste de kullanılır. `PgVectorSearch` indeksi `ChunkIndex` (`FIXED`, `ARTICLE`) ile seçer; her değer sabit SQL'dir, tablo adı sorguya biçimlendirilmez.
+- `chunks_sets` tablosu: gömülen madde parça kümesinin kaydı, kanun başına bir satır: `kanun_no` (birincil anahtar, `laws`'a `ON DELETE CASCADE`), `chunk_set_hash`, `embedding_model`, `embedding_revision` (üçü `NOT NULL`), `ingested_at`. Vektörler `chunks.embedding`'dedir. Kanun, kayıt (hash, model, revizyon) eşleşiyor ve gömmesiz parçası yoksa atlanır.
+- Çıkış kodu 4: `ingest`'te artık `--chunking fixed` ve `--embed-articles` için geçerlidir.
+- 1500 karakter eşiği: Gün 8'de değerlendirilmedi. Eşiğin retrieval'a etkisi ve 1500'ü aşan parçaların sonuçlara etkisi ölçülmedi; eşik geçici olarak 1500'de kalır, fıkra altında bölme yoktur. Gün 4 sayımı 10 uzun parçadır; Gün 8'de yeniden sayılmadı. Ne zaman: Gün 10 iyileştirme turu, yalnızca dev sette.
+- Port ve adaptör ("Port ve adaptör" bölümüne ek): `ArticleEmbeddingStore` (`ingestion/ports.py`; `stored_embedding_state`, `write_embeddings`) ve `PostgresArticleEmbeddingStore` (`infrastructure/postgres.py`). `write_embeddings` kendi transaction'ındadır; kanunun toplam parça sayısı verilen parça sayısına eşit değilse de `StorageError` verip geri alır.
+- `chunks.embedding`: artık "Gün 8'e kadar NULL" değildir; `--embed-articles` verilmedikçe NULL'dır, parçalar yeniden yazılınca yeniden NULL olur.
+- Ret koşulu ("Vektör araması"na ek): `article` indeksinde gömmesiz parçası olan veya `chunks_sets` kaydı olmayan kanunun kimliği `None`'dır; kısmen gömülü indeks `RetrievalError` ile reddedilir.
+- Yanlılık notu: `article` için ayrı not yazıldı (`evaluation/report.py`); `hybrid` eklenince onun notu yazılacak.
+- Transaction sayısı: kanun başına en çok üç ayrı transaction vardır (madde parçaları, madde gömmeleri, sabit parçalar). Bir adım düşerse öncekiler yazılmış kalır; yeniden çalıştırmak güvenlidir.
+- Bilinen sınır: `chunks_sets` tablosu olmayan bir veritabanında (Gün 8 şemasıyla hiç `ingest` koşmamış) `eval --config article`, beklenen 5 yerine 3 ile çıkar (`UndefinedTable`); `eval` salt okunurdur ve şema uygulamaz. Kod okumasına dayanır, koşulmadı. Çözüm: `ingest --embed-articles`.
+
 ## Alternatif
 - ORM (ör. SQLAlchemy): iki tablo ve birkaç sabit sorgu için bir soyutlama katmanı ve bağımlılık daha getirir; parametreli psycopg sorguları kabul 33'ü zaten karşılar.
 - Port'suz doğrudan psycopg (`ingestion` içinden): kabul 42-43'ü ihlal eder ve ingest servisini veritabanı olmadan test edilemez yapar.
