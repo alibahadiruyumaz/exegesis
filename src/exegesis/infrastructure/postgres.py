@@ -11,6 +11,7 @@ transaction has already been rolled back when the conversion happens.
 """
 
 from collections.abc import Sequence
+from enum import Enum
 from importlib.resources import files
 from typing import cast
 
@@ -374,18 +375,59 @@ LIMIT %s
 """
 
 
-class PgVectorSearch:
-    """Searches fixed-size chunks with pgvector; implements ``retrieval.ports.ChunkSearch``."""
+# A law gets no identity if any of its chunks lacks an embedding: it is only
+# partly searchable, so the retriever must refuse the index.
+_SELECT_ARTICLE_IDENTITIES = """
+SELECT DISTINCT s.embedding_model, s.embedding_revision
+FROM (SELECT kanun_no, bool_and(embedding IS NOT NULL) AS complete
+      FROM chunks GROUP BY kanun_no) c
+LEFT JOIN chunks_sets s ON s.kanun_no = c.kanun_no AND c.complete
+"""
 
-    def __init__(self, conn: psycopg.Connection[tuple[object, ...]]) -> None:
+# sira counts every chunk of the law in insertion (document) order, so it is
+# numbered before the unembedded ones are left out.
+_SELECT_NEAREST_ARTICLES = """
+SELECT kanun_no, sira, ARRAY[madde_no] AS madde_nolar, 1 - (embedding <=> %s::vector) AS score
+FROM (SELECT kanun_no, madde_no, embedding,
+             row_number() OVER (PARTITION BY kanun_no ORDER BY id) - 1 AS sira
+      FROM chunks) numbered
+WHERE embedding IS NOT NULL
+ORDER BY embedding <=> %s::vector, kanun_no, sira
+LIMIT %s
+"""
+
+
+class ChunkIndex(Enum):
+    """Which chunk table is searched: fixed-size (baseline A) or article (baseline B)."""
+
+    FIXED = "fixed"
+    ARTICLE = "article"
+
+
+# The index picks a pair of constant statements; no table name is ever formatted in.
+_SEARCH_STATEMENTS = {
+    ChunkIndex.FIXED: (_SELECT_IDENTITIES, _SELECT_NEAREST),
+    ChunkIndex.ARTICLE: (_SELECT_ARTICLE_IDENTITIES, _SELECT_NEAREST_ARTICLES),
+}
+
+
+class PgVectorSearch:
+    """Searches one chunk index with pgvector; implements ``retrieval.ports.ChunkSearch``."""
+
+    def __init__(
+        self, conn: psycopg.Connection[tuple[object, ...]], index: ChunkIndex = ChunkIndex.FIXED
+    ) -> None:
         self._conn = conn
+        self._index = index
+        self._select_identities, self._select_nearest = _SEARCH_STATEMENTS[index]
 
     def stored_identities(self) -> frozenset[EmbeddingIdentity | None]:
         try:
-            rows = self._conn.execute(_SELECT_IDENTITIES).fetchall()
+            rows = self._conn.execute(self._select_identities).fetchall()
         except psycopg.Error as error:
             raise StorageError(f"cannot read the index identities ({_failure(error)})") from None
-        # The table's CHECK keeps model and revision both set or both NULL.
+        # Model and revision are both set or both NULL: a CHECK on the fixed table,
+        # NOT NULL columns behind a LEFT JOIN for the article one.
         return frozenset(
             None if model is None else EmbeddingIdentity(str(model), str(revision))
             for model, revision in rows
@@ -394,9 +436,11 @@ class PgVectorSearch:
     def nearest(self, embedding: tuple[float, ...], k: int) -> Sequence[RetrievedChunk]:
         vector = _vector_literal(embedding)
         try:
-            rows = self._conn.execute(_SELECT_NEAREST, (vector, vector, k)).fetchall()
+            rows = self._conn.execute(self._select_nearest, (vector, vector, k)).fetchall()
         except psycopg.Error as error:
-            raise StorageError(f"cannot search the fixed chunks ({_failure(error)})") from None
+            raise StorageError(
+                f"cannot search the {self._index.value} chunks ({_failure(error)})"
+            ) from None
         return [
             RetrievedChunk(
                 kanun_no=int(str(row[0])),

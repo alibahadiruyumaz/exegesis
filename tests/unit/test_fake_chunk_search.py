@@ -11,6 +11,7 @@ from search_contract import (
     check_nothing_indexed_gives_nothing,
     check_orders_ties_by_law_then_position,
     check_pairs_articles_with_the_law,
+    check_pairs_one_article_with_the_law,
     check_reports_the_identity_of_every_law_with_chunks,
     check_returns_at_most_k,
     check_returns_the_most_similar_first_with_its_score,
@@ -36,6 +37,10 @@ def test_returns_at_most_k(harness: FakeChunkSearch) -> None:
 
 def test_leaves_out_chunks_without_an_embedding(harness: FakeChunkSearch) -> None:
     check_leaves_out_chunks_without_an_embedding(harness)
+
+
+def test_pairs_one_article_with_the_law(harness: FakeChunkSearch) -> None:
+    check_pairs_one_article_with_the_law(harness)
 
 
 def test_pairs_articles_with_the_law(harness: FakeChunkSearch) -> None:

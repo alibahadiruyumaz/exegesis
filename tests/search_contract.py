@@ -83,7 +83,16 @@ def check_leaves_out_chunks_without_an_embedding(h: SearchHarness) -> None:
     assert [chunk.sira for chunk in h.nearest(QUERY, 5)] == [1]
 
 
+def check_pairs_one_article_with_the_law(h: SearchHarness) -> None:
+    h.add_law(LAW_B, [SeedChunk(("17/A",), SAME.embedding)], IDENTITY)
+
+    [found] = h.nearest(QUERY, 5)
+
+    assert (found.kanun_no, found.articles) == (LAW_B, ((LAW_B, "17/A"),))
+
+
 def check_pairs_articles_with_the_law(h: SearchHarness) -> None:
+    """Several or no articles per chunk: only fixed-size chunks can be like this."""
     two = SeedChunk(("17", "18"), SAME.embedding)
     none = SeedChunk((), CLOSE.embedding)
     h.add_law(LAW_B, [two, none], IDENTITY)

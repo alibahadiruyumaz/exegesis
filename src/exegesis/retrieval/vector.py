@@ -1,9 +1,12 @@
-"""Vector search over the fixed-size chunks (baseline A, ADR-0002)."""
+"""Vector search over the chunks of one index (baselines A and B, ADR-0002)."""
 
 from collections.abc import Sequence
 
 from exegesis.ingestion.ports import Embedder, EmbeddingError
 from exegesis.retrieval.ports import ChunkSearch, RetrievalError, RetrievedChunk
+
+# The retriever does not know which index it searches, so both ways are named.
+_HOW_TO_INDEX = "ingest with --chunking fixed or --embed-articles"
 
 
 class VectorRetriever:
@@ -31,9 +34,8 @@ class VectorRetriever:
     def _check_index(self) -> None:
         stored = self._search.stored_identities()
         if not stored:
-            raise RetrievalError("nothing is indexed: ingest with --chunking fixed")
+            raise RetrievalError(f"nothing is indexed: {_HOW_TO_INDEX}")
         if stored != {self._embedder.identity}:
             raise RetrievalError(
-                "the index was built with another embedding model or revision: "
-                "ingest with --chunking fixed"
+                f"the index was built with another embedding model or revision: {_HOW_TO_INDEX}"
             )

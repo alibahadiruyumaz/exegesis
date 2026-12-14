@@ -38,7 +38,8 @@ class ChunkSearch(Protocol):
     def stored_identities(self) -> frozenset[EmbeddingIdentity | None]:
         """Return the identities of all laws that have chunks.
 
-        None stands for a law stored without one. Empty means nothing is indexed.
+        None stands for a law stored without one, or one the index holds only
+        partly embedded. Empty means nothing is indexed.
         """
         ...
 

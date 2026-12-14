@@ -15,6 +15,7 @@ OTHER_MODEL = EmbeddingIdentity("other-model", CURRENT.revision)
 OTHER_REVISION = EmbeddingIdentity(CURRENT.model, "2")
 QUESTION = "mor kitap rafı"
 MISMATCH = "another embedding model or revision"
+HOW_TO_INDEX = "ingest with --chunking fixed or --embed-articles"
 
 
 def seed(text: str, *madde_nolar: str) -> SeedChunk:
@@ -77,6 +78,14 @@ def test_refuses_a_law_without_an_embedding_identity() -> None:
 def test_refuses_an_empty_index() -> None:
     with pytest.raises(RetrievalError, match="nothing is indexed"):
         retriever(FakeChunkSearch()).retrieve(QUESTION, k=5)
+
+
+@pytest.mark.parametrize(
+    "search", [FakeChunkSearch(), indexed("mor", identity=OTHER_MODEL)], ids=["empty", "mismatch"]
+)
+def test_refusal_names_both_ways_to_index(search: FakeChunkSearch) -> None:
+    with pytest.raises(RetrievalError, match=HOW_TO_INDEX):
+        retriever(search).retrieve(QUESTION, k=5)
 
 
 def test_does_not_embed_the_question_when_it_refuses() -> None:
