@@ -17,11 +17,14 @@ from exegesis.ingestion.fixed_chunker import (
 from exegesis.ingestion.models import LawSource
 from exegesis.ingestion.parser import parse_articles
 from exegesis.ingestion.ports import (
+    ArticleEmbeddingStore,
     ChunkStore,
+    EmbeddedArticleChunk,
     EmbeddedChunk,
     Embedder,
     EmbeddingError,
     FixedChunkStore,
+    StoredEmbeddingState,
     StoredFixedState,
     StoredHashes,
 )
@@ -131,9 +134,63 @@ def ingest_fixed_law(
 
 
 def _embed_chunks(chunks: Sequence[FixedChunk], embedder: Embedder) -> list[EmbeddedChunk]:
-    vectors = embedder.embed([chunk.metin for chunk in chunks])
-    if len(vectors) != len(chunks):
-        raise EmbeddingError(
-            f"the embedder returned {len(vectors)} vectors for {len(chunks)} chunks"
-        )
+    vectors = _embed_texts([chunk.metin for chunk in chunks], embedder)
     return [EmbeddedChunk(chunk, vector) for chunk, vector in zip(chunks, vectors, strict=True)]
+
+
+@dataclass(frozen=True, slots=True)
+class ArticleEmbeddingResult:
+    kanun_no: int
+    chunks: int
+    status: IngestStatus
+
+
+def ingest_article_embeddings(
+    source: LawSource,
+    raw_dir: Path,
+    store: ArticleEmbeddingStore,
+    embedder: Embedder,
+    chunk_char_limit: int = CHUNK_CHAR_LIMIT,
+) -> ArticleEmbeddingResult:
+    """Embed the law's article chunks unless the stored embeddings are up to date.
+
+    The chunks must already be stored (``ingest_law`` writes them), with the same
+    ``chunk_char_limit``; the text is read and chunked here again to get them. The
+    input of the embedder is the chunk text alone. They are embedded again when the
+    chunk set, model or revision differs from the record, or a chunk has no
+    embedding. Only then is the embedder called, once, and before the store is
+    written: an ``EmbeddingError`` leaves the store as it was.
+    """
+    text = read_verified_text(source, raw_dir)
+    articles = parse_articles(
+        text,
+        kanun_no=source.kanun_no,
+        kanun_adi=source.kanun_adi,
+        resmi_gazete_tarihi=source.resmi_gazete_tarihi,
+    )
+    chunks = chunk_law(articles, chunk_char_limit)
+    identity = embedder.identity
+    state = StoredEmbeddingState(chunk_set_hash(chunks), identity.model, identity.revision)
+
+    if store.stored_embedding_state(source.kanun_no) == state:
+        status = IngestStatus.SKIPPED
+    else:
+        vectors = _embed_texts([chunk.metin for chunk in chunks], embedder)
+        embedded = [
+            EmbeddedArticleChunk(chunk, vector)
+            for chunk, vector in zip(chunks, vectors, strict=True)
+        ]
+        store.write_embeddings(source.kanun_no, embedded, state)
+        status = IngestStatus.WRITTEN
+
+    logger.info("law=%d embedded_chunks=%d status=%s", source.kanun_no, len(chunks), status)
+    return ArticleEmbeddingResult(source.kanun_no, len(chunks), status)
+
+
+def _embed_texts(texts: list[str], embedder: Embedder) -> list[tuple[float, ...]]:
+    vectors = embedder.embed(texts)
+    if len(vectors) != len(texts):
+        raise EmbeddingError(
+            f"the embedder returned {len(vectors)} vectors for {len(texts)} chunks"
+        )
+    return vectors

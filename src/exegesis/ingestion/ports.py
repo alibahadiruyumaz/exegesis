@@ -65,12 +65,30 @@ class EmbeddedChunk:
     embedding: tuple[float, ...]
 
     def __post_init__(self) -> None:
-        if len(self.embedding) != EMBEDDING_DIMENSION:
-            raise EmbeddingError(
-                f"embedding has length {len(self.embedding)}, expected {EMBEDDING_DIMENSION}"
-            )
-        if not all(math.isfinite(value) for value in self.embedding):
-            raise EmbeddingError("embedding has a non-finite component")
+        _check_embedding(self.embedding)
+
+
+@dataclass(frozen=True, slots=True)
+class EmbeddedArticleChunk:
+    """An article-based chunk together with its embedding.
+
+    The vector is checked as for ``EmbeddedChunk``.
+    """
+
+    chunk: Chunk
+    embedding: tuple[float, ...]
+
+    def __post_init__(self) -> None:
+        _check_embedding(self.embedding)
+
+
+def _check_embedding(embedding: tuple[float, ...]) -> None:
+    if len(embedding) != EMBEDDING_DIMENSION:
+        raise EmbeddingError(
+            f"embedding has length {len(embedding)}, expected {EMBEDDING_DIMENSION}"
+        )
+    if not all(math.isfinite(value) for value in embedding):
+        raise EmbeddingError("embedding has a non-finite component")
 
 
 class Embedder(Protocol):
@@ -162,5 +180,44 @@ class FixedChunkStore(Protocol):
         The law row must already exist, and ``state`` must carry the embedding
         identity. If the write fails, nothing changes and ``StorageError`` is
         raised.
+        """
+        ...
+
+
+@dataclass(frozen=True, slots=True)
+class StoredEmbeddingState:
+    """Which chunk set of a law was embedded, and by which model."""
+
+    chunk_set_hash: str
+    embedding_model: str
+    embedding_revision: str
+
+
+class ArticleEmbeddingStore(Protocol):
+    """Persistent storage for the embeddings of a law's article chunks (baseline B).
+
+    The chunks themselves are written through ``ChunkStore``.
+    """
+
+    def stored_embedding_state(self, kanun_no: int) -> StoredEmbeddingState | None:
+        """Return what the law was embedded with.
+
+        None if nothing was recorded, or if any chunk of the law has no embedding
+        (its chunks were rewritten since).
+        """
+        ...
+
+    def write_embeddings(
+        self,
+        kanun_no: int,
+        chunks: Sequence[EmbeddedArticleChunk],
+        state: StoredEmbeddingState,
+    ) -> None:
+        """Set the embedding of every chunk of the law and record ``state``, in one transaction.
+
+        ``chunks`` must be the law's stored chunks: as many as are stored, each
+        matching a row on (madde_no, fikra_no) and ``metin_hash``, and no
+        (madde_no, fikra_no) given twice. Otherwise, and if the write fails, nothing
+        changes and ``StorageError`` is raised.
         """
         ...
