@@ -11,7 +11,12 @@ from exegesis.evaluation.gold_set import (
     Status,
     Verification,
 )
-from exegesis.evaluation.retrieval_eval import EvalError, RetrievalReport, run_retrieval_eval
+from exegesis.evaluation.retrieval_eval import (
+    EvalError,
+    QuestionResult,
+    RetrievalReport,
+    run_retrieval_eval,
+)
 from exegesis.retrieval.ports import RetrievedChunk
 
 A = (4857, "17")
@@ -71,6 +76,10 @@ def test_averages_the_metrics_over_questions() -> None:
         measured_count=2,
         unanswerable_count=0,
         draft_count=0,
+        questions=(
+            QuestionResult("q001", 1.0, 1.0, ((A,),)),
+            QuestionResult("q001", 0.5, 0.5, ((OTHER,), (B,))),
+        ),
     )
 
 

@@ -9,6 +9,8 @@ import logging
 from collections.abc import Sequence
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from statistics import fmean
+from typing import Any
 
 import pytest
 from embedder_doubles import FailingEmbedder
@@ -152,6 +154,27 @@ def test_writes_both_reports_for_the_dev_questions_at_k_5_without_a_database_url
         "embedding_revision": "1",
     }
     assert {key: document[key] for key in expected} == expected
+
+
+@pytest.mark.parametrize("config", ["fixed", "article", "hybrid"])
+def test_report_lists_the_dev_questions_and_no_test_question(
+    tmp_path: Path,
+    gold_set: Path,
+    search: FakeChunkSearch,
+    text_search: FakeTextSearch,
+    config: str,
+) -> None:
+    out_dir = tmp_path / "reports"
+
+    code = run_eval(gold_set, out_dir, search, config=config, text_search=text_search)
+
+    assert code == cli.EXIT_OK
+    document: dict[str, Any] = json_report(out_dir)
+    questions = document["questions"]
+    assert [question["id"] for question in questions] == ["q001", "q002"]
+    assert fmean(q["recall_at_5"] for q in questions) == document["recall_at_5"]
+    assert fmean(q["reciprocal_rank_at_5"] for q in questions) == document["mrr_at_5"]
+    assert all("q003" not in path.read_text(encoding="utf-8") for path in reports(out_dir))
 
 
 def test_does_not_connect_when_a_search_is_given(

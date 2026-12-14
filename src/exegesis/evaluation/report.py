@@ -9,7 +9,7 @@ from datetime import UTC, datetime
 from hashlib import sha256
 from pathlib import Path
 
-from exegesis.evaluation.retrieval_eval import RetrievalReport
+from exegesis.evaluation.retrieval_eval import QuestionResult, RetrievalReport
 from exegesis.ingestion.ports import Embedder
 
 # Why the numbers should be read with care; docs/eval/gold-set.md "Bilinen yanlılık".
@@ -56,6 +56,7 @@ class EvalReport:
     commit: str
     dirty: bool
     gold_set_sha256: str
+    questions: tuple[QuestionResult, ...]  # JSON only
 
 
 def file_sha256(path: Path) -> str:
@@ -92,6 +93,7 @@ def build_report(
         commit=commit,
         dirty=dirty,
         gold_set_sha256=gold_set_sha256,
+        questions=result.questions,
     )
 
 

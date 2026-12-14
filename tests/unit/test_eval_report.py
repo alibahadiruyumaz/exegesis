@@ -1,14 +1,23 @@
 import json
 import re
+from collections.abc import Sequence, Set
 from dataclasses import replace
-from datetime import datetime, timedelta, timezone
+from datetime import date, datetime, timedelta, timezone
 from hashlib import sha256
 from pathlib import Path
+from statistics import fmean
+from typing import Any
 
 import pytest
 from embedder_doubles import FailingEmbedder
 
-from exegesis.evaluation.gold_set import Split
+from exegesis.evaluation.gold_set import (
+    ExpectedArticle,
+    GoldItem,
+    Split,
+    Status,
+    Verification,
+)
 from exegesis.evaluation.report import (
     EvalReport,
     ReportError,
@@ -19,8 +28,9 @@ from exegesis.evaluation.report import (
     report_stem,
     write_report,
 )
-from exegesis.evaluation.retrieval_eval import RetrievalReport
+from exegesis.evaluation.retrieval_eval import RetrievalReport, run_retrieval_eval
 from exegesis.ingestion.ports import EmbeddingIdentity
+from exegesis.retrieval.ports import RetrievedChunk
 
 COMMIT = "0123456789abcdef0123456789abcdef01234567"
 CREATED_AT = datetime(2026, 12, 11, 15, 30, 5, tzinfo=timezone(timedelta(hours=3)))
@@ -38,6 +48,7 @@ def _result(measured_count: int = 7) -> RetrievalReport:
         measured_count=measured_count,
         unanswerable_count=3,
         draft_count=2,
+        questions=(),
     )
 
 
@@ -84,6 +95,7 @@ def test_report_json_carries_every_field() -> None:
         "commit": COMMIT,
         "dirty": True,
         "gold_set_sha256": "a" * 64,
+        "questions": [],
     }
 
 
@@ -249,3 +261,143 @@ def test_reports_an_unwritable_output_folder_as_report_error(tmp_path: Path) -> 
 
     with pytest.raises(ReportError):
         write_report(_report(), not_a_folder)
+
+
+A = (4857, "17")
+B = (4857, "18")
+OTHER = (6698, "5")
+
+
+class _ChunkTable:
+    """Returns every chunk listed for a question, even more than ``k`` of them."""
+
+    def __init__(self, answers: dict[str, list[tuple[tuple[int, str], ...]]]) -> None:
+        self._answers = answers
+
+    def retrieve(self, question: str, k: int) -> Sequence[RetrievedChunk]:
+        return [
+            RetrievedChunk(kanun_no=4857, sira=sira, articles=articles, score=0.0)
+            for sira, articles in enumerate(self._answers[question])
+        ]
+
+
+def _item(
+    item_id: str,
+    *expected: tuple[int, str],
+    split: Split = Split.DEV,
+    status: Status = Status.VERIFIED,
+) -> GoldItem:
+    verified = status is Status.VERIFIED
+    return GoldItem(
+        id=item_id,
+        question=f"question of {item_id}",
+        split=split,
+        answerable=bool(expected),
+        expected=tuple(ExpectedArticle(law, article, None) for law, article in expected),
+        reference_answer="answer" if expected else None,
+        verification=Verification(
+            status=status,
+            verified_by="Ali" if verified else None,
+            verified_on=date(2026, 12, 8) if verified else None,
+            note=None,
+        ),
+        batch="day-06",
+    )
+
+
+def _rendered(
+    items: list[GoldItem],
+    answers: dict[str, list[tuple[tuple[int, str], ...]]],
+    splits: Set[Split] = frozenset({Split.DEV}),
+) -> str:
+    table = _ChunkTable({f"question of {key}": value for key, value in answers.items()})
+    result = run_retrieval_eval(items, table, splits=splits)
+    report = build_report(
+        result,
+        FailingEmbedder(IDENTITY),
+        config="article",
+        retriever="vector/chunks",
+        gold_set_sha256="a" * 64,
+        commit=COMMIT,
+        dirty=False,
+        created_at=CREATED_AT,
+    )
+    return render_json(report)
+
+
+def _three_questions() -> dict[str, Any]:
+    # Recall 1, 1/2, 1 and reciprocal rank 1/2, 1, 1/3: the two means differ.
+    document: dict[str, Any] = json.loads(
+        _rendered(
+            [_item("q001", A), _item("q002", A, B), _item("q003", A)],
+            {
+                "q001": [(OTHER,), (A,)],
+                "q002": [(B,)],
+                "q003": [(OTHER, B), (), (A,)],
+            },
+        )
+    )
+    return document
+
+
+def test_report_json_lists_each_question_with_its_metrics_and_articles_in_rank_order() -> None:
+    assert _three_questions()["questions"] == [
+        {
+            "id": "q001",
+            "recall_at_5": 1.0,
+            "reciprocal_rank_at_5": 0.5,
+            "retrieved": [[[6698, "5"]], [[4857, "17"]]],
+        },
+        {
+            "id": "q002",
+            "recall_at_5": 0.5,
+            "reciprocal_rank_at_5": 1.0,
+            "retrieved": [[[4857, "18"]]],
+        },
+        {
+            "id": "q003",
+            "recall_at_5": 1.0,
+            "reciprocal_rank_at_5": 1 / 3,
+            # A chunk of two articles and one of none keep their places.
+            "retrieved": [[[6698, "5"], [4857, "18"]], [], [[4857, "17"]]],
+        },
+    ]
+
+
+def test_report_means_are_the_means_of_the_question_values() -> None:
+    document = _three_questions()
+
+    questions = document["questions"]
+    assert len(questions) == document["measured_count"] == 3
+    assert fmean(q["recall_at_5"] for q in questions) == document["recall_at_5"]
+    assert fmean(q["reciprocal_rank_at_5"] for q in questions) == document["mrr_at_5"]
+
+
+def test_report_json_lists_no_more_than_k_chunks_of_a_question() -> None:
+    chunks = [((4857, str(number)),) for number in range(1, 8)]
+
+    questions = json.loads(_rendered([_item("q001", A)], {"q001": chunks}))["questions"]
+
+    first_five = [[[4857, str(number)]] for number in range(1, 6)]
+    assert [question["retrieved"] for question in questions] == [first_five]
+
+
+def test_report_json_lists_measured_questions_only() -> None:
+    text = _rendered(
+        [_item("q001", A), _item("q002"), _item("q003", A, status=Status.DRAFT)],
+        {"q001": [(A,)]},
+    )
+
+    assert [question["id"] for question in json.loads(text)["questions"]] == ["q001"]
+
+
+def test_report_json_never_carries_a_test_question_even_when_that_split_is_measured() -> None:
+    text = _rendered(
+        [_item("q001", A), _item("q777", A, split=Split.TEST)],
+        {"q001": [(A,)], "q777": [((4857, "99"),)]},
+        splits={Split.DEV, Split.TEST},
+    )
+
+    assert [question["id"] for question in json.loads(text)["questions"]] == ["q001"]
+    assert "q777" not in text
+    assert '"99"' not in text

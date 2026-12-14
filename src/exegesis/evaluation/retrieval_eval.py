@@ -14,12 +14,30 @@ class EvalError(ValueError):
 
 
 @dataclass(frozen=True, slots=True)
+class QuestionResult:
+    """The metrics of one dev question and the articles retrieved for it.
+
+    ``retrieved`` holds the first ``k`` chunks in rank order, each as the
+    ``(kanun_no, madde_no)`` pairs it touches, possibly none.
+    """
+
+    id: str
+    recall_at_5: float
+    reciprocal_rank_at_5: float
+    retrieved: tuple[tuple[tuple[int, str], ...], ...]
+
+
+@dataclass(frozen=True, slots=True)
 class RetrievalReport:
     """Mean metrics of one run, and what went into them.
 
     ``measured_splits`` holds the splits that contributed a measured question,
     which can be fewer than the selected ones. ``unanswerable_count`` and
     ``draft_count`` count the selected questions left out of the means.
+
+    ``questions`` lists the measured dev questions, in gold set order. A test
+    question is never listed, so no result of it can guide a change; when the
+    test split is measured too, the means cover more than ``questions``.
     """
 
     k: int
@@ -29,6 +47,7 @@ class RetrievalReport:
     measured_count: int
     unanswerable_count: int
     draft_count: int
+    questions: tuple[QuestionResult, ...]
 
 
 def run_retrieval_eval(
@@ -50,11 +69,17 @@ def run_retrieval_eval(
 
     recalls: list[float] = []
     reciprocal_ranks: list[float] = []
+    questions: list[QuestionResult] = []
     for item in measured:
         expected = {(article.kanun_no, article.madde_no) for article in item.expected}
         retrieved = retriever.retrieve(item.question, k)
-        recalls.append(recall_at_k(retrieved, expected, k))
-        reciprocal_ranks.append(reciprocal_rank_at_k(retrieved, expected, k))
+        recall = recall_at_k(retrieved, expected, k)
+        reciprocal_rank = reciprocal_rank_at_k(retrieved, expected, k)
+        recalls.append(recall)
+        reciprocal_ranks.append(reciprocal_rank)
+        if item.split is Split.DEV:
+            articles = tuple(chunk.articles for chunk in retrieved[:k])
+            questions.append(QuestionResult(item.id, recall, reciprocal_rank, articles))
 
     return RetrievalReport(
         k=k,
@@ -64,4 +89,5 @@ def run_retrieval_eval(
         measured_count=len(measured),
         unanswerable_count=len(verified) - len(measured),
         draft_count=len(selected) - len(verified),
+        questions=tuple(questions),
     )
