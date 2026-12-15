@@ -126,3 +126,38 @@ Bu ek, yukarıda Gün 8'e bırakılan konuları ve eskiyen ifadeleri günceller;
 - Bölünen parçalarda madde başlığı ve numarası parça metninde yoktur; `Article` başlık tutmaz (`parser.py` `drop_heading`). Başlığın embedding girdisine eklenmesi Gün 8'de, B ile birlikte dev sette ölçülerek karara bağlanacak (bkz. "Sabit parçaların depolanması ve başlık konusu").
 - 1500 karakteri aşan 10 parça var (tek fıkra uzun; 4857: 3, 6502: 5, 6698: 2; en uzun 6502 md. 3 fıkra 1, 3043 karakter). Fıkra altında bölme yok; Gün 8'de değerlendirilecek.
 - Açık konu (Gün 7, karara bağlandı): sabit boy (A) ve madde bazlı (B/C) parçalar aynı tabloda tutulacaksa `chunks.parcalama` sütunu (`'madde'`, `'sabit'`), sabit parçada `madde_no`/`fikra_no` NULL ve `sira` sütunu, stratejiye göre kısmi tekillik indeksleri, atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması gerekir. Bu bir şema göçüdür; alternatifi ayrı `chunks_fixed` tablosu. Karar verildi: ayrı `chunks_fixed` tablosu (bkz. "Sabit parçaların depolanması ve başlık konusu").
+
+### Gün 10 iyileştirme turu: başlığın gömme girdisine eklenmesi (ek, 15 Aralık 2026, Proposed)
+Bu ek, "Madde gömmeleri ve B ölçümü" ekindeki ertelenen başlık konusunu Gün 10'da ele alır. Durum: önerilen tasarım; kod ve ölçüm henüz yok. Ölçümden sonra sonuç bu ekin altına yazılır.
+
+**Aday ve gerekçe.** Aday, teşhisten önce bu ADR'de kayıtlıydı (yukarıdaki ek, "Başlık" maddesi: "Ne zaman: Gün 10 iyileştirme turu, yalnızca dev sette"). Teşhis adayı seçmedi, yalnızca elenecek olanı gösterdi. Genel gerekçe: bölünen maddelerde madde başlığı parça metninde yoktur (`parser.py` `drop_heading`), konu bilgisi gömmeye girmez. Kural tüm parçalara aynı uygulanır; bölünmüş, uzun ve normal ayrımı yoktur. Elenen aday: 1500 karakter eşiği. Beklenen maddesi 1500 karakterden uzun bir parçada olan tek dev sorusu q008'dir ve B bu soruda zaten Recall 1.00 almıştır; ölçülecek bir şey yoktur, eşik değişmez.
+
+**Teşhis özeti.** Altın set 50 soru, dev ölçümü 24 soru (`gold_set_sha256` `2c92…f0e3`, commit `efdff2f`). Kategori, beklenen maddenin B'deki (`chunks`) parça yapısından türetilir: uzun parça (en uzun parça >1500 karakter) 1 soru, bölünmüş (madde birden çok parça) 8 soru, normal 15 soru. Kategori başına ortalama Recall@5 (A / B / C): uzun parça 0.0000 / 1.0000 / 1.0000; bölünmüş 0.8125 / 0.5625 / 0.4375; normal 0.8667 / 0.9333 / 0.7333.
+Sınırlar:
+- Bölünmüş kategoride n=8; bu sayıda ortalama farkları kararsızdır.
+- Kategori ile başarı arasındaki ilişki nedensellik göstermez. Kategori B'nin parça yapısından türetildiği için B'nin kategori ortalamaları ölçütten bağımsız değildir.
+- q020 kapsam dışıdır: tek parça, 406 karakter, normal kategoride ve üç yapılandırmada da Recall 0.00. Başlığın hedeflediği durum (bölünmüş parçada başlık eksikliği) bu soruda geçerli değildir.
+- A'nın kategorisi farklı tablodan gelir: kategoriler `chunks` (B) tablosundan çıkarıldı, A `chunks_fixed` üzerinde çalışır; A'nın kategori ortalaması B ile karşılaştırılamaz.
+
+**Kabul ölçütü (ölçümden önce yazıldı).** "Önce" ölçümü: `eval/reports/article-dev-20261215T083120Z-efdff2f.json` (B: Recall@5 0.8125, MRR@5 0.6333). Değişiklik kabul edilir yalnızca şu koşulların hepsi sağlanırsa:
+- B'nin dev Recall@5 değeri 0.8125 veya üstü, MRR@5 değeri 0.6333 (0.63333…) veya üstü olacak (düşmeyecek).
+- En az 2 dev sorusunda Recall 0'dan 1'e çıkacak.
+- Rapora 24 soruluk önce/sonra delta tablosu konur: soru, beklenen madde, önceki ve sonraki ilk sıra, önceki ve sonraki Recall@5, fark.
+- Kötüleşen her soru (Recall düşen veya ilk sırası geriye giden) ayrıca listelenir; her biri için gözlem yazılır (hangi parça öne geçti). Soruya özel düzeltme yapılmaz.
+- Cevaplanamaz 6 soru için A, B ve C'nin ilk 5 parçasının maddeleri önce ve sonra kaydedilir. Bu "getirilen maddeler"dir, ret doğruluğu değildir; retrieval'ın ret eşiği yoktur, ret mantığı Gün 11'dedir.
+- A'nın girdisi değişmez (sabit parçalar, `chunks_fixed`); yine de aynı komutla yeniden ölçülür. C'nin vektör kolu `chunks.embedding`'i kullanır, bu yüzden C de değişir ve raporlanır; C kabul ölçütü değildir.
+- Karar yalnızca dev metriklerine dayanır; test split'ine bakılmaz.
+
+**Geri alma koşulu.** Recall veya MRR düşerse ya da Recall'u 0'dan 1'e çıkan soru 2'den azsa değişiklik geri alınır; bazı soruların iyileşmiş olması bunu değiştirmez. Yol: değişikliğin commit'ine `git revert`, ardından `exegesis ingest --embed-articles` (parçalar yeniden yazılır, ~235 sn, 14 Aralık ölçümü 234,6 sn).
+
+**Tasarım (en küçük).**
+- Yalnızca gömme girdisi değişir: başlık varsa `başlık + "\n" + metin`, yoksa `metin`. Saklanan `chunks.metin`, atıf ve tam metin araması (C'nin FTS kolu) değişmez.
+- `Article` ve `Chunk`'a `baslik: str | None` alanı eklenir. `metin_hash` tanımı değişmez (ADR-0001: "Madde etiketi, başlık ve bölüm dahil değildir"); başlık yalnızca `chunk_set_hash` satırına girer. Gerekçe: `metin_hash` metin bütünlüğünün özeti olarak kalır; başlık değişimini madde düzeyinde `metin_hash` kaçırır (ADR-0001), kanun düzeyindeki kayıt ise `chunk_set_hash` ile yakalanır.
+- Etkilenen dosyalar: `src/exegesis/ingestion/models.py`, `parser.py`, `chunker.py`, `service.py` ve ilgili birim testleri.
+- Alternatifler: (2) `StoredEmbeddingState`'e ve `chunks_sets` tablosuna açık bir "gömme girdi biçimi" alanı: ADR-0002'deki nota tam uyar, ama şema göçü ve `ports.py`, `postgres.py`, `schema.sql` ile entegrasyon testleri gerektirir. (3) Başlığı `chunks` tablosunda ayrı sütun olarak saklayıp oradan gömmek: şema ve depo değişikliği ister. İkisi bu turun kapsamını aşar.
+
+**Sınır.** Gömme girdi biçimi sürümü ayrı bir alan değildir; `chunk_set_hash` içinde örtük kalır (ADR-0002'deki "girdi biçimi sürümü eklenir" notuna hafif karşılık). Girdi biçimi kodda değişir ama `baslik` değişmezse hash aynı kalır; böyle bir değişiklikte yeniden gömme otomatik tetiklenmez ve elle yapılmalıdır.
+
+**Risk.** Başlık sezgisi (en çok 120 karakter, cümle sonu noktalaması yok; ADR-0001) hatalı bir satırı başlık sayabilir. Bu yüzden ayrıştırılan başlıkların listesi (kanun_no, madde_no, baslik) yeniden gömmeden önce Ali tarafından gözle doğrulanır; doğrulanmadan `ingest --embed-articles` çalıştırılmaz.
+
+**q028 / q003 notu.** Dev sorusu q028 ve test sorusu q003 aynı maddeyi (6502 md. 11) bekler. Başlık değişikliği bütün madde gömmelerini yeniden hesaplar; q003'ün retrieval'ı da dolaylı etkilenir. Test split'i Gün 16'ya kadar ölçülmez (`spec.md:69`), bu yüzden etki bu turda gözlenmez ve karara girmez.
