@@ -2,7 +2,7 @@ from datetime import date
 
 import pytest
 
-from exegesis.ingestion.chunker import chunk_article, chunk_law, chunk_set_hash, embedding_text
+from exegesis.ingestion.chunker import chunk_article, chunk_law, chunk_set_hash
 from exegesis.ingestion.models import Article
 from exegesis.ingestion.normalize import text_hash
 from exegesis.ingestion.parser import ParseError
@@ -16,9 +16,7 @@ LONG_BLOCKS = (
 )
 
 
-def make_article(
-    blocks: tuple[str, ...], madde_no: str = "77", baslik: str | None = None
-) -> Article:
+def make_article(blocks: tuple[str, ...], madde_no: str = "77") -> Article:
     return Article(
         kanun_no=9999,
         kanun_adi="Örnek Kütüphane Kanunu",
@@ -27,7 +25,6 @@ def make_article(
         paragraphs=blocks,
         resmi_gazete_tarihi=date(2000, 1, 1),
         metin_hash=text_hash("\n".join(blocks)),
-        baslik=baslik,
     )
 
 
@@ -93,37 +90,3 @@ def test_chunk_set_hash_is_stable_when_input_repeats() -> None:
     assert chunk_set_hash(chunk_law(articles, limit=20)) == chunk_set_hash(
         chunk_law(articles, limit=20)
     )
-
-
-def test_gives_every_chunk_the_article_heading_when_article_is_split() -> None:
-    chunks = chunk_article(make_article(LONG_BLOCKS, baslik="Ceza hükmü"), limit=20)
-    assert len(chunks) > 1
-    assert {chunk.baslik for chunk in chunks} == {"Ceza hükmü"}
-
-
-def test_gives_chunk_the_article_heading_when_article_is_whole() -> None:
-    [chunk] = chunk_article(make_article(LONG_BLOCKS, baslik="Ceza hükmü"), limit=10_000)
-    assert chunk.baslik == "Ceza hükmü"
-
-
-def test_keeps_text_and_hash_when_heading_is_added() -> None:
-    plain = chunk_article(make_article(LONG_BLOCKS), limit=20)
-    titled = chunk_article(make_article(LONG_BLOCKS, baslik="Ceza hükmü"), limit=20)
-    assert [(c.metin, c.metin_hash) for c in plain] == [(c.metin, c.metin_hash) for c in titled]
-
-
-def test_chunk_set_hash_changes_when_only_heading_changes() -> None:
-    plain = chunk_law([make_article(LONG_BLOCKS)], limit=20)
-    titled = chunk_law([make_article(LONG_BLOCKS, baslik="Ceza hükmü")], limit=20)
-    other = chunk_law([make_article(LONG_BLOCKS, baslik="Başka başlık")], limit=20)
-    assert len({chunk_set_hash(plain), chunk_set_hash(titled), chunk_set_hash(other)}) == 3
-
-
-def test_embedding_text_puts_heading_before_text_when_heading_exists() -> None:
-    [chunk] = chunk_article(make_article(("Kısa madde.",), baslik="Ceza hükmü"))
-    assert embedding_text(chunk) == "Ceza hükmü\nKısa madde."
-
-
-def test_embedding_text_is_chunk_text_when_heading_is_missing() -> None:
-    [chunk] = chunk_article(make_article(("Kısa madde.",)))
-    assert embedding_text(chunk) == "Kısa madde."

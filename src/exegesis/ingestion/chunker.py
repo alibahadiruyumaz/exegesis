@@ -40,24 +40,15 @@ def chunk_law(articles: list[Article], limit: int = CHUNK_CHAR_LIMIT) -> list[Ch
     return [chunk for article in articles for chunk in chunk_article(article, limit)]
 
 
-def embedding_text(chunk: Chunk) -> str:
-    """Return the text that is embedded: the heading, a newline and the chunk text.
-
-    Without a heading it is the chunk text alone. Stored text, citation and
-    full-text search never see the heading (ADR-0006, Day 10 addendum).
-    """
-    return chunk.metin if chunk.baslik is None else f"{chunk.baslik}\n{chunk.metin}"
-
-
 def chunk_set_hash(chunks: list[Chunk]) -> str:
-    """Return a SHA-256 that changes when any chunk key, section, heading or text changes.
+    """Return a SHA-256 that changes when any chunk key, section or text changes.
 
-    Each chunk contributes one JSON line of (madde_no, fikra_no, bolum, baslik,
+    Each chunk contributes one JSON line of (madde_no, fikra_no, bolum,
     metin_hash), in order. Ingest compares it to skip unchanged laws (ADR-0006).
     """
     lines = (
         json.dumps(
-            [chunk.madde_no, chunk.fikra_no, chunk.bolum, chunk.baslik, chunk.metin_hash],
+            [chunk.madde_no, chunk.fikra_no, chunk.bolum, chunk.metin_hash],
             ensure_ascii=False,
             separators=(",", ":"),
         )
@@ -78,5 +69,4 @@ def _chunk(article: Article, fikra_no: int | None, text: str) -> Chunk:
         bolum=article.bolum,
         metin=text,
         metin_hash=text_hash(text),
-        baslik=article.baslik,
     )

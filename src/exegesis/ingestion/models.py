@@ -30,10 +30,6 @@ class Article:
     heading change is caught by the hash of the whole law text, so that law has to
     be ingested again from the start; skipping articles by ``metin_hash`` alone
     would miss it.
-
-    ``baslik`` is the heading line printed above the article label, or None when
-    there is none. It is not part of ``paragraphs`` and not of ``metin_hash``; it
-    only enters the text that is embedded (ADR-0006, Day 10 addendum).
     """
 
     kanun_no: int
@@ -43,7 +39,6 @@ class Article:
     paragraphs: tuple[str, ...]
     resmi_gazete_tarihi: date
     metin_hash: str
-    baslik: str | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -53,9 +48,7 @@ class Chunk:
     ``fikra_no`` is None when the chunk is the whole article. ``metin`` is the raw
     text of the article or paragraph blocks joined with "\\n"; no article number
     or heading is added to it. ``metin_hash`` is the SHA-256 of ``metin``; for a
-    whole-article chunk it equals ``Article.metin_hash``. ``baslik`` is the heading
-    of the article (every chunk of a split article has the same one); it is not
-    part of ``metin`` or ``metin_hash``.
+    whole-article chunk it equals ``Article.metin_hash``.
     """
 
     kanun_no: int
@@ -64,7 +57,6 @@ class Chunk:
     bolum: str | None
     metin: str
     metin_hash: str
-    baslik: str | None = None
 
 
 @dataclass(frozen=True, slots=True)

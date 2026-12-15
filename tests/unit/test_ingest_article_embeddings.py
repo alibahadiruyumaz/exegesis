@@ -31,18 +31,6 @@ TEXT = (
 )
 
 
-# The same law with section and article headings, so that its chunks have a heading.
-TITLED_TEXT = (
-    "BİRİNCİ BÖLÜM\n"
-    "Genel Hükümler\n"
-    "Amaç\n"
-    "Madde 1 - (1) Birinci fıkra metni burada yer alır.\n"
-    "(2) İkinci fıkra metni burada yer alır.\n"
-    "Kapsam\n"
-    "Madde 2 - Kısa madde.\n"
-)
-
-
 def write_law(raw_dir: Path, text: str = TEXT) -> LawSource:
     (raw_dir / f"{LAW}.txt").write_text(text, encoding="utf-8")
     return LawSource(
@@ -84,46 +72,13 @@ def test_embeds_the_text_of_every_article_chunk(tmp_path: Path) -> None:
     assert [(c.madde_no, c.fikra_no) for c in chunks] == [("1", 1), ("1", 2), ("2", None)]
     assert result.status is IngestStatus.WRITTEN
     assert result.chunks == len(chunks)
-    # These chunks have no heading: the input is the chunk text alone, without law name
-    # or article number.
+    # The input is the chunk text alone: no law name, article number or heading.
     assert store.stored_embeddings(LAW) == {
         (c.madde_no, c.fikra_no): embedder.embed([c.metin])[0] for c in chunks
     }
     assert store.stored_embedding_state(LAW) == StoredEmbeddingState(
         chunk_set_hash(chunks), embedder.identity.model, embedder.identity.revision
     )
-
-
-def test_embeds_the_heading_and_the_text_when_chunks_have_a_heading(tmp_path: Path) -> None:
-    source = write_law(tmp_path, TITLED_TEXT)
-    store = FakeArticleEmbeddingStore()
-    chunks = article_chunks(source, tmp_path, limit=60)
-    store.set_chunks(LAW, chunks)
-    embedder = FakeEmbedder()
-
-    ingest_article_embeddings(source, tmp_path, store, embedder, chunk_char_limit=60)
-
-    assert [c.baslik for c in chunks] == ["Amaç", "Amaç", "Kapsam"]
-    assert store.stored_embeddings(LAW) == {
-        (c.madde_no, c.fikra_no): embedder.embed([f"{c.baslik}\n{c.metin}"])[0] for c in chunks
-    }
-
-
-def test_embeds_again_when_only_a_heading_changed(tmp_path: Path) -> None:
-    source = write_law(tmp_path, TITLED_TEXT)
-    store = FakeArticleEmbeddingStore()
-    store.set_chunks(LAW, article_chunks(source, tmp_path))
-    ingest_article_embeddings(source, tmp_path, store, FakeEmbedder())
-    before = store.stored_embeddings(LAW)
-
-    # Same chunk texts and keys; the stored chunks (and so their embeddings) stay.
-    renamed = write_law(tmp_path, TITLED_TEXT.replace("Amaç", "Hedef"))
-    result = ingest_article_embeddings(renamed, tmp_path, store, FakeEmbedder())
-
-    assert result.status is IngestStatus.WRITTEN
-    after = store.stored_embeddings(LAW)
-    assert after[("1", None)] != before[("1", None)]
-    assert after[("2", None)] == before[("2", None)]
 
 
 def test_skips_without_calling_the_embedder_when_nothing_changed(tmp_path: Path) -> None:
