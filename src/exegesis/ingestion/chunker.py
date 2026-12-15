@@ -8,7 +8,7 @@ from exegesis.ingestion.normalize import text_hash
 from exegesis.ingestion.paragraphs import paragraph_numbers
 from exegesis.ingestion.parser import ParseError
 
-# Provisional; its effect on retrieval is not measured yet, planned for Day 10 (ADR-0006).
+# Provisional and not measured; ruled out as a Day 10 candidate, value kept (ADR-0006 "Kapanış").
 CHUNK_CHAR_LIMIT = 1500
 
 
