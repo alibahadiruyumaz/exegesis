@@ -1,14 +1,14 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 15 Aralık 2026, Gün 10 (açık: soru hazırlığı ve dondurma bitti; ölçüm ve iyileştirme açık; kabul 13 ve 56 henüz ele alınmadı). Sıradaki: Gün 10'un kalanı. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 15 Aralık 2026, Gün 10 (açık: altın set donduruldu, dev ölçümü ve iyileştirme turu bitti, kabul 56 geçti; kabul 13 ve anlat testi bekliyor). Sıradaki: Gün 10'un kalanı (aşağıdaki "Sıradaki"). Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
-Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıktı; A ve B aynı altın setle yeniden ölçüldü. Ürünün varsayılan retriever'ı seçilmedi.
+Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıktı; A ve B aynı altın setle yeniden ölçüldü. Gün 9'da ürünün varsayılan retriever'ı seçilmedi; Gün 10'da B seçildi (ADR-0002).
 
 ## Şu an
-- Gün 10 (15 Aralık, açık): beş soru (q046–q050, `day-10`) Ali'nin ham metin doğrulamasıyla `verified` yazıldı; altın set 50 soru (dev 30, test 20, cevaplanamaz 10), `gold_set_sha256` `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Altın set donduruldu (tanım: `docs/eval/gold-set.md` "Dondurma", soru commit'i `6d675e6`); iyileştirme turu ve A/B/C yeniden ölçümü yapılmadı. Aşağıdaki eval sayıları ve raporlar eski sete (45 soru, `b63dcd93…`) aittir. Ayrıntı: `docs/handoff/day-10.md`.
+- Gün 10 (15 Aralık, açık): beş soru (q046–q050, `day-10`) Ali'nin ham metin doğrulamasıyla `verified` yazıldı; altın set 50 soru (dev 30, test 20, cevaplanamaz 10), `gold_set_sha256` `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Altın set donduruldu (tanım: `docs/eval/gold-set.md` "Dondurma", soru commit'i `6d675e6`); A/B/C dev kısmında (24 ölçülen) yeniden ölçüldü: A Recall@5 0.8125 / MRR@5 0.6181, B 0.8125 / 0.6333, C 0.6458 / 0.4646 (`f844e42`). İyileştirme turu: başlığın gömme girdisine eklenmesi denendi, ön kayıtlı geri alma kuralı tetiklendiği için reddedildi ve geri alındı (ADR-0006; `84464e8`, `ecc5307`; geri alma sonrası B raporu 24 soruda birebir aynı, `5cabf48`). Ürünün varsayılan retriever'ı B (ADR-0002 "Varsayılan retriever seçimi" eki). Kabul 56 geçti; kabul 11 Kısmi (K7 semgrep çalışmadı, K8 temiz; `docs/audit/week-02.md`); kabul 13 bekliyor (taze oturumda reviewer turu); anlat testi "Dev sete aşırı uyum nedir" bekliyor (Ali). Ayrıntı: `docs/handoff/day-10.md`.
 - Gün: 9 kapandı; anlat testi "FTS ve vektör farkı, RRF": geçti (14 Aralık, iki düzeltme turu ve ipucuyla). Altın set 45 soru (dev 27, test 18). RRF (`c08028e`), `TextSearch` (`628627b`), `HybridRetriever` (`b6d850c`), `eval --config hybrid` (`4d83c86`), soru bazlı JSON rapor (`75dfa66`), raporlar (`4d80e3d`) tamam. ADR-0002 `Accepted`. Kanıtlar ve mutasyonlar: `docs/handoff/day-09.md`.
 - Gün 8: kapandı (`docs/handoff/day-08.md`).
-- Repo: push'u Ali GitHub Desktop'tan yapar. CI (`gh run list`, 14 Aralık): #46 `213aba9`, #51 `0dd6a76`, #52 `4d80e3d` success. Güncel durum: `git status -sb`.
+- Repo: push'u Ali GitHub Desktop'tan yapar. CI (`gh run list`, 14 Aralık): #46 `213aba9`, #51 `0dd6a76`, #52 `4d80e3d` success. Gün 10 commit'lerinin CI sonucu push sonrası yazılır. Güncel durum: `git status -sb`.
 - Claude Code: kullanımda (masaüstü uygulaması)
 - Veritabanı: `exegesis-db-1` (pgvector 0.8.7, PostgreSQL 18) yalnızca `127.0.0.1:5432`; volume `exegesis_pgdata`; veritabanları `exegesis` (ingest) ve `exegesis_test` (testler). `exegesis`'te madde parçaları 624 (NULL gömme 0), sabit parçalar 356 (11 Aralık).
 
@@ -22,12 +22,14 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 ## Açık işler (bu hafta)
 - Karpathy kurallarının (`~/.claude/CLAUDE.md`) oturum davranışına etkisi Gün 5–9 (7–11 Aralık) gözlenecek; çakışma görülürse kaldırılır.
 - Test seti Gün 16'ya kadar ölçümde kullanılmaz.
-- Ürünün varsayılan retriever'ı Gün 10 dev turundan sonra seçilecek (ADR-0002). Gün 10 adayları: `docs/handoff/day-09.md`.
+- Ürünün varsayılan retriever'ı B seçildi (ADR-0002, 15 Aralık eki); B'nin bölünmüş maddelerdeki zayıflığı Gün 11 sonrası yeniden değerlendirilecek.
 - `tests/integration/test_ingest_fixed.py:21` başka bir test modülünü içe aktarıyor.
 - Parçasız kanun için servis testi yok; `_local_embedder()` hiçbir testte çalışmıyor.
 - Rapor, salt okunur ve eval mutasyonlarının ham çıktıları diskte yok; yalnızca özet sayıları var.
 - Eval ve `ingest --embed-articles` tepe belleği ölçülmedi.
-- Gün 10 iyileştirme turuna kaldı (yalnızca dev set; ADR-0006, 14 Aralık eki): başlığın gömme girdisine eklenmesi ve 1500 karakter eşiği / uzun parçalar. FR-2 metaveri JOIN testi (Hafta 2).
+- Gün 10 iyileştirme turu bitti: başlık denemesi reddedildi ve geri alındı, 1500 karakter eşiği elendi, başka aday denenmedi (ADR-0006 "Kapanış"). FR-2 metaveri JOIN testi (Hafta 2).
+- K7 (semgrep) açık: `semgrep scan --config p/python` dört koşuda (`--debug` ve `--jobs 1` dahil) çıkış 2 verdi; Hafta 1'de aynı komut çalışmıştı, semgrep sürümü o gün kaydedilmedi; neden belirlenmedi. Kabul 11 bu yüzden Kısmi (`docs/audit/week-02.md`).
+- Push ve CI: Gün 10 commit'leri push edilmedi; CI sonucu push sonrası yazılır.
 - Gün 0'dan kalan: LLM API anahtarı ve bütçe kararı
 - Gün 13 ve sonrasına ertelenen ve tarihsiz maddeler: `docs/status-ek.md`. Gün 7, 8, 13, 15, 17, 18, 19 açılışında okunur.
 
@@ -40,17 +42,25 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- Son yerel `make check` (14 Aralık, `4d80e3d`): 477 passed (kapsama %90,01), çıkış 0. Son `make test-integration` (`75dfa66` içeriği; sonrasında kod değişmedi): 122 passed, çıkış 0. Mutasyon (Gün 9): E74–E99 ve ek mutantlar, sonuçlar `docs/handoff/day-09.md`; ham çıktılar `C:\dev\inceleme\` (repo dışı).
+- Son yerel `make check` (15 Aralık, HEAD `28d3fa5`; sonrasında yalnızca belge commit'leri): 477 passed, 134 deselected (kapsama %90,01), çıkış 0. Son `make test-integration` (15 Aralık, aynı HEAD): 122 passed, 489 deselected, çıkış 0; sonrasında `exegesis` veritabanı laws 3, chunks 624, chunks_fixed 356. Mutasyon (Gün 9): E74–E99 ve ek mutantlar, sonuçlar `docs/handoff/day-09.md`; ham çıktılar `C:\dev\inceleme\` (repo dışı).
+- Güvenlik taramaları (15 Aralık, HEAD `28d3fa5`, `docs/audit/week-02.md`): gitleaks 152 commit, "no leaks found"; pip-audit 40 paket satırı, "No known vulnerabilities found"; semgrep (K7) çalışmadı, çıkış 2 ("semgrep-core rule validation failed"), semgrep 1.187.0.
 - Son `make test-model` (`.env` olmadan): 12 passed, 39,02 sn. Ayrıntı: ADR-0002 "Model testleri ve tolerans" eki
 - Gerçek modelle `ingest --embed-articles` (14 Aralık 2026, `HEAD` `70658a5`): çıkış 0, 234,6 sn; 624 madde parçası gömülü, model `BAAI/bge-m3`, revizyon `5617a9f61b028005a4858fdac845db406aefb181`.
+- Gerçek modelle `ingest --embed-articles` (15 Aralık 2026, başlık denemesi, ADR-0006): başlıklı ingest (`84464e8`) çıkış 0, 221,7 sn; geri alma sonrası (`ecc5307`) çıkış 0, 225,6 sn; 624 madde parçası; `laws.chunk_set_hash` 3/3 kanunda eski değerlere döndü (15 Aralık salt okunur SELECT ile doğrulandı, `docs/handoff/day-10.md`). Tepe bellek ölçülmedi.
 - Gerçek modelle elle ingest (11 Aralık 2026, `HEAD` `59fd2b8`): `uv run --env-file .env exegesis ingest --chunking fixed`, çıkış 0, süre 3m35s. Model yükleme 2,5 sn (ADR-0002'deki 9–33 sn aralığından hızlı; büyük olasılıkla dosya önbelleği, doğrulanmadı). Sabit parça: 4857 153, 6502 148, 6698 55, toplam 356; hepsi gömülü, NULL 0, boyut 1024; model `BAAI/bge-m3`, revizyon `5617a9f61b028005a4858fdac845db406aefb181`. Madde bazlı tablolar değişmedi (`skipped`). Tepe bellek ölçülmedi.
-- Son eval sayıları (dev, k=5, commit `0dd6a76`, `dirty: false`, aynı `gold_set_sha256` `b63dcd93…`; ölçülen 22, cevaplanamaz 5, taslak 0):
+- Son eval sayıları (Gün 10, dev, k=5, commit `efdff2f`, `dirty: false`, `gold_set_sha256` `2c92…f0e3`; ölçülen 24, cevaplanamaz 6, taslak 0):
+  - A (`fixed`): Recall@5 0.8125, MRR@5 0.6181. Rapor: `eval/reports/fixed-dev-20261215T082959Z-efdff2f.{json,md}`
+  - B (`article`): Recall@5 0.8125, MRR@5 0.6333. Rapor: `eval/reports/article-dev-20261215T083120Z-efdff2f.{json,md}`
+  - C (`hybrid`): Recall@5 0.6458, MRR@5 0.4646. Rapor: `eval/reports/hybrid-dev-20261215T083211Z-efdff2f.{json,md}`
+  - Ortak 22 soruda (Gün 9'un soruları) A, B, C sayıları Gün 9 sayılarıyla birebir aynı (`docs/handoff/day-10.md` "Kabul 56: ortak 22 soru karşılaştırması"; Gün 9 değerleri betiğe elle yazılmıştır, rapor dosyalarından okunmaz).
+  - n=24 küçük. Karar kuralı ve B seçimi: ADR-0002 "Varsayılan retriever seçimi" eki. Başlık denemesi raporları (`84464e8`, `59225d7`) ve geri alma sonrası B (`5cabf48`): ADR-0006.
+- Gün 9 sayıları (eski set, `b63dcd93…`, commit `0dd6a76`; ölçülen 22, cevaplanamaz 5, taslak 0):
   - A (`fixed`): Recall@5 0.7955, MRR@5 0.6288. Rapor: `eval/reports/fixed-dev-20261214T152844Z-0dd6a76.{json,md}`
   - B (`article`): Recall@5 0.7955, MRR@5 0.6227. Rapor: `eval/reports/article-dev-20261214T153216Z-0dd6a76.{json,md}`
   - C (`hybrid`): Recall@5 0.6136, MRR@5 0.4386. Rapor: `eval/reports/hybrid-dev-20261214T153238Z-0dd6a76.{json,md}`
   - n=22 küçük; A ile B arasında üstünlük iddiası yapılmaz. C'nin B'den farkı: ADR-0002 "Hibrit arama sonucu" eki.
   - Gün 8 sayıları eski altın sete aittir (`59acfeea…`) ve bunlarla karşılaştırılamaz.
-- Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Gün 8: 56 geçti (yukarıdaki A ve B raporları); 13 geçti (bağımsız `reviewer`, `63fbb6f..ebdccad`; bloklayıcı yok, bulgular işlendi, `docs/handoff/day-08.md`). Gün 9: 28 geçti (üç ADR de `Accepted`); 56 geçti (yukarıdaki A, B, C raporları). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-01.md`. Not: repo private, CI rozeti yetkili hesapla görünür
+- Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Gün 8: 56 geçti (yukarıdaki A ve B raporları); 13 geçti (bağımsız `reviewer`, `63fbb6f..ebdccad`; bloklayıcı yok, bulgular işlendi, `docs/handoff/day-08.md`). Gün 9: 28 geçti (üç ADR de `Accepted`); 56 geçti (yukarıdaki A, B, C raporları). Gün 10: 56 geçti (yukarıdaki Gün 10 A, B, C raporları; `f844e42`, `59225d7`, `5cabf48`; ortak 22 kaydı `docs/handoff/day-10.md`); 11 Kısmi (K8 temiz, K7 semgrep çalışmadı); 13: Gün 10 turu bekliyor (Gün 5 ve Gün 8'de geçti). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-02.md` (Hafta 1: `docs/audit/week-01.md`). Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 10 (`ROADMAP.md`): "Altın set dondurma + iyileştirme turu (yalnızca dev set)"; altın set 50 soru (dev 30 / test 20); kabul 13, 56; anlat testi "Dev sete aşırı uyum nedir".
+Gün 10'un kalanı: kabul 13 (yeni oturumda `reviewer`, `ebdccad..HEAD`, Gün 5 emsali `docs/handoff/day-05.md:45`), anlat testi "Dev sete aşırı uyum nedir" (Ali), K7 semgrep açık işi, push ve CI sonucu. Sonra Gün 11 (ilk iş: altın set SHA-256 kilidi testi, "Bilinen sorunlar").

@@ -1,6 +1,6 @@
-# Gün 10: altın set 50 soruya tamamlandı (iyileştirme turu bekliyor)
+# Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 ve anlat testi bekliyor)
 
-Durum: açık (15 Aralık 2026). Bu not soru hazırlığı ve dondurmayı kapsar.
+Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm ve iyileştirme turunu kapsar.
 
 ## Yapılan
 - q046–q050 (`batch: day-10`) `eval/gold_set.jsonl`'a eklendi; mevcut 45 satıra dokunulmadı. Hepsi `verification.status: "verified"`, `verified_by: "Ali"`, `verified_on: "2026-12-15"`; Ali ham madde metinlerini doğruladı.
@@ -9,16 +9,20 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı ve dondurmayı kapsar
 - Aday elemesi: ilk q047 (6502 m.10), q049 (6698 m.10) ve q050 (4857 m.46) adayları mevcut test/dev sorularıyla aynı maddeyi ya da aynı niyeti paylaştığı için bırakıldı; yerlerine altın sette hiç kullanılmamış maddeler seçildi.
 - `gold_set.jsonl` SHA-256: `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`.
 - Altın set donduruldu: kapsam `eval/gold_set.jsonl`, SHA-256 `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`, soru commit'i `6d675e6`. Kurallar ve istisna: `docs/eval/gold-set.md` "Dondurma" bölümü.
+- A/B/C, 50 soruluk setin dev kısmında (24 ölçülen, 6 cevaplanamaz) yeniden ölçüldü (`efdff2f`, raporlar `f844e42`): A Recall@5 0.8125, MRR@5 0.6181; B 0.8125, 0.6333; C 0.6458, 0.4646.
+- İyileştirme turu: başlığın gömme girdisine eklenmesi denendi (`84464e8`), ön kayıtlı geri alma kuralı tetiklendiği için reddedildi ve geri alındı (`ecc5307`); geri alma sonrası B raporu 24 soruda birebir aynı (`5cabf48`). Başka aday denenmedi. Ayrıntı: ADR-0006.
+- Ürünün varsayılan retriever'ı B (`article`), ADR-0002 "Varsayılan retriever seçimi" eki.
+- Kabul 56 geçti (`docs/audit/week-02.md`); kabul 11 Kısmi: semgrep (K7) dört koşuda çıkış 2 verdi, pip-audit temiz.
+- İlk reviewer turu (aynı oturumdan başlatıldı, `ebdccad..d06bdbe`): 9 bulgu; düzeltmeler `958ba54`, `cdf3ba5`, `bc315c2`, `87ec17a`, `6c06f93`, `a9bb873`; bulgu 6 ve 7 STATUS "Bilinen sorunlar"da; bulgu 8 ve 9 için kararlar kayıtlı; kabul 13 için sayılmaz (taze oturum turu bekliyor).
 
 ## Yapılmayanlar
-- İyileştirme turu, A/B/C yeniden ölçümü, ürünün varsayılan retriever'ı: yapılmadı.
-- Kabul 13 ve 56: bu turda ele alınmadı; kapanmış sayılmaz.
+- İyileştirme turunda başlık dışında aday denenmedi (1500 karakter eşiği elendi; ADR-0006 "Kapanış").
+- Bekleyenler, kapanmış sayılmaz: kabul 13 (taze oturumda reviewer turu), anlat testi (Ali), K7 semgrep açık işi, push ve CI sonucu.
 - Test sorusu ölçülmedi (Gün 16'ya kadar).
 
 ## Sıradaki
-- (b) A/B/C'nin 50 soruluk altın setin dev kısmında (30 soru) yeniden ölçümü.
-- (c) Yalnızca dev sette iyileştirme turu (`status-ek.md` ve ADR-0006 adayları).
-- (d) Kabul 13 ve 56.
+- (b) A/B/C dev yeniden ölçümü ve (c) iyileştirme turu: yapıldı ("Yapılan" bölümü).
+- (d) Kabul 56: geçti. Kabul 13: bekliyor (yeni oturumda reviewer turu, `ebdccad..HEAD`).
 - (e) Anlat testi "Dev sete aşırı uyum nedir": Ali kendi cümleleriyle yapacak, hazır cevap yok.
 - Karar (Ali, 15 Aralık): gold_set.jsonl SHA-256 kilidi birim testi Gün 11'in ilk işi (aşağıdaki maddeye bak).
 - Gün 11 ilk iş: `eval/gold_set.jsonl` SHA-256 kilidi birim testi (hash `2c92…f0e3`). Sıra: önce `spec.md:69`'a tek satır (altın set hash'i testle kilitlidir), sonra test; `AGENTS.md:16` spec kapsamı dışında iş eklemeyi yasaklar. Satır sonu kontrolü (15 Aralık): `.gitattributes` yok; `git ls-files --eol eval/gold_set.jsonl` → `i/lf w/lf attr/`; `core.autocrlf=true`. Yeni bir checkout dosyayı CRLF yapabilir ve hash'i değiştirir; testin bunu nasıl ele alacağı Gün 11'de seçilir.
