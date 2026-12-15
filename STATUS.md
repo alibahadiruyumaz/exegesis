@@ -1,11 +1,11 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 15 Aralık 2026, Gün 10 (açık: yalnızca soru hazırlığı bitti; kabul 13 ve 56 henüz ele alınmadı). Sıradaki: Gün 10'un kalanı. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 15 Aralık 2026, Gün 10 (açık: soru hazırlığı ve dondurma bitti; ölçüm ve iyileştirme açık; kabul 13 ve 56 henüz ele alınmadı). Sıradaki: Gün 10'un kalanı. Ayrıntı, kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
 Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıktı; A ve B aynı altın setle yeniden ölçüldü. Ürünün varsayılan retriever'ı seçilmedi.
 
 ## Şu an
-- Gün 10 (15 Aralık, açık): beş soru (q046–q050, `day-10`) Ali'nin ham metin doğrulamasıyla `verified` yazıldı; altın set 50 soru (dev 30, test 20, cevaplanamaz 10), `gold_set_sha256` `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Dondurma, iyileştirme turu ve A/B/C yeniden ölçümü yapılmadı. Aşağıdaki eval sayıları ve raporlar eski sete (45 soru, `b63dcd93…`) aittir. Ayrıntı: `docs/handoff/day-10.md`.
+- Gün 10 (15 Aralık, açık): beş soru (q046–q050, `day-10`) Ali'nin ham metin doğrulamasıyla `verified` yazıldı; altın set 50 soru (dev 30, test 20, cevaplanamaz 10), `gold_set_sha256` `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Altın set donduruldu (tanım: `docs/eval/gold-set.md` "Dondurma", soru commit'i `6d675e6`); iyileştirme turu ve A/B/C yeniden ölçümü yapılmadı. Aşağıdaki eval sayıları ve raporlar eski sete (45 soru, `b63dcd93…`) aittir. Ayrıntı: `docs/handoff/day-10.md`.
 - Gün: 9 kapandı; anlat testi "FTS ve vektör farkı, RRF": geçti (14 Aralık, iki düzeltme turu ve ipucuyla). Altın set 45 soru (dev 27, test 18). RRF (`c08028e`), `TextSearch` (`628627b`), `HybridRetriever` (`b6d850c`), `eval --config hybrid` (`4d83c86`), soru bazlı JSON rapor (`75dfa66`), raporlar (`4d80e3d`) tamam. ADR-0002 `Accepted`. Kanıtlar ve mutasyonlar: `docs/handoff/day-09.md`.
 - Gün 8: kapandı (`docs/handoff/day-08.md`).
 - Repo: push'u Ali GitHub Desktop'tan yapar. CI (`gh run list`, 14 Aralık): #46 `213aba9`, #51 `0dd6a76`, #52 `4d80e3d` success. Güncel durum: `git status -sb`.

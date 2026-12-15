@@ -75,4 +75,16 @@ Beş soru eklendi; hepsi Ali'nin ham metin doğrulamasından sonra `verified`. S
 - q047 (6502 m.7), q049 (6698 m.14) ve q050 (4857 m.35) altın sette ilk kez kullanılan maddelerdir; karşı split'te aynı maddeyi bekleyen soru yoktur. Dev ile test'in aynı maddeyi paylaştığı tek yer hâlâ 6502 m.11'dir (q003/q028).
 - q050'nin referans cevabından, ek aile payı cümlesi anlam belirsizliği nedeniyle çıkarıldı.
 - q048, q014 ile aynı alandadır (kira); korpusta depozito ve kiraya veren/kiracı hükmü yoktur (üç kanunda `grep` 0).
-- Dosya SHA-256 (`gold_set_sha256` ile aynı yöntem, ham baytlar): `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Dondurma henüz yapılmadı.
+- Dosya SHA-256 (`gold_set_sha256` ile aynı yöntem, ham baytlar): `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`.
+
+## Dondurma
+`eval/gold_set.jsonl` dondurulmuş sayılır: 50 soru, SHA-256 `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3` (ham baytlar, `gold_set_sha256` ile aynı yöntem), commit `6d675e6`.
+
+Kurallar:
+- Yeni soru eklenmez.
+- Mevcut satırların `id`, `split`, `question`, `expected` ve `reference_answer` alanları değişmez.
+- Test seti Gün 16'ya kadar ölçülmez: "Ayar yalnızca dev sette yapılır; test seti Gün 16'ya kadar kullanılmaz." (`spec.md:69`).
+
+İstisna: hatalı bir satır bulunursa Ali onaylar; değişikliğin gerekçesi bu bölüme yazılır, yeni hash hesaplanır ve eski hash ile birlikte kayda geçer. Bu durumda dev'de yapılmış eval raporları eski hash'e ait olarak kalır.
+
+Bu kurallar kodla denetlenmiyor; hash'i hiçbir test kilitlemiyor.
