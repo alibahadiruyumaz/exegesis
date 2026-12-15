@@ -303,3 +303,38 @@ Teşhis betiği repoda değildir: `C:\dev\inceleme\diag_day09_hybrid.py` (SHA-25
 - Çok parçada geçen kökler (`bir`, `iş`, `kişisel`) FTS listesine konu dışı parçalar sokuyor olabilir. Bu kökler çıkarılarak ölçüm yapılmadı.
 - Soruların günlük dili ile kanunun dili farklı olabilir (kelime uyuşmazlığı). Beklenen madde metinleri bu gözle incelenmedi.
 - q009'daki `par` kökü büyük olasılıkla "para"dan gelir; q006'daki "Paramı" `para` verir. Öyleyse aynı kelimenin biçimleri eşleşmez.
+
+## Varsayılan retriever seçimi (ek, 15 Aralık 2026)
+Bu ek, "Hibrit arama sonucu" ekindeki "ürünün varsayılan retriever'ı seçilmedi" ifadesini günceller; çelişen yerde bu ek geçerlidir.
+
+### Karar kuralı
+- Recall@5 birincil, MRR@5 ikincil ölçüttür.
+- Bir fark ancak toplam Recall farkı en az 2 soru (≥0.083) ise VE MRR aynı yöne hareket ediyorsa anlamlıdır.
+- Beraberlikte basit olan seçilir. Karmaşıklık sırası B < C < A (B, atıf için doğal birimdir: parça ile madde bire bir eşleşir).
+- Kural yazıldığında Gün 9 (n=22) sonuçları biliniyordu.
+
+### Uygulama
+Dev, 24 ölçülen soru, `gold_set_sha256` `2c92…f0e3`. Raporlar: `f844e42` (A, B, C) ve doğrulama olarak `5cabf48` (geri alma sonrası B).
+
+| config | Recall@5 | MRR@5 |
+| --- | --- | --- |
+| A (`fixed`) | 0.8125 | 0.6181 |
+| B (`article`) | 0.8125 | 0.6333 |
+| C (`hybrid`) | 0.6458 | 0.4646 |
+
+- B – A: Recall farkı 0, beraberlik. Beraberlikte basit olan seçilir; B, A'dan basittir.
+- B – C: Recall farkı 4 soru, MRR aynı yönde. B anlamlı biçimde üstündür.
+- Karar: ürünün varsayılan retriever'ı B (`article`: madde bazlı parçalarda vektör araması).
+
+### Gözlem (kural değil)
+Kategori başına ortalama Recall@5 (A / B / C), kategoriler beklenen maddenin B'deki parça yapısından türetilmiştir:
+- uzun parça (n=1): 0.00 / 1.00 / 1.00
+- bölünmüş (n=8): 0.8125 / 0.5625 / 0.4375
+- normal (n=15): 0.8667 / 0.9333 / 0.7333
+
+B'nin bölünmüş maddelerdeki zayıflığı Gün 11 sonrası yeniden değerlendirilecek.
+
+### Sınırlama
+- Dev n=24; tek sorunun yönü sonucu belirler.
+- Test seti Gün 16'ya kadar ölçülmedi; karar geçicidir.
+- Gün 10'daki başlık denemesi reddedildi ve geri alındı (ADR-0006, "Gün 10 iyileştirme turu" eki).
