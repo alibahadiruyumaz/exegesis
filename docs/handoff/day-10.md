@@ -1,4 +1,4 @@
-# Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 ve anlat testi bekliyor)
+# Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 geçti; anlat testi bekliyor)
 
 Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm ve iyileştirme turunu kapsar.
 
@@ -17,12 +17,12 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm v
 
 ## Yapılmayanlar
 - İyileştirme turunda başlık dışında aday denenmedi (1500 karakter eşiği elendi; ADR-0006 "Kapanış").
-- Bekleyenler, kapanmış sayılmaz: kabul 13 (taze oturumda reviewer turu), anlat testi (Ali), K7 semgrep açık işi, push ve CI sonucu.
+- Bekleyenler, kapanmış sayılmaz: anlat testi (Ali), K7 semgrep açık işi.
 - Test sorusu ölçülmedi (Gün 16'ya kadar).
 
 ## Sıradaki
 - (b) A/B/C dev yeniden ölçümü ve (c) iyileştirme turu: yapıldı ("Yapılan" bölümü).
-- (d) Kabul 56: geçti. Kabul 13: bekliyor (yeni oturumda reviewer turu, `ebdccad..HEAD`).
+- (d) Kabul 56: geçti. Kabul 13: geçti ("Kabul 13: Gün 10 turu" bölümü).
 - (e) Anlat testi "Dev sete aşırı uyum nedir": Ali kendi cümleleriyle yapacak, hazır cevap yok.
 - Karar (Ali, 15 Aralık): gold_set.jsonl SHA-256 kilidi birim testi Gün 11'in ilk işi (aşağıdaki maddeye bak).
 - Gün 11 ilk iş: `eval/gold_set.jsonl` SHA-256 kilidi birim testi (hash `2c92…f0e3`). Sıra: önce `spec.md:69`'a tek satır (altın set hash'i testle kilitlidir), sonra test; `AGENTS.md:16` spec kapsamı dışında iş eklemeyi yasaklar. Satır sonu kontrolü (15 Aralık): `.gitattributes` yok; `git ls-files --eol eval/gold_set.jsonl` → `i/lf w/lf attr/`; `core.autocrlf=true`. Yeni bir checkout dosyayı CRLF yapabilir ve hash'i değiştirir; testin bunu nasıl ele alacağı Gün 11'de seçilir.
@@ -103,3 +103,39 @@ Kopyalanmadı (yalnızca scratchpad): `day10_hash_compare.py` (`40CF6BC2CC82237F
 Yeni sorular, recall/rr: A q046 1.00/0.50, q047 1.00/0.50; B q046 1.00/0.50, q047 1.00/1.00; C q046 1.00/0.50, q047 1.00/1.00.
 
 Sınır: "Gün 9" sütunu betiğe elle yazılmış değerlerdir (`STATUS.md` "Son eval sayıları"); betik Gün 9 rapor dosyalarını (`*-0dd6a76.json`) okumaz. Karşılaştırma dört ondalığa yuvarlanmış değerlerle yapılır.
+
+## Kararlar (Ali, 15 Aralık)
+- Q1, ADR-0006:161 başlık listesi ön koşulu: Ali, başlık listesini ingest'ten önce kontrol ettiğini onayladı. Kayıt geriye dönüktür; ingest anında yazılmış belge yok.
+- Q2, `spec.md` FR-3 ve FR-8 metin değişikliği (`4d83c86`): Ali geriye dönük onayladı.
+- Q3, Karpathy kuralları gözlemi (Gün 5–9): Ali çakışma görmedi; madde kapandı, kurallar kalıyor.
+
+## Kabul 13: Gün 10 turu
+Taze oturumda (`d7e250da-b361-4e74-b607-96c4b5eb933c`) salt okunur `reviewer` alt ajanı, `ebdccad..17f304c`. Kritik/yüksek 0; orta 4; düşük 4. Sınırlama: reviewer repodaki handoff notlarını okudu, diff'in 3119–3120. satırları okunmadı, komut çalıştırmadı. Doğrulanamayanlar (`make check`, mutasyonlar, `uv.lock`) belgelerin beyanı olarak kaldı. CI #55 (`17f304c`) success: işler `security`, `integration`, `check` success.
+
+### Bulgu eşleşmesi
+Tur 1 (`ebdccad..d06bdbe`, ilk reviewer turu, aynı oturumdan; 9 bulgu; kaynak: turun çıktısı, Ali mentora yapıştırdı):
+
+| bulgu | karar |
+|---|---|
+| 1 (yüksek) STATUS.md ve day-10.md HEAD ile çelişiyor | Kapanış güncellemeleri (`87ec17a` ve bu kapanış) |
+| 2 (orta) ADR-0006 ön kayıtlı ölçüt eksik parçaları (24 soruluk delta, q005/q016/q030, cevaplanamaz 6 "sonra") | `958ba54` (`docs/eval/day-10-baslik-denemesi.md`) |
+| 3 (orta) Kategori teşhisi yeniden üretilemiyor | Betikler `C:\dev\inceleme\` altına, SHA-256 bu belgede (`87ec17a`) |
+| 4 (orta) Kanıtlar repo dışı veya kayıtsız (chunk_set_hash, mutasyon, CI) | `chunk_set_hash` kaydı bu belgede (`87ec17a`); mutasyon çıktıları kayıtlı sınır; CI #55 bu kapanışta |
+| 5 (düşük) ADR-0006:194 yanlış satır göndermesi | `cdf3ba5` |
+| 6 (düşük) `test_retrieval_eval.py` kimlik testi | Gün 11 grubu |
+| 7 (düşük) `cli.py:229` `ValueError` | Gün 11 grubu |
+| 8 (düşük) `revert:` türü AGENTS.md dışı ve spec FR-3 onayı | `bc315c2` ve Q2 (geriye dönük onay) |
+| 9 (düşük) Hash kilidi testi yok | Gün 11 ilk iş |
+
+Tur 2 (`ebdccad..17f304c`, taze oturum; 8 bulgu):
+
+| bulgu | karar |
+|---|---|
+| 1 (orta) `docs/audit/week-02.md` satır atıfları | Düzeltildi: `489ed25` |
+| 2 (orta) ADR-0006:161 başlık listesi ön koşulu | Ali geriye dönük onayladı (Q1); ingest anında belge yok |
+| 3 (orta) `spec.md` FR-3/FR-8 | Ali geriye dönük onayladı (Q2); izlenebilirlik hücreleri `b541d46` |
+| 4 (orta) `test_retrieval_eval.py:80-81` kimlik | Gün 11 grubu |
+| 5 (düşük) `chunker.py:11` eski yorum | Gün 11 grubu |
+| 6 (düşük) ortak-22 elle yazılmış Gün 9 değerleri | Kayıtlı sınır ("Kabul 56" bölümü "Sınır") |
+| 7 (düşük) "sonra" kaydında commit alanı yok | Kayıtlı sınır (`docs/eval/day-10-baslik-denemesi.md`) |
+| 8 (düşük) `cli.py:229` `ValueError` | Gün 11 grubu; bundan önce kayıtlı sınır (`STATUS.md` "Bilinen sorunlar") |
