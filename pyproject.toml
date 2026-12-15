@@ -104,6 +104,8 @@ forbidden_modules = [
     "torch",
     "transformers",
     "huggingface_hub",
+    "anthropic",
+    "openai",
 ]
 
 [tool.pytest.ini_options]
