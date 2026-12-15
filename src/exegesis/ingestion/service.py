@@ -6,7 +6,7 @@ from dataclasses import dataclass
 from enum import StrEnum
 from pathlib import Path
 
-from exegesis.ingestion.chunker import CHUNK_CHAR_LIMIT, chunk_law, chunk_set_hash
+from exegesis.ingestion.chunker import CHUNK_CHAR_LIMIT, chunk_law, chunk_set_hash, embedding_text
 from exegesis.ingestion.fixed_chunker import (
     FIXED_CHUNK_OVERLAP,
     FIXED_CHUNK_SIZE,
@@ -156,10 +156,11 @@ def ingest_article_embeddings(
 
     The chunks must already be stored (``ingest_law`` writes them), with the same
     ``chunk_char_limit``; the text is read and chunked here again to get them. The
-    input of the embedder is the chunk text alone. They are embedded again when the
-    chunk set, model or revision differs from the record, or a chunk has no
-    embedding. Only then is the embedder called, once, and before the store is
-    written: an ``EmbeddingError`` leaves the store as it was.
+    input of the embedder is the article heading (if any), a newline and the chunk
+    text (``embedding_text``, ADR-0006 Day 10 addendum). They are embedded again when
+    the chunk set (which includes the heading), model or revision differs from the
+    record, or a chunk has no embedding. Only then is the embedder called, once, and
+    before the store is written: an ``EmbeddingError`` leaves the store as it was.
     """
     text = read_verified_text(source, raw_dir)
     articles = parse_articles(
@@ -175,7 +176,7 @@ def ingest_article_embeddings(
     if store.stored_embedding_state(source.kanun_no) == state:
         status = IngestStatus.SKIPPED
     else:
-        vectors = _embed_texts([chunk.metin for chunk in chunks], embedder)
+        vectors = _embed_texts([embedding_text(chunk) for chunk in chunks], embedder)
         embedded = [
             EmbeddedArticleChunk(chunk, vector)
             for chunk, vector in zip(chunks, vectors, strict=True)

@@ -36,14 +36,24 @@ class _Draft:
     bolum: str | None
     first_line: str
     lines: list[str] = field(default_factory=list)
+    baslik: str | None = None
 
-    def drop_heading(self) -> None:
-        """Remove the next article's heading if it was collected here."""
-        if not self.lines:
-            return
-        last = self.lines[-1]
-        if len(last) <= _MAX_HEADING_LENGTH and not _SENTENCE_END.search(last):
-            self.lines.pop()
+    def drop_heading(self) -> str | None:
+        """Remove the next article's heading if it was collected here, and return it."""
+        if self.lines and _is_heading(self.lines[-1]):
+            return self.lines.pop()
+        return None
+
+
+def _is_heading(line: str) -> bool:
+    return len(line) <= _MAX_HEADING_LENGTH and not _SENTENCE_END.search(line)
+
+
+def _clean_heading(line: str | None) -> str | None:
+    """Drop the footnote number that sticks to the end of a printed heading."""
+    if line is None:
+        return None
+    return re.sub(r"\d+$", "", line).rstrip() or None
 
 
 @dataclass
@@ -88,6 +98,7 @@ def parse_articles(
                 paragraphs=paragraphs,
                 resmi_gazete_tarihi=resmi_gazete_tarihi,
                 metin_hash=text_hash("\n".join(paragraphs)),
+                baslik=draft.baslik,
             )
         )
     logger.info("parsed %d articles of law %d", len(articles), kanun_no)
@@ -110,6 +121,9 @@ def _collect_drafts(lines: list[str]) -> list[_Draft]:
     sections = _Sections()
     open_draft: _Draft | None = None
     pending_section: tuple[str, str] | None = None
+    # Last line seen after a section heading, before the first article of it. Lines
+    # before the first section heading are the preamble (title, dates), not headings.
+    opening_line: str | None = None
 
     for line in lines:
         if pending_section:
@@ -119,13 +133,16 @@ def _collect_drafts(lines: list[str]) -> list[_Draft]:
         elif section := _SECTION.match(line):
             pending_section = (section["level"], line)
             open_draft = None
+            opening_line = None
         elif label := _LABEL.match(line):
-            if open_draft:
-                open_draft.drop_heading()
-            open_draft = _Draft(_article_key(label), sections.current(), label["body"])
+            heading = _clean_heading(open_draft.drop_heading() if open_draft else opening_line)
+            open_draft = _Draft(_article_key(label), sections.current(), label["body"], [], heading)
             drafts.append(open_draft)
+            opening_line = None
         elif open_draft:
             open_draft.lines.append(line)
+        elif sections.current() and _is_heading(line):
+            opening_line = line
     return drafts
 
 
