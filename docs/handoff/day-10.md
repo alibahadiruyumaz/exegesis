@@ -12,7 +12,7 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm v
 - A/B/C, 50 soruluk setin dev kısmında (24 ölçülen, 6 cevaplanamaz) yeniden ölçüldü (`efdff2f`, raporlar `f844e42`): A Recall@5 0.8125, MRR@5 0.6181; B 0.8125, 0.6333; C 0.6458, 0.4646.
 - İyileştirme turu: başlığın gömme girdisine eklenmesi denendi (`84464e8`), ön kayıtlı geri alma kuralı tetiklendiği için reddedildi ve geri alındı (`ecc5307`); geri alma sonrası B raporu 24 soruda birebir aynı (`5cabf48`). Başka aday denenmedi. Ayrıntı: ADR-0006.
 - Ürünün varsayılan retriever'ı B (`article`), ADR-0002 "Varsayılan retriever seçimi" eki.
-- Kabul 56 geçti (`docs/audit/week-02.md`); kabul 11 Kısmi: semgrep (K7) dört koşuda çıkış 2 verdi, pip-audit temiz.
+- Kabul 56 geçti (`docs/audit/week-02.md`); kabul 11 Geçti (CI #55: semgrep ve pip-audit success); yerel semgrep (K7) Windows'ta dört koşuda çıkış 2 verdi, açık iş; pip-audit temiz.
 - İlk reviewer turu (aynı oturumdan başlatıldı, `ebdccad..d06bdbe`): 9 bulgu; düzeltmeler `958ba54`, `cdf3ba5`, `bc315c2`, `87ec17a`, `6c06f93`, `a9bb873`; bulgu 6 ve 7 STATUS "Bilinen sorunlar"da; bulgu 8 ve 9 için kararlar kayıtlı; kabul 13 için sayılmaz (taze oturum turu bekliyor).
 
 ## Yapılmayanlar
