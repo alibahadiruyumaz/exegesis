@@ -86,3 +86,16 @@ Kopyalanmadı (yalnızca scratchpad): `day10_hash_compare.py` (`40CF6BC2CC82237F
 | 6698 | `ecf32819c1ce605f13ffc863cfc142e367e9ec5ccc5430c9a69ca032a7895156` | `ecf32819c1ce605f13ffc863cfc142e367e9ec5ccc5430c9a69ca032a7895156` |
 
 2. `ecc5307` article raporu ile `efdff2f` article raporunun karşılaştırması (`day10_same_report.py`, 15 Aralık'ta yeniden koşuldu, yalnız iki JSON'u okur): `config`, `split`, `k`, `retriever`, `embedding_model`, `embedding_revision`, `gold_set_sha256`, `measured_count`, `unanswerable_count`, `draft_count`, `recall_at_5`, `mrr_at_5` alanlarının hepsi AYNI; 24 soruda `retrieved` listesi farklı olan: 0; soru kaydı (recall, rr, retrieved) farklı olan: 0. Raporlar: `eval/reports/article-dev-20261215T083120Z-efdff2f.json` ve `eval/reports/article-dev-20261215T091640Z-ecc5307.json`.
+
+## Kabul 56: ortak 22 soru karşılaştırması
+`day10_common22.py` (SHA-256 `2204613729902CA02D5A1853722A801E621A52D61C7FD5582327221D4267902B`, repo dışı `C:\dev\inceleme\`) 15 Aralık 2026'da `python -I` ile repo kökünde koşuldu, çıkış 0. Betik yalnızca `eval/gold_set.jsonl` ve `eval/reports/{fixed,article,hybrid}-dev-*-efdff2f.json` dosyalarını okur; dosya yazmaz, veritabanına ve modele bağlanmaz. Ortak sorular: split `dev`, cevaplanabilir, `verified`, `batch` ≠ `day-10` (22 soru). Raporlar: `gold_set_sha256` `2c92…f0e3`, `dirty: false`.
+
+| config | Recall@5 (22) | Gün 9 | MRR@5 (22) | Gün 9 | eşleşti |
+| --- | --- | --- | --- | --- | --- |
+| A (`fixed`) | 0.7955 | 0.7955 | 0.6288 | 0.6288 | True |
+| B (`article`) | 0.7955 | 0.7955 | 0.6227 | 0.6227 | True |
+| C (`hybrid`) | 0.6136 | 0.6136 | 0.4386 | 0.4386 | True |
+
+Yeni sorular, recall/rr: A q046 1.00/0.50, q047 1.00/0.50; B q046 1.00/0.50, q047 1.00/1.00; C q046 1.00/0.50, q047 1.00/1.00.
+
+Sınır: "Gün 9" sütunu betiğe elle yazılmış değerlerdir (`STATUS.md` "Son eval sayıları"); betik Gün 9 rapor dosyalarını (`*-0dd6a76.json`) okumaz. Karşılaştırma dört ondalığa yuvarlanmış değerlerle yapılır.
