@@ -18,7 +18,7 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 - Test geçmiyorsa hatayı bastırma (`except: pass`, test silme, assert gevşetme yok). Kök nedeni bul.
 - Yeni bağımlılık eklemeden önce paketin gerçekten var olduğunu ve neden gerektiğini doğrula, Ali'ye sor.
 - Mimari kararları `docs/adr/` altında ADR olarak kaydet (durum alanıyla: Proposed / Accepted / Superseded).
-- Commit mesajı anlamlı olsun (Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`). Tek commit tek amaç.
+- Commit mesajı anlamlı olsun (Conventional Commits: `feat:`, `fix:`, `test:`, `docs:`, `chore:`, `revert:`). Tek commit tek amaç.
 - Ali açıklamayı anlamadıysa kodu ilerletme, önce açıkla.
 
 ## Kod kuralları
