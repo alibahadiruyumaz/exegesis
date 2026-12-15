@@ -1,0 +1,65 @@
+# Hafta 2 denetimi: kritik maddeler (TASLAK)
+
+Tarih: 15 Aralık 2026 (Gün 10)
+Denetlenen HEAD: `28d3fa5` (çalışma ağacı temiz). `origin/main`: `efdff2f`; push edilmemiş 13 commit. Bu HEAD için kayıtlı CI koşusu yok; son kayıtlı CI `STATUS.md`'deki #52 (`4d80e3d`, 14 Aralık).
+
+Kaynak: `docs/audit/week-01.md` (16 kritik madde, aynı K1–K10 komutları). Kanıtı olmayan madde Geçti sayılmaz.
+
+## (a) 16 kritik madde
+
+| No | Madde (kısa) | Hafta 1 | Hafta 2 | Kanıt |
+|---|---|---|---|---|
+| 1 | Git geçmişinde secret yok | Geçti | Geçti | K2: 152 commit tarandı, "no leaks found", exit 0 |
+| 2 | `.env` ignore'da, git'te yok | Geçti | Geçti | K3: `.gitignore:2`, `:3` eşleşti; `!! .env`; takipte yalnızca `.env.example` |
+| 3 | Paket kaydı doğrulaması | Kısmi; Gün 13 | Kısmi; Gün 13 | Komut yok. Not: Hafta 1'den sonra `embedding` grubu (sentence-transformers, transformers, torch) eklendi; kayıt doğrulaması Gün 13'te |
+| 4 | Domain birim testleri CI'da | Geçti | Geçti (yerel) | K4: 477 passed, 134 deselected, kapsama %90,01; K6: 122 passed. Bu HEAD'in CI'ı kayıtlı değil |
+| 5 | Linter ve tip denetimi yeşil | Geçti | Geçti (yerel) | K4: ruff, format (123 dosya), mypy (29 dosya), "Contracts: 2 kept, 0 broken" |
+| 6 | Test edilebilir spec | Geçti | Geçti | K9: `spec.md` takipte, FR-1..FR-10 (`spec.md:26-35`) |
+| 7 | AGENTS.md / CLAUDE.md | Geçti | Geçti | K9: ikisi `git ls-files` çıktısında |
+| 8 | Log maskeleme | Bekliyor (Gün 12) | Bekliyor (Gün 12) | Bu hafta yeniden aranmadı; K6 yeşil |
+| 9 | Stack trace/dosya yolu yok | Bekliyor (Gün 12) | Bekliyor (Gün 12) | Bu hafta yeniden aranmadı; `src/exegesis/cli.py:229` açık notu `day-10.md:26` |
+| 10 | README | Kısmi; Gün 19 | Kısmi; Gün 19 | K9: `README.md` takipte; içeriği bu hafta okunmadı |
+| 11 | SAST ve bağımlılık taraması | Geçti | Kısmi | K8 temiz; K7 semgrep çalışmadı (çıkış 2); K7 Geçti sayılmaz |
+| 33 | Parametreli SQL | Geçti | Geçti | K5: 17 satır, hepsi `infrastructure/postgres.py`; SQL metinleri modül sabiti, değerler ayrı demet; tek dinamik kuruluş `postgres.py:195` vektör literali (`float()`); f-string ve `.format(` yok |
+| 34 | XSS | Bekliyor (Gün 14) | Bekliyor (Gün 14) | Web arayüzü yok |
+| 35 | IDOR | Uygulanamaz | Uygulanamaz | K10: `spec.md:93` |
+| 53 | Prompt injection | Bekliyor (Gün 13) | Bekliyor (Gün 13) | LLM çağrısı yok |
+| 54 | Agent max_steps | Uygulanamaz | Uygulanamaz | K10: `spec.md:93` |
+
+Dağılım: 7 Geçti (1, 2, 4, 5, 6, 7, 33), 3 Kısmi (3, 10, 11), 4 Bekliyor (8, 9, 34, 53), 2 Uygulanamaz (35, 54).
+
+## Bugün çalıştırılan komutlar
+
+| # | Komut | Özet | Exit |
+|---|---|---|---|
+| K1 | `git rev-parse --short HEAD`; `git status --short` | `28d3fa5`; durum boş | 0 |
+| K2 | `gitleaks git -v --redact --no-banner .` | `8.30.1`; "152 commits scanned", "no leaks found" | 0 |
+| K3 | `git check-ignore -v .env .env.local`; `git status --short --ignored -- .env`; `git ls-files -- '.env*'` | `.gitignore:2:.env`, `.gitignore:3:.env.*`; `!! .env`; `.env.example` | 0 |
+| K4 | `make check` | ruff, format 123 dosya, mypy 29 dosya, "Contracts: 2 kept, 0 broken", 477 passed, 134 deselected, kapsama %90,01 | 0 |
+| K5 | `git grep -n "execute" -- src` | 17 satır, hepsi `infrastructure/postgres.py` | 0 |
+| K6 | `uv run --env-file .env make test-integration` | "122 passed, 489 deselected"; sonrasında salt okunur SELECT (`exegesis`): laws 3, chunks 624, chunks_fixed 356 (beklenenle aynı) | 0 |
+| K7 | `uv run --project tools/security --no-sync semgrep scan --config p/python --error --metrics off src tests` | KIRMIZI: "semgrep-core rule validation failed (SemgrepError)", "Failed to obtain target files from semgrep-core" | 2 |
+| K8 | `uv export --locked --no-default-groups --group dev --no-emit-project --format requirements-txt -o <scratchpad>/audit-requirements.txt`; `uv run --project tools/security --no-sync pip-audit -r <scratchpad>/audit-requirements.txt --disable-pip` | 40 paket satırı; "No known vulnerabilities found" | 0, 0 |
+| K9 | `git ls-files -- spec.md AGENTS.md CLAUDE.md README.md`; `grep -n "FR-[0-9]* " spec.md` | dört dosya takipte; FR-1..FR-10 | 0 |
+| K10 | `grep -n "Uygulanamaz" spec.md` | `spec.md:93` | 0 |
+
+K7 ham çıktı:
+
+```
+RPC subprocess failed: semgrep-core exited with code 1.
+semgrep-core rule validation failed (SemgrepError)
+RPC subprocess failed: semgrep-core exited with code 1.
+RPC subprocess failed: semgrep-core exited with code 1.
+[ERROR] Failed to obtain target files from semgrep-core
+```
+
+K7 ikinci koşu (aynı komut, `--metrics off`): aynı 5 satır, exit 2. `semgrep --version` (`tools/security`): `1.187.0`. Hafta 1 K7 kaydı (`week-01.md:22,43`) semgrep sürümünü yazmaz; yalnızca "Ran 151 rules on 18 files: 0 findings", exit 0 ve `p/python` sürümlenmediği notu var.
+
+## (b) Kabul 19, 28, 56, 13
+
+| Kabul | Durum | Kanıt (dosya:satır) | Not |
+|---|---|---|---|
+| 19 | Kısmi (değişmedi) | İzlenebilirlik tablosu `spec.md:96-108`; FR-1, FR-2, FR-3, FR-8, FR-10 satırları dolu (`spec.md:99-101,106,108`); FR-4–FR-7 ve FR-9 boş (`spec.md:102-105,107`, kod henüz yok) | Satırlardaki dosya adlarının varlığı bu turda kontrol edilmedi |
+| 28 | Geçti | `docs/adr/0001-madde-bazli-parcalama.md:3`, `docs/adr/0002-hibrit-arama-ve-embedding-modeli.md:3`, `docs/adr/0006-katmanlar-ve-depo-arayuzu.md:3`: üçünde `Durum: Accepted` | ADR-0003, -0004, -0005 dosyaları yok; `spec.md:113-115` ve `ROADMAP.md:35,44` bunları planlı olarak anar (Gün 11, Gün 16); alan adı `Durum`, ölçüt metni `Status` diyor |
+| 56 | Geçti | Gün 9: `eval/reports/{fixed,article,hybrid}-dev-20261214T…-0dd6a76.{json,md}` (`4d80e3d`), sayılar `STATUS.md:47`. Gün 10: `f844e42` (`efdff2f` raporları: `fixed-dev-20261215T082959Z`, `article-dev-20261215T083120Z`, `hybrid-dev-20261215T083211Z`), `59225d7` (`84464e8` raporları), `5cabf48` (`article-dev-20261215T091640Z-ecc5307`). Atıflar: `docs/adr/0002-hibrit-arama-ve-embedding-modeli.md:317`, `docs/adr/0006-katmanlar-ve-depo-arayuzu.md:165,192`. Geri alma doğrulaması: `docs/handoff/day-10.md:79-88` (24 soruda `retrieved` farkı 0) | Common-22 kaydı: `docs/handoff/day-10.md:59-64` yalnızca `day10_common22.py` betiğini ve SHA-256'sını (`2204…902B`) kaydeder; betik repo dışında (`C:\dev\inceleme\`). Betik çıktısı (15 Aralık, `python -I`, yalnızca `eval/gold_set.jsonl` ve `eval/reports/*-efdff2f.json` okur): ortak 22 dev sorusunda A, B, C'nin Recall@5 ve MRR@5 değerleri Gün 9 sayılarıyla birebir aynı; ayrıntı `day-10.md` "Kabul 56: ortak 22 soru karşılaştırması". Betik repo dışında olduğundan yeniden üretim betik kopyasına bağlıdır. Test split ölçülmedi |
+| 13 | Bekliyor (taze oturumda reviewer turu) | Emsal: Gün 5 kaydı `docs/handoff/day-05.md:45`; Gün 8 turu `63fbb6f..ebdccad` (`STATUS.md` kabul satırı). Yeni tur: `ebdccad..HEAD` aralığı | Geçti yazılmaz; yeni oturumda `reviewer` ajanı çalıştırılır ve ardından güncellenir |
