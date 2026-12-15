@@ -42,10 +42,11 @@ def item(
     *expected: tuple[int, str],
     split: Split = Split.DEV,
     status: Status = Status.VERIFIED,
+    id: str = "q001",
 ) -> GoldItem:
     verified = status is Status.VERIFIED
     return GoldItem(
-        id="q001",
+        id=id,
         question=question,
         split=split,
         answerable=bool(expected),
@@ -62,7 +63,7 @@ def item(
 
 
 def test_averages_the_metrics_over_questions() -> None:
-    items = [item("first", A), item("second", A, B)]
+    items = [item("first", A), item("second", A, B, id="q002")]
     # first: recall 1, rank 1. second: recall 1/2, rank 1/2.
     retriever = FakeRetriever({"first": [A], "second": [OTHER, B]})
 
@@ -78,7 +79,7 @@ def test_averages_the_metrics_over_questions() -> None:
         draft_count=0,
         questions=(
             QuestionResult("q001", 1.0, 1.0, ((A,),)),
-            QuestionResult("q001", 0.5, 0.5, ((OTHER,), (B,))),
+            QuestionResult("q002", 0.5, 0.5, ((OTHER,), (B,))),
         ),
     )
 
