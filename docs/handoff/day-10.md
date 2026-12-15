@@ -1,4 +1,4 @@
-# Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 geçti; anlat testi bekliyor)
+# Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 ve anlat testi geçti)
 
 Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm ve iyileştirme turunu kapsar.
 
@@ -17,13 +17,13 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm v
 
 ## Yapılmayanlar
 - İyileştirme turunda başlık dışında aday denenmedi (1500 karakter eşiği elendi; ADR-0006 "Kapanış").
-- Bekleyenler, kapanmış sayılmaz: anlat testi (Ali), K7 semgrep açık işi.
+- Bekleyenler, kapanmış sayılmaz: K7 semgrep açık işi.
 - Test sorusu ölçülmedi (Gün 16'ya kadar).
 
 ## Sıradaki
 - (b) A/B/C dev yeniden ölçümü ve (c) iyileştirme turu: yapıldı ("Yapılan" bölümü).
 - (d) Kabul 56: geçti. Kabul 13: geçti ("Kabul 13: Gün 10 turu" bölümü).
-- (e) Anlat testi "Dev sete aşırı uyum nedir": Ali kendi cümleleriyle yapacak, hazır cevap yok.
+- (e) Anlat testi "Dev sete aşırı uyum nedir": geçti (15 Aralık, Ali kendi cümleleriyle, birden fazla düzeltme turu ve ipucuyla); cevap metni repoya yazılmadı.
 - Karar (Ali, 15 Aralık): gold_set.jsonl SHA-256 kilidi birim testi Gün 11'in ilk işi (aşağıdaki maddeye bak).
 - Gün 11 ilk iş: `eval/gold_set.jsonl` SHA-256 kilidi birim testi (hash `2c92…f0e3`). Sıra: önce `spec.md:69`'a tek satır (altın set hash'i testle kilitlidir), sonra test; `AGENTS.md:16` spec kapsamı dışında iş eklemeyi yasaklar. Satır sonu kontrolü (15 Aralık): `.gitattributes` yok; `git ls-files --eol eval/gold_set.jsonl` → `i/lf w/lf attr/`; `core.autocrlf=true`. Yeni bir checkout dosyayı CRLF yapabilir ve hash'i değiştirir; testin bunu nasıl ele alacağı Gün 11'de seçilir.
 - `tests/unit/test_retrieval_eval.py:80-81`: iki ayrı soru da `id="q001"` taşıyor (yardımcı `item()` `:48` kimliği sabitliyor); test `QuestionResult.id` eşlemesini ayırt etmiyor. Mutasyonla doğrulanmadı.
