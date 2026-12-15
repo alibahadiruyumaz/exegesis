@@ -148,6 +148,9 @@ def _eval_command(
         if not url:
             logger.error("error: %s is not set", DATABASE_URL_VARIABLE)
             return EXIT_USAGE_ERROR
+    elif args.config == CONFIG_HYBRID and text_search is None:
+        logger.error("error: the hybrid config needs a text search")
+        return EXIT_USAGE_ERROR
 
     try:
         _evaluate(url, args.config, args.gold_set, args.out_dir, embedder, search, text_search)

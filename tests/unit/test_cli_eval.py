@@ -177,6 +177,21 @@ def test_report_lists_the_dev_questions_and_no_test_question(
     assert all("q003" not in path.read_text(encoding="utf-8") for path in reports(out_dir))
 
 
+def test_hybrid_config_without_text_search_exits_2(
+    tmp_path: Path,
+    gold_set: Path,
+    search: FakeChunkSearch,
+    caplog: pytest.LogCaptureFixture,
+) -> None:
+    out_dir = tmp_path / "reports"
+
+    code = run_eval(gold_set, out_dir, search, config="hybrid")
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert reports(out_dir) == []
+    assert "the hybrid config needs a text search" in caplog.text
+
+
 def test_does_not_connect_when_a_search_is_given(
     tmp_path: Path, monkeypatch: pytest.MonkeyPatch, gold_set: Path, search: FakeChunkSearch
 ) -> None:
