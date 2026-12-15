@@ -191,7 +191,7 @@ Cevaplanamaz 6 (getirilen maddeler, ret doğruluğu değil): ilk 5 madde listesi
 
 Geri alma doğrulaması: `ingest --embed-articles` sonrası `laws.chunk_set_hash` 3/3 kanunda başlık öncesi değerlere döndü. Geri alma sonrası `article` raporu (`article-dev-20261215T091640Z-ecc5307.{json,md}`, `5cabf48`) başlık öncesi rapor (`article-dev-20261215T083120Z-efdff2f.json`) ile 24 soruda birebir aynı (Recall@5, MRR@5 ve her sorunun `retrieved` listesi).
 
-Kapanış: Gün 10 iyileştirme turunda başka aday denenmedi. 1500 karakter eşiği elendi (yukarıda). C'ye özgü stopword/kökleme ADR-0002:267 ile yasaktır, yeni ADR ister. Aynı 24 dev sorusunda ikinci bir tur dev sete aşırı uyum riskini artırır.
+Kapanış: Gün 10 iyileştirme turunda başka aday denenmedi. 1500 karakter eşiği elendi (yukarıda). C'ye özgü stopword/özel sözlük ADR-0002:243 ile yasaktır; C'nin sabitleri (`rrf_k`, derinlik, `ts_rank_cd`, ağırlık, OR) ADR-0002:267'ye göre değişmez. Aynı 24 dev sorusunda ikinci bir tur dev sete aşırı uyum riskini artırır.
 
 Sınırlama:
 - Kabul ölçütleri B'nin mevcut sayıları bilinerek yazılmıştı (ölçüt eşikleri B'nin ölçülmüş değerleridir).
