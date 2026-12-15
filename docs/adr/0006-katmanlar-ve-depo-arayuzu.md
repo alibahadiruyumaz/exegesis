@@ -127,8 +127,8 @@ Bu ek, yukarıda Gün 8'e bırakılan konuları ve eskiyen ifadeleri günceller;
 - 1500 karakteri aşan 10 parça var (tek fıkra uzun; 4857: 3, 6502: 5, 6698: 2; en uzun 6502 md. 3 fıkra 1, 3043 karakter). Fıkra altında bölme yok; Gün 8'de değerlendirilecek.
 - Açık konu (Gün 7, karara bağlandı): sabit boy (A) ve madde bazlı (B/C) parçalar aynı tabloda tutulacaksa `chunks.parcalama` sütunu (`'madde'`, `'sabit'`), sabit parçada `madde_no`/`fikra_no` NULL ve `sira` sütunu, stratejiye göre kısmi tekillik indeksleri, atlama durumunun `(kanun_no, parcalama)` anahtarına taşınması gerekir. Bu bir şema göçüdür; alternatifi ayrı `chunks_fixed` tablosu. Karar verildi: ayrı `chunks_fixed` tablosu (bkz. "Sabit parçaların depolanması ve başlık konusu").
 
-### Gün 10 iyileştirme turu: başlığın gömme girdisine eklenmesi (ek, 15 Aralık 2026, Proposed)
-Bu ek, "Madde gömmeleri ve B ölçümü" ekindeki ertelenen başlık konusunu Gün 10'da ele alır. Durum: önerilen tasarım; kod ve ölçüm henüz yok. Ölçümden sonra sonuç bu ekin altına yazılır.
+### Gün 10 iyileştirme turu: başlığın gömme girdisine eklenmesi (ek, 15 Aralık 2026, Reddedildi)
+Bu ek, "Madde gömmeleri ve B ölçümü" ekindeki ertelenen başlık konusunu Gün 10'da ele alır. Durum: reddedildi, geri alındı (`84464e8` → `ecc5307`). Tasarım ve ön kayıtlı kabul ölçütü aşağıda olduğu gibi bırakıldı; ölçüm sonucu en sonda "Sonuç" başlığıyla yazılıdır.
 
 **Aday ve gerekçe.** Aday, teşhisten önce bu ADR'de kayıtlıydı (yukarıdaki ek, "Başlık" maddesi: "Ne zaman: Gün 10 iyileştirme turu, yalnızca dev sette"). Teşhis adayı seçmedi, yalnızca elenecek olanı gösterdi. Genel gerekçe: bölünen maddelerde madde başlığı parça metninde yoktur (`parser.py` `drop_heading`), konu bilgisi gömmeye girmez. Kural tüm parçalara aynı uygulanır; bölünmüş, uzun ve normal ayrımı yoktur. Elenen aday: 1500 karakter eşiği. Beklenen maddesi 1500 karakterden uzun bir parçada olan tek dev sorusu q008'dir ve B bu soruda zaten Recall 1.00 almıştır; ölçülecek bir şey yoktur, eşik değişmez.
 
@@ -161,3 +161,40 @@ Sınırlar:
 **Risk.** Başlık sezgisi (en çok 120 karakter, cümle sonu noktalaması yok; ADR-0001) hatalı bir satırı başlık sayabilir. Bu yüzden ayrıştırılan başlıkların listesi (kanun_no, madde_no, baslik) yeniden gömmeden önce Ali tarafından gözle doğrulanır; doğrulanmadan `ingest --embed-articles` çalıştırılmaz.
 
 **q028 / q003 notu.** Dev sorusu q028 ve test sorusu q003 aynı maddeyi (6502 md. 11) bekler. Başlık değişikliği bütün madde gömmelerini yeniden hesaplar; q003'ün retrieval'ı da dolaylı etkilenir. Test split'i Gün 16'ya kadar ölçülmez (`spec.md:69`), bu yüzden etki bu turda gözlenmez ve karara girmez.
+
+**Sonuç (15 Aralık 2026): reddedildi, geri alındı.** Değişiklik `84464e8` ile uygulandı, ölçüldü ve ön kayıtlı geri alma kuralı tetiklendiği için `ecc5307` ile geri alındı. Ölçüm: commit `84464e8`, `dirty: false`, `gold_set_sha256` `2c92…f0e3`, dev, k=5, 24 ölçülen, 6 cevaplanamaz, 0 taslak. Raporlar: `eval/reports/{fixed,article,hybrid}-dev-<zaman>-84464e8.{json,md}` (`59225d7`).
+
+B (`article`), dev, önce → sonra:
+
+| ölçüt | önce | sonra |
+| --- | --- | --- |
+| Recall@5 | 0.8125 | 0.8125 |
+| MRR@5 | 0.6333 | 0.5986 |
+| Recall 0 → 1 olan soru | – | 1 (q026) |
+| Recall düşen soru | – | 1 (q008) |
+| ilk sırası geriye giden soru | – | q005, q009, q016, q030 |
+
+Ölçüt eşlemesi (yukarıdaki "Kabul ölçütü" maddeleri):
+- Recall@5 ≥ 0.8125: geçti (eşitlik).
+- MRR@5 ≥ 0.6333: kaldı (0.6333 → 0.5986).
+- En az 2 dev sorusunda Recall 0 → 1: kaldı (yalnızca q026).
+- Geri alma kuralı ("Recall veya MRR düşerse ya da Recall'u 0'dan 1'e çıkan soru 2'den azsa"): tetiklendi.
+
+Gözlemler (hipotezdir, nedensellik kanıtı değildir; soruya özel çözüm yoktur):
+- q008 (6502/48), 1537 karakterlik uzun parça, B'de 3. sıradan ilk 5'in dışına düştü. Başlık eklemenin uzun parçanın gömmesini değiştirmiş olması olasıdır; neden test edilmedi.
+- q009 (6502/15) ilk sırası 4 → 5 oldu. 6502 m.11 ve m.15 aynı başlığı ("Tüketicinin seçimlik hakları") taşıyor; başlığın bu iki maddeyi birbirine yaklaştırmış olması olasıdır; tek soru kanıt değildir.
+- q028 (6502/11, 6502/8) değişmedi (Recall 0.00 → 0.00).
+
+C (`hybrid`, kabul ölçütü değil): Recall@5 0.6458 → 0.6458, MRR@5 0.4646 → 0.4472.
+
+Cevaplanamaz 6 (getirilen maddeler, ret doğruluğu değil): ilk 5 madde listesi B'de 6/6 soruda, C'de 4/6 soruda, A'da 0/6 soruda değişti. Bu yalnızca getirilen madde değişimidir; retrieval'ın ret eşiği yoktur, ret mantığı Gün 11'dedir. "Önce" kaydı `docs/handoff/day-10.md` "Cevaplanamaz 6: önce kaydı" bölümündedir.
+
+Geri alma doğrulaması: `ingest --embed-articles` sonrası `laws.chunk_set_hash` 3/3 kanunda başlık öncesi değerlere döndü. Geri alma sonrası `article` raporu (`article-dev-20261215T091640Z-ecc5307.{json,md}`, `5cabf48`) başlık öncesi rapor (`article-dev-20261215T083120Z-efdff2f.json`) ile 24 soruda birebir aynı (Recall@5, MRR@5 ve her sorunun `retrieved` listesi).
+
+Kapanış: Gün 10 iyileştirme turunda başka aday denenmedi. 1500 karakter eşiği elendi (yukarıda). C'ye özgü stopword/kökleme ADR-0002:267 ile yasaktır, yeni ADR ister. Aynı 24 dev sorusunda ikinci bir tur dev sete aşırı uyum riskini artırır.
+
+Sınırlama:
+- Kabul ölçütleri B'nin mevcut sayıları bilinerek yazılmıştı (ölçüt eşikleri B'nin ölçülmüş değerleridir).
+- Test seti ölçülmedi.
+- q028 (dev) ve q003 (test) aynı maddeyi (6502 m.11) bekler; bu değişikliğin q003 üzerindeki etkisi ölçülmedi.
+- n=24 küçüktür; tek sorunun yönü sonucu belirler.
