@@ -67,6 +67,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 ## 8. Eval planı
 - **Altın set:** 50 soru: 40 cevabı kaynakta olan, 10 kaynakta olmayan (ret beklenen). Sorular LLM ile taslaklanır, **her cevabı Ali resmî metne karşı doğrular** ve doğru madde(leri) işaretler. Set sürümlüdür (`eval/gold_set.jsonl`).
 - **Dev/test ayrımı:** 30 geliştirme, 20 test. Ayar yalnızca dev sette yapılır; test seti Gün 16'ya kadar kullanılmaz.
+- **Kilit:** Dondurulmuş altın setin SHA-256'sı (`2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`) birim testle kilitlidir; satır sonları `.gitattributes` ile LF'ye sabitlenir, böylece `core.autocrlf` hash'i değiştirmez. Dosya değişirse `make check` kırmızı olur.
 - **Yapılandırmalar:** A: sabit boy parçalama + vektör (baseline), B: madde bazlı + vektör, C: madde bazlı + hibrit (FTS + vektör + RRF).
 - **Metrikler:** Recall@5, MRR, atıf doğruluğu, ret doğruluğu (negatiflerde ret, pozitiflerde yanlış ret), faithfulness (LLM değerlendirici).
 - **Değerlendirici model**, üretici modelden farklı sağlayıcı/modeldir (kendi çıktısını yüksek puanlama eğilimini azaltmak için).
