@@ -53,7 +53,13 @@ RPC subprocess failed: semgrep-core exited with code 1.
 [ERROR] Failed to obtain target files from semgrep-core
 ```
 
-K7 ikinci koşu (aynı komut, `--metrics off`): aynı 5 satır, exit 2. `semgrep --version` (`tools/security`): `1.187.0`. Hafta 1 K7 kaydı (`week-01.md:22,43`) semgrep sürümünü yazmaz; yalnızca "Ran 151 rules on 18 files: 0 findings", exit 0 ve `p/python` sürümlenmediği notu var.
+K7 ek denemeler (15 Aralık):
+- İkinci koşu (aynı komut): aynı 5 satır, exit 2.
+- `--debug` koşusu (`--config p/python --metrics off --debug src`), exit 2: "loaded 1 configs … with 0 errors and 923 missed rules" ve "running 151 rules from 1 config remote-registry_0" satırları görüldü; 151 kural `remote-registry_0`'dan 0 hatayla yüklendi. Ardından "semgrep-core rule validation failed (SemgrepError)" ("Failed to validate rule configuration at" geçici bir kural dosyası, `rule_id=None`). Hata, semgrep-core alt süreçlerinde tekrarlayan "Unix_error: Invalid argument socketpair" satırlarıyla birlikte görüldü.
+- `--jobs 1` koşusu (komut Hafta 1 K7'den yalnızca `--jobs 1` ile ayrılır): aynı 5 satır, exit 2.
+- `semgrep --version` (`tools/security`): `1.187.0`.
+- Hafta 1'de aynı komut çalıştı ("Ran 151 rules on 18 files: 0 findings", exit 0; `week-01.md:22,43`); o gün semgrep sürümü kaydedilmedi. Hafta 1 notunda `p/python` sürümlenmediği yazar.
+- Neden belirlenmedi; "socketpair" satırları ile kural doğrulama hatası arasındaki ilişki kanıtlanmadı. Kabul 11 Kısmi kalır.
 
 ## (b) Kabul 19, 28, 56, 13
 
