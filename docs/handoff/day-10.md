@@ -1,6 +1,6 @@
 # Gün 10: altın set 50 soruya tamamlandı, iyileştirme turu bitti (kabul 13 ve anlat testi geçti)
 
-Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm ve iyileştirme turunu kapsar.
+Durum: kapandı (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm ve iyileştirme turunu kapsar.
 
 ## Yapılan
 - q046–q050 (`batch: day-10`) `eval/gold_set.jsonl`'a eklendi; mevcut 45 satıra dokunulmadı. Hepsi `verification.status: "verified"`, `verified_by: "Ali"`, `verified_on: "2026-12-15"`; Ali ham madde metinlerini doğruladı.
@@ -17,7 +17,12 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm v
 
 ## Yapılmayanlar
 - İyileştirme turunda başlık dışında aday denenmedi (1500 karakter eşiği elendi; ADR-0006 "Kapanış").
-- Bekleyenler, kapanmış sayılmaz: K7 semgrep açık işi.
+- Gün 11'e taşınanlar, kapanmış sayılmaz:
+  - K7: yerel semgrep Windows'ta çıkış 2 verdi (CI'da geçiyor); neden belirlenmedi.
+  - `p/python` kural kümesi sabitleme kararı (Ali).
+  - pip-audit `embedding` grubu kapsamı (Gün 13 paket kaydı işiyle birlikte; Ali onaylar).
+  - Gün 11 ilk iş grubu (4 madde; ayrıntı `STATUS.md` "Bilinen sorunlar"da): altın set SHA-256 kilidi testi; `test_retrieval_eval.py:80-81`; `chunker.py:11`; `cli.py:229`.
+  - Eval ve `ingest --embed-articles` tepe belleği ölçülmedi.
 - Test sorusu ölçülmedi (Gün 16'ya kadar).
 
 ## Sıradaki
@@ -28,9 +33,9 @@ Durum: açık (15 Aralık 2026). Bu not soru hazırlığı, dondurma, ölçüm v
 - Gün 11 ilk iş: `eval/gold_set.jsonl` SHA-256 kilidi birim testi (hash `2c92…f0e3`). Sıra: önce `spec.md:69`'a tek satır (altın set hash'i testle kilitlidir), sonra test; `AGENTS.md:16` spec kapsamı dışında iş eklemeyi yasaklar. Satır sonu kontrolü (15 Aralık): `.gitattributes` yok; `git ls-files --eol eval/gold_set.jsonl` → `i/lf w/lf attr/`; `core.autocrlf=true`. Yeni bir checkout dosyayı CRLF yapabilir ve hash'i değiştirir; testin bunu nasıl ele alacağı Gün 11'de seçilir.
 - `tests/unit/test_retrieval_eval.py:80-81`: iki ayrı soru da `id="q001"` taşıyor (yardımcı `item()` `:48` kimliği sabitliyor); test `QuestionResult.id` eşlemesini ayırt etmiyor. Mutasyonla doğrulanmadı.
 - `src/exegesis/cli.py:229`: `hybrid` için `text_search` yoksa `ValueError` atılır; bu tür `_eval_command`'ın yakaladığı hata türlerinde yok, traceback çıkar. Yalnızca enjeksiyonla ulaşılır, gerçek CLI yolunda `PostgresTextSearch` her zaman verilir.
-- `spec.md` FR-3 metni (`rrf_k`=60, derinlik 20, OR, "Aramalardan biri hata verirse tek listeye düşülmez") `4d83c86` ile (14 Aralık, `feat: add the hybrid eval config`) eklendi. Ali'nin bu metin değişikliğine onayı repoda kayıtlı bulunamadı: belirsiz. `docs/handoff/day-09.md:17,20` yalnızca `spec.md` FR-3 ve FR-8'in o adımın içeriği olduğunu yazar.
-- Devam (15 Aralık, /clear sonrası): (1) Hafta 2 denetimi: week-01.md'deki 16 kritik madde komutları tek tek, sonra docs/audit/week-02.md; (2) STATUS.md ve day-10.md kapanış güncellemesi (Gün 10 durumu, "Yapılmayanlar", kabul 13 "bekliyor"); (3) kabul 13: yeni oturumda reviewer, HEAD'e karşı ebdccad.. aralığı, Gün 5 emsali (docs/handoff/day-05.md:45), ardından kabul 13'ü "geçti" yap; (4) anlat testi Ali'de ("Dev sete aşırı uyum nedir").
-- Açılış: yeni oturum "STATUS.md ve docs/handoff/day-10.md'yi oku" ile başlar.
+- `spec.md` FR-3 metni (`rrf_k`=60, derinlik 20, OR, "Aramalardan biri hata verirse tek listeye düşülmez") `4d83c86` ile (14 Aralık, `feat: add the hybrid eval config`) eklendi. Ali'nin bu metin değişikliğine onayı repoda kayıtlı bulunamadı: belirsiz. → Ali geriye dönük onayladı (15 Aralık), bkz. "Kararlar (Ali, 15 Aralık)". `docs/handoff/day-09.md:17,20` yalnızca `spec.md` FR-3 ve FR-8'in o adımın içeriği olduğunu yazar.
+- Tarihsel, tamamlandı (15 Aralık kapanışı); güncel durum yukarıdaki bölümlerde. Devam (15 Aralık, /clear sonrası): (1) Hafta 2 denetimi: week-01.md'deki 16 kritik madde komutları tek tek, sonra docs/audit/week-02.md; (2) STATUS.md ve day-10.md kapanış güncellemesi (Gün 10 durumu, "Yapılmayanlar", kabul 13 "bekliyor"); (3) kabul 13: yeni oturumda reviewer, HEAD'e karşı ebdccad.. aralığı, Gün 5 emsali (docs/handoff/day-05.md:45), ardından kabul 13'ü "geçti" yap; (4) anlat testi Ali'de ("Dev sete aşırı uyum nedir").
+- Tarihsel, tamamlandı (15 Aralık kapanışı); güncel durum yukarıdaki bölümlerde. Açılış: yeni oturum "STATUS.md ve docs/handoff/day-10.md'yi oku" ile başlar.
 
 ## Cevaplanamaz 6: önce kaydı
 Etiket: önce. Commit `efdff2f`, `dirty: false`, `gold_set_sha256` `2c92…f0e3`, dev split, k=5, 15 Aralık 2026, yerel bge-m3 (`BAAI/bge-m3`, revizyon `5617a9f61b028005a4858fdac845db406aefb181`). Her hücre bir parça; aynı parçada birden çok madde varsa `+` ile yazılmıştır. Bu getirilen maddelerdir, ret doğruluğu değil: retrieval'ın ret eşiği yoktur, ret mantığı Gün 11'dedir. "Sonra" kaydı alındı; bkz. docs/eval/day-10-baslik-denemesi.md.
