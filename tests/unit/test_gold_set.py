@@ -14,6 +14,10 @@ from exegesis.evaluation.gold_set import (
     Verification,
     load_gold_set,
 )
+from exegesis.evaluation.report import file_sha256
+
+GOLD_SET = Path(__file__).parents[2] / "eval" / "gold_set.jsonl"
+FROZEN_SHA256 = "2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3"
 
 
 def _expected(**changes: Any) -> dict[str, Any]:
@@ -222,3 +226,19 @@ def test_repository_gold_set_matches_the_schema() -> None:
     path = Path(__file__).parents[2] / "eval" / "gold_set.jsonl"
 
     assert load_gold_set(path)
+
+
+def assert_lf_line_endings(path: Path) -> None:
+    assert b"\r" not in path.read_bytes(), f"{path}: CRLF found, see .gitattributes"
+
+
+def assert_frozen_sha256(path: Path) -> None:
+    assert file_sha256(path) == FROZEN_SHA256
+
+
+def test_frozen_gold_set_has_lf_line_endings() -> None:
+    assert_lf_line_endings(GOLD_SET)
+
+
+def test_frozen_gold_set_matches_its_recorded_sha256() -> None:
+    assert_frozen_sha256(GOLD_SET)
