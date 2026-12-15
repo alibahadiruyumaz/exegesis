@@ -67,3 +67,12 @@ Sabit boy parçalamada (A yapılandırması) bir parça birden çok madde içere
 Uzun bir madde, parçaları birden çok olduğu için ilk 5'te birden çok yer tutabilir; bu her iki parçalamada da geçerlidir ve başka maddelere kalan yeri azaltır.
 
 q003 (test) ve q028 (dev) ikisi de 6502 m.11/1'i bekliyor. Dev sette yapılan bir ayar bu fıkra üzerinden bir test sorusunu da etkileyebilir; `split` değiştirilmez.
+
+## Day-10 partisi (q046–q050, 15 Aralık 2026)
+Beş soru eklendi; hepsi Ali'nin ham metin doğrulamasından sonra `verified`. Set 50 soru: dev 30 (24 cevaplanabilir + 6 cevaplanamaz), test 20 (16 + 4). q046 dev, q047 dev, q048 dev (cevaplanamaz), q049 test, q050 test.
+
+- q046 aynı maddeden iki fıkra bekler (4857 m.53/1 ve m.53/4). Metrik madde düzeyinde olduğu için tek madde sayılır (payda 1). Resmî fıkra 4, ayrıştırıcı blok 4 ile 5'tir.
+- q047 (6502 m.7), q049 (6698 m.14) ve q050 (4857 m.35) altın sette ilk kez kullanılan maddelerdir; karşı split'te aynı maddeyi bekleyen soru yoktur. Dev ile test'in aynı maddeyi paylaştığı tek yer hâlâ 6502 m.11'dir (q003/q028).
+- q050'nin referans cevabından, ek aile payı cümlesi anlam belirsizliği nedeniyle çıkarıldı.
+- q048, q014 ile aynı alandadır (kira); korpusta depozito ve kiraya veren/kiracı hükmü yoktur (üç kanunda `grep` 0).
+- Dosya SHA-256 (`gold_set_sha256` ile aynı yöntem, ham baytlar): `2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`. Dondurma henüz yapılmadı.
