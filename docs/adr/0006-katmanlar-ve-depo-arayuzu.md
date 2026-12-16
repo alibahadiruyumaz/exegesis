@@ -47,6 +47,7 @@ Ingest, parçaları PostgreSQL'e yazar (`spec.md` FR-1, FR-2). Kabul 42, iç kat
 - `pyproject.toml` `[tool.importlinter]`, `include_external_packages = true`.
 - "Layers point inward" (`layers`): `containers = ["exegesis"]`, yukarıdaki sıra, `exhaustive = true` (`exegesis`'in her doğrudan alt modülü veya paketi listede olmalı).
 - "Core does not import frameworks or drivers" (`forbidden`): `ingestion`, `retrieval`, `generation`, `evaluation` → `psycopg`, `fastapi`, `uvicorn` yasak; dolaylı zincir de yasaktır (`allow_indirect_imports` varsayılanı).
+  - Ek (16 Aralık 2026): `7f15272` ile `anthropic` ve `openai` eklendi. `de55b3a` (9 Aralık 2026) ile eklenmiş olan `sentence_transformers`, `torch`, `transformers` ve `huggingface_hub` de listededir; güncel liste `pyproject.toml` `forbidden_modules`'tedir.
 - `make arch` (`lint-imports --no-cache`), `make check`'in ve CI `check` işinin adımıdır.
 - Mutasyon kanıtı (4 Aralık, scratchpad'deki ayrı klonda):
   - M1, `ingestion/service.py`'ye `import psycopg`: yasak sözleşmesi BROKEN (`exegesis.ingestion.service -> psycopg`), katman KEPT, exit 1.
@@ -115,6 +116,7 @@ Bu ek, yukarıda Gün 8'e bırakılan konuları ve eskiyen ifadeleri günceller;
 
 ## Sonuçlar
 - Bugün boş geçen kurallar: `evaluation`, `generation`, `retrieval` boş paket olduğu için katman ve yasak sözleşmeleri onlar için şimdilik bir şey denetlemez. (11 Aralık 2026'da güncellendi: `evaluation` (`gold_set.py`, `metrics.py`, `retrieval_eval.py`) ve `retrieval` (`ports.py`, `vector.py`) artık boş değil; `generation` hâlâ boş.) `src`'de uvicorn import'u yok; dış yasak modül ancak bir modül onu import ettiğinde grafiğe girdiği için uvicorn kuralı da şimdilik boş geçer.
+  - Ek (16 Aralık 2026): `generation` artık boş değil; katman ve yasak sözleşmeleri onu da denetliyor. `src`'de `anthropic` ve `openai` import'u yoktur; `import anthropic` mutasyonunda sözleşme BROKEN oldu (`docs/handoff/day-11.md`, "Blok A").
 - Entegrasyon testleri `make check`'e dahil değildir; CI'da ayrı `integration` işinde, pgvector servis konteynerine (compose ile aynı digest, parolasız `trust`, yalnızca o geçici konteynerde) karşı çalışır; ortamda yalnızca `EXEGESIS_TEST_DATABASE_URL` tanımlıdır. CI #10'da 12 passed.
 - Python: kök ve `tools/security` `.python-version` ile 3.12'ye sabittir; CI'da üç iş de CPython 3.12.16 kullanır (#12, `2442f1e`). Öncesinde CI, runner'daki sistem Python'unu (3.14.4) kullanıyordu.
 - Çok kanunlu ingest tek transaction değildir: her kanun kendi transaction'ındadır. Bir kanunda hata olursa (çıkış 1, 3 veya 4) önceki kanunlar yazılmış kalır, sonrakiler denenmez (`cli.py` `_ingest`). Yeniden çalıştırmak güvenlidir: değişmemiş kanunlar `skipped` döner. (11 Aralık 2026'da güncellendi: çıkış kodu 4)
