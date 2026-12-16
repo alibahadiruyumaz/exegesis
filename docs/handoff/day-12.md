@@ -1114,3 +1114,144 @@ exit=0
 - 429 ayrıca loglanmaz; yalnızca access satırında görünür.
 
 Sıradaki: commit 7 (gerçek uvicorn koşusu, `--no-proxy-headers`).
+
+## Commit 7 kanıtları
+`test:` (16 Aralık; bu kayıt yazılırken commit atılmadı). Repoya giren tek kod dosyası `tests/smoke_app.py` (sahte sağlayıcılı uygulama; `configure_logging` import anında). pytest toplamaz, `make check` koşmaz. Yeni bağımlılık yok.
+
+İstekleri gönderen ve logu denetleyen `run_smoke.py` ve ham çıktılar `C:\dev\inceleme\day12-commit7\` altında (repo dışı; betik SHA-256 `04d8bca328dae17bf8ce6eff82e658ab31f7eedb9b4853dd723992538f14df03`).
+
+**Komut** (repo kökünden, `--env-file` yok): `uv run python C:\dev\inceleme\day12-commit7\run_smoke.py`. Sunucu komutu çıktının ilk satırındadır; betik sunucuya ayrıca `PYTHONPATH=tests` verir (kontrol modülü `smoke_app`'i bulsun diye; asıl koşuda da ayarlıydı).
+
+**Ham çıktı** (`run.txt`):
+```
+command: -m uvicorn smoke_app:app --app-dir tests --host 127.0.0.1 --port 53326 --no-proxy-headers
+started pid: 19096
+  1 POST /ask -> 200 id=smoke-01 retry-after=None
+  2 POST /ask -> 200 id=smoke-02 retry-after=None
+  3 POST /ask -> 200 id=smoke-03 retry-after=None
+  4 POST /ask -> 200 id=smoke-04 retry-after=None
+  5 POST /ask -> 200 id=smoke-05 retry-after=None
+  6 POST /ask -> 200 id=smoke-06 retry-after=None
+  7 POST /ask -> 200 id=smoke-07 retry-after=None
+  8 POST /ask -> 200 id=smoke-08 retry-after=None
+  9 POST /ask -> 503 id=smoke-09 retry-after=None
+ 10 POST /ask -> 422 id=50aa2d8e-efdc-494c-840f-1380c0f59cd2 retry-after=None
+ 11 POST /ask -> 429 id=smoke-11 retry-after=60
+ 12 POST /ask -> 429 id=smoke-12 retry-after=60
+ 13 POST /ask -> 429 id=smoke-13 retry-after=60
+ 14 POST /ask -> 429 id=smoke-14 retry-after=60
+  H GET /health -> 200 id=smoke-health retry-after=None
+stopped pid: 19096 exit code: 3
+
+--- server log (stdout: 0 lines, total: 24) ---
+{"time": "2026-12-16T13:43:44.644357+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Started server process [4636]"}
+{"time": "2026-12-16T13:43:44.644357+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Waiting for application startup."}
+{"time": "2026-12-16T13:43:44.646459+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Application startup complete."}
+{"time": "2026-12-16T13:43:44.646459+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Uvicorn running on http://127.0.0.1:53326 (Press CTRL+C to quit)"}
+{"time": "2026-12-16T13:43:44.977563+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-01"}
+{"time": "2026-12-16T13:43:44.980620+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-02"}
+{"time": "2026-12-16T13:43:44.981622+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-03"}
+{"time": "2026-12-16T13:43:44.982621+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-04"}
+{"time": "2026-12-16T13:43:44.983669+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-05"}
+{"time": "2026-12-16T13:43:44.985790+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-06"}
+{"time": "2026-12-16T13:43:44.986789+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-07"}
+{"time": "2026-12-16T13:43:44.987844+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 200", "request_id": "smoke-08"}
+{"time": "2026-12-16T13:43:44.988898+00:00", "level": "ERROR", "logger": "exegesis.api.errors", "message": "a dependency is unavailable", "request_id": "smoke-09", "exception": [{"type": "LLMError", "frames": ["C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\starlette\\_exception_handler.py:42 in wrapped_app", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\fastapi\\routing.py:161 in app", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\fastapi\\routing.py:762 in app", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\fastapi\\routing.py:383 in run_endpoint_function", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\starlette\\concurrency.py:34 in run_in_threadpool", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\anyio\\to_thread.py:65 in run_sync", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py:2779 in run_sync_in_worker_thread", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\anyio\\_backends\\_asyncio.py:1124 in run", "C:\\dev\\exegesis\\.venv\\Lib\\site-packages\\fastapi\\telemetry\\_api.py:244 in _run_sync_endpoint", "C:\\dev\\exegesis\\src\\exegesis\\api\\app.py:58 in ask", "C:\\dev\\exegesis\\src\\exegesis\\generation\\service.py:60 in answer", "C:\\dev\\exegesis\\tests\\fake_llm_provider.py:20 in complete"]}]}
+{"time": "2026-12-16T13:43:44.991951+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 503", "request_id": "smoke-09"}
+{"time": "2026-12-16T13:43:44.992945+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 422", "request_id": "50aa2d8e-efdc-494c-840f-1380c0f59cd2"}
+{"time": "2026-12-16T13:43:44.993945+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 429", "request_id": "smoke-11"}
+{"time": "2026-12-16T13:43:44.993945+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 429", "request_id": "smoke-12"}
+{"time": "2026-12-16T13:43:44.995448+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 429", "request_id": "smoke-13"}
+{"time": "2026-12-16T13:43:44.995448+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "POST /ask 429", "request_id": "smoke-14"}
+{"time": "2026-12-16T13:43:44.996603+00:00", "level": "INFO", "logger": "uvicorn.access", "message": "GET /health 200", "request_id": "smoke-health"}
+{"time": "2026-12-16T13:43:45.092996+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Shutting down"}
+{"time": "2026-12-16T13:43:45.201956+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Waiting for application shutdown."}
+{"time": "2026-12-16T13:43:45.201956+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Application shutdown complete."}
+{"time": "2026-12-16T13:43:45.201956+00:00", "level": "INFO", "logger": "uvicorn.error", "message": "Finished server process [4636]"}
+
+--- checks ---
+PASS port is free after stop
+PASS stdout is empty
+PASS every log line is a JSON object
+PASS one access line per response, with its request_id
+PASS requests 1-8 are 200, 9 is 503, 10 is 422
+PASS request 11 is 429 with Retry-After 1..60
+PASS forged X-Forwarded-For stays 429
+PASS question text is in no log line
+PASS query string is in no log line
+PASS forged address is in no log line
+PASS client address is in no log line (only the listening line has it)
+exit=0
+```
+
+`started pid` ile logdaki `server process` numarası farklı: venv'in `python.exe`'si asıl yorumlayıcıyı alt süreç olarak başlatır. Portun durdurma sonrası boş olduğu denetlendi. Çıkış kodu 3, `CTRL_BREAK` ile durdurmadan; kapanış satırlarının dördü de yazıldı (kodun nedeni ayrıca doğrulanmadı).
+
+**Kontrol koşusu** (aynı uygulama, uvicorn'un kendi log ayarı geri konmuş; `smoke_app_control.py`, `control.txt`). Örnek satır ve denetimler:
+```
+INFO:     127.0.0.1:63331 - "POST /ask?q=SORGU-ISARETI-9c1d HTTP/1.1" 200 OK
+
+--- checks ---
+PASS port is free after stop
+FAIL stdout is empty
+FAIL every log line is a JSON object
+FAIL one access line per response, with its request_id
+PASS requests 1-8 are 200, 9 is 503, 10 is 422
+PASS request 11 is 429 with Retry-After 1..60
+PASS forged X-Forwarded-For stays 429
+PASS question text is in no log line
+FAIL query string is in no log line
+PASS forged address is in no log line
+FAIL client address is in no log line (only the listening line has it)
+exit=1
+```
+
+**İkinci kontrol koşusu: `--no-proxy-headers` olmadan** (aynı `smoke_app`, `127.0.0.1`, `.env` yok). `run_smoke_proxy.py`, `run_smoke.py`'nin tek farkı bu argümanın çıkarılmış olmasıdır (SHA-256 `3cc32e5e25cf3c3d077edbcfbade6e9b3eaaa6ef38d11c455dc6a33b33540799`). `FORWARDED` ve `UVICORN` adlı ortam değişkeni yoktu (yalnızca adlara bakıldı). Ham çıktı `proxy.txt`; aşağıda sunucu logu atlanmıştır:
+```
+command: -m uvicorn smoke_app:app --app-dir tests --host 127.0.0.1 --port 63088
+started pid: 27596
+  1 POST /ask -> 200 id=smoke-01 retry-after=None
+  2 POST /ask -> 200 id=smoke-02 retry-after=None
+  3 POST /ask -> 200 id=smoke-03 retry-after=None
+  4 POST /ask -> 200 id=smoke-04 retry-after=None
+  5 POST /ask -> 200 id=smoke-05 retry-after=None
+  6 POST /ask -> 200 id=smoke-06 retry-after=None
+  7 POST /ask -> 200 id=smoke-07 retry-after=None
+  8 POST /ask -> 200 id=smoke-08 retry-after=None
+  9 POST /ask -> 503 id=smoke-09 retry-after=None
+ 10 POST /ask -> 422 id=55f8dd51-73f6-4bb5-812b-140e98df5049 retry-after=None
+ 11 POST /ask -> 429 id=smoke-11 retry-after=60
+ 12 POST /ask -> 503 id=smoke-12 retry-after=None
+ 13 POST /ask -> 503 id=smoke-13 retry-after=None
+ 14 POST /ask -> 503 id=smoke-14 retry-after=None
+  H GET /health -> 200 id=smoke-health retry-after=None
+stopped pid: 27596 exit code: 3
+...
+--- checks ---
+PASS port is free after stop
+PASS stdout is empty
+PASS every log line is a JSON object
+PASS one access line per response, with its request_id
+PASS requests 1-8 are 200, 9 is 503, 10 is 422
+PASS request 11 is 429 with Retry-After 1..60
+FAIL forged X-Forwarded-For stays 429
+PASS question text is in no log line
+PASS query string is in no log line
+PASS forged address is in no log line
+PASS client address is in no log line (only the listening line has it)
+exit=1
+```
+Tek `FAIL` beklenen denetimdir: 12-14. istekler sınıra takılmadı (503, sahte modelin yanıtları bittiği için; yani istek servise ulaştı). Sahte adres yine logda yok (access satırı istemci adresini yazmaz).
+
+**`make check`** (son satırlar, `check.txt`):
+```
+TOTAL                                        1623    131    92%
+Required test coverage of 70% reached. Total coverage: 91.93%
+==================== 660 passed, 141 deselected in 11.99s =====================
+make check exit=0
+```
+
+**Sınırlar:**
+- "Soru metni logda yok" ve "sahte adres logda yok" denetimleri iki kontrol koşusunda da geçti: kontroller bunların ayırt ettiğini göstermiyor. "sahte `X-Forwarded-For` 429 kalıyor" denetimini ikinci kontrol koşusu ayırt ediyor.
+- "İstemci IP'si yok": `127.0.0.1` yalnızca "Uvicorn running on" satırında geçer; bu sunucunun dinlediği adrestir.
+- Başlangıç ve kapanış satırlarında `request_id` yoktur (istek dışı).
+- Tek koşu, tek worker, ardışık istekler, sahte sağlayıcı.
