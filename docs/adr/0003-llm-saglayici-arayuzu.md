@@ -1,0 +1,52 @@
+# ADR-0003: LLM sağlayıcı arayüzü
+
+Durum: Proposed
+Tarih: 16 Aralık 2026
+
+## Bağlam
+`spec.md` FR-5 cevaptaki her madde atfının getirilen parçalar içinde bulunmasını (aksi halde bir kez yeniden üretim, sonra "doğrulanamadı"), FR-6 eşik altı aramada veya kaynakta olmayan soruda reddi, FR-7 her cevapta sorumluluk reddi notunu ister. `AGENTS.md`: LLM sağlayıcısı bir arayüzün arkasındadır ve CI'da LLM çağrısı yapılmaz. Gün 11'de gerçek sağlayıcı adaptörü yazılmadı; SDK bağımlılığı eklenmedi.
+
+## Karar
+
+### Portlar ve katman sınırı
+- `generation` katmanı iki port tanımlar: `LLMProvider.complete(request) -> str` ve `PassageSource.passages(chunks)` (`RetrievedChunk` metin taşımadığı için). Adaptörler `exegesis.infrastructure` içinde yazılacaktır.
+- Çekirdek katmanlar LLM SDK'sı import edemez (import-linter yasak listesi: `anthropic`, `openai`).
+- `LLMError` servis içinde yutulmaz. Bilinmeyen parça `LookupError` verir ve rette ya da cevapta gizlenmez.
+
+### İstek ve cevap sözleşmesi
+- `system` sabit metindir. Soru, parçalar ve izin verilen madde etiketleri yalnızca `user` alanındadır.
+- Model çıktısı JSON'dur: `{"answer": str, "citations": [{"kanun_no": int, "madde_no": str}], "no_source": bool}`.
+- `no_source` zorunlu alandır; eksikse ayrıştırma hatasıdır. `no_source` için varsayılan değer yoktur: kaynak bulup bulmadığını söylemeyen cevap, bulmuş sayılmaz. `answer` ve `citations` da zorunludur.
+
+### Doğrulama ve sonuç türleri
+- Atıf eşleşmesi katıdır: kanun numarası ve kanonik `madde_no` (`"5"`, `"5/A"`, `"Ek 1"`, `"Geçici 1"`) birebir eşleşir; tanınmayan biçim eşleşmez. Atıfsız cevap geçersizdir; tek bir eşleşmeyen atıf cevabın tamamını geçersiz kılar.
+- Geçersiz atıfta aynı istek bir kez tekrarlanır (düzeltme notu eklenmez); ikinci cevap da geçemezse sonuç `UNVERIFIED` olur ve model metni döndürülmez.
+- Boş cevap metni ayrıştırma hatası gibi sayılır: bir tekrar, sonra `UNVERIFIED`.
+- `snippet` her zaman getirilen parçanın metninden kesilir (`SNIPPET_LIMIT`), modelin çıktısından değil.
+- Üç sonuç vardır: `ANSWERED`, `REFUSED`, `UNVERIFIED`. Sorumluluk reddi notu her sonuçta bulunur.
+
+### Ret mantığı
+- İki ret nedeni vardır: `LOW_RETRIEVAL` (sonuç boş veya en iyi skor eşiğin altında; model çağrılmaz) ve `NO_SOURCE` (model "kaynakta yok" der; atıflar atılır, yeniden üretim yapılmaz).
+- `RefusalPolicy(min_top_score)` zorunlu parametredir, varsayılanı yoktur. Skor ölçeği retriever'a göre değişir (kosinüs benzerliği, `ts_rank_cd`, RRF toplamı).
+
+## Alternatif
+- SDK'yı servisten doğrudan çağırmak: testler ağa ve anahtara bağlanır, bağımlılık yönü kuralı bozulur.
+- Düzeltme notuyla yeniden üretmek: ikinci bir istek biçimi ve onun testleri gerekir; faydası ölçülmedi.
+- Gevşek eşleşme (biçim çözümleme, atıflardan birinin tutması): getirilmemiş maddenin kabul edilme riski artar.
+- `UNVERIFIED` yerine `REFUSED` döndürmek: "kaynak yok" ile "cevap doğrulanamadı" ayrımı kaybolur.
+- Eşiğe varsayılan değer vermek: ölçülmemiş bir sayı ürün davranışı olur.
+
+## Sonuçlar
+- Üretim akışı ağsız ve anahtarsız test edilir (sahte sağlayıcı, sahte parça kaynağı, sahte retriever).
+- Gerçek modelin sözleşmeye uyumu ve yanlış ret oranı ölçülmedi.
+- Doğrulayıcı atıf yapılan maddenin getirildiğini denetler; cevabın o maddenin içeriğiyle uyumunu denetlemez.
+- `snippet` parçanın başıdır; sabit boyutlu parçada atıf yapılan maddeyi göstermeyebilir.
+
+## Açık sorular
+1. Ret eşiği ve ölçüm yöntemi (yalnızca dev sette; test seti Gün 16'ya kadar kullanılmaz).
+2. `UNVERIFIED` API'ye nasıl eşlenecek (`refused=true` mı, ayrı alan mı); FR-4 şeması değişirse ayrıca onay gerekir.
+3. `PassageSource` PostgreSQL adaptörü (Gün 12 ön koşulu).
+4. Değerlendirici model ayrımı (ADR-0004).
+5. Yeniden üretimin işe yarayıp yaramadığı ve katı eşleşmenin yanlış ret oranı (Gün 16 eval'i).
+6. Adaptör eklenirken SDK yasak listesi güncellenecek.
+7. Doğrulayıcı cevap metnindeki madde numaralarını denetlemez, yalnızca `citations` listesini; model metne getirilmemiş bir madde yazıp listeye getirilmiş bir madde koyabilir; Gün 11'de düzeltilmedi (Gün 11 kritik akış incelemesinin bulgusu).
