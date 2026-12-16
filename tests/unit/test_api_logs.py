@@ -1,6 +1,7 @@
 import io
 import json
 import logging
+import time
 import warnings
 from collections.abc import Iterator
 from typing import Any
@@ -9,7 +10,7 @@ import pytest
 import uvicorn
 
 from exegesis.api.app import create_app
-from exegesis.api.logs import configure_logging
+from exegesis.api.logs import configure_logging, request_id_var
 
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 MARKER = "QUESTION-MARKER-7f3a"
@@ -264,3 +265,114 @@ def test_exception_inside_a_container_argument_is_reduced_to_its_type(
     for record in records(stream):
         assert "ValueError" in record["message"]
         assert MARKER not in record["message"]
+
+
+OMITTED_MESSAGE = "[message omitted: too long]"
+
+
+def log_access(path: str) -> None:
+    # The arguments uvicorn's HTTP protocol passes to the access logger.
+    logging.getLogger("uvicorn.access").info(
+        '%s - "%s %s HTTP/%s" %d', "203.0.113.7:5000", "GET", path, "1.1", 404
+    )
+
+
+def message_of_length(length: int) -> str:
+    head = "password=hunter2 "
+    return head + "a" * (length - len(head))
+
+
+@pytest.mark.parametrize(
+    "write",
+    [
+        lambda: logging.getLogger("exegesis.sample").info("a" * 64_000),
+        lambda: log_access("/" + "a" * 64_000),
+        lambda: warnings.warn("a" * 64_000, UserWarning, stacklevel=1),
+    ],
+    ids=["message", "access path", "warning"],
+)
+def test_a_64000_character_input_is_logged_in_under_a_second(
+    stream: io.StringIO, write: Any
+) -> None:
+    start = time.perf_counter()
+    write()
+    elapsed = time.perf_counter() - start
+
+    assert elapsed < 1
+    assert len(records(stream)) == 1
+
+
+def test_a_message_of_2048_characters_is_still_masked(stream: io.StringIO) -> None:
+    logging.getLogger("exegesis.sample").info(message_of_length(2048))
+
+    message = records(stream)[0]["message"]
+
+    assert message.startswith("password=[MASKED] aaa")
+
+
+def test_a_message_of_2049_characters_is_replaced_as_a_whole(stream: io.StringIO) -> None:
+    logging.getLogger("exegesis.sample").info(message_of_length(2049))
+
+    assert records(stream)[0]["message"] == OMITTED_MESSAGE
+
+
+# Offsets put the secret at the start, across the 2048th character and far behind it.
+@pytest.mark.parametrize("offset", [0, 2040, 5000], ids=["start", "across the limit", "behind"])
+@pytest.mark.parametrize("source", ["message", "warning"])
+def test_no_part_of_a_secret_in_a_long_message_is_written(
+    stream: io.StringIO, offset: int, source: str
+) -> None:
+    text = " " * offset + "postgresql://app:Zq7Xw9Kp@localhost/db " + "a" * 3000
+
+    if source == "message":
+        logging.getLogger("exegesis.sample").info(text)
+    else:
+        warnings.warn(text, UserWarning, stacklevel=1)
+
+    for part in ("Zq7X", "w9Kp", "postgresql"):
+        assert part not in stream.getvalue()
+    assert records(stream)[0]["message"] == OMITTED_MESSAGE
+
+
+def test_an_access_path_of_1024_characters_is_written(stream: io.StringIO) -> None:
+    path = "/" + "a" * 1023
+
+    log_access(path)
+
+    assert records(stream)[0]["message"] == f"GET {path} 404"
+
+
+def test_a_longer_access_path_is_left_out_but_the_line_keeps_the_rest(
+    stream: io.StringIO,
+) -> None:
+    token = request_id_var.set("long-path-1")
+    try:
+        log_access("/password=hunter2" + "a" * 1008)  # 1025 characters
+    finally:
+        request_id_var.reset(token)
+
+    (record,) = records(stream)
+
+    assert record["message"] == "GET [path omitted] 404"
+    assert record["request_id"] == "long-path-1"
+    assert "hunter2" not in stream.getvalue()
+
+
+def test_a_long_query_string_does_not_hide_a_short_access_path(stream: io.StringIO) -> None:
+    log_access("/ask?q=" + "a" * 5000)
+
+    assert records(stream)[0]["message"] == "GET /ask 404"
+
+
+def test_an_overlong_stack_frame_is_replaced_as_a_whole(stream: io.StringIO) -> None:
+    filename = "password=hunter2 " + "a" * 64_000
+    try:
+        exec(compile("raise ValueError()", filename, "exec"))  # noqa: S102
+    except ValueError:
+        start = time.perf_counter()
+        logging.getLogger("exegesis.sample").exception("failed")
+        elapsed = time.perf_counter() - start
+
+    assert elapsed < 1
+    assert records(stream)[0]["exception"][0]["frames"][-1] == OMITTED_MESSAGE
+    assert "hunter2" not in stream.getvalue()

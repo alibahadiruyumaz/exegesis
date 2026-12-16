@@ -11,6 +11,12 @@ from datetime import UTC, datetime
 from typing import Any, TextIO
 
 MASK = "[MASKED]"
+# The patterns below take quadratic time on long input, so longer text is never matched.
+# It is replaced as a whole: a cut could leave part of a secret that no pattern matches.
+MAX_MASKED_LENGTH = 2048
+OMITTED_MESSAGE = "[message omitted: too long]"
+MAX_PATH_LENGTH = 1024
+OMITTED_PATH = "[path omitted]"
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 
 # The id of the request being handled; None outside a request.
@@ -38,7 +44,12 @@ _SECRET_PATTERNS = (
 
 
 def mask(text: str) -> str:
-    """Replace secrets and personal data that have a recognisable shape."""
+    """Replace secrets and personal data that have a recognisable shape.
+
+    Text longer than ``MAX_MASKED_LENGTH`` is not searched; all of it is left out.
+    """
+    if len(text) > MAX_MASKED_LENGTH:
+        return OMITTED_MESSAGE
     for pattern, replacement in _SECRET_PATTERNS:
         text = pattern.sub(replacement, text)
     return text
@@ -62,7 +73,10 @@ def _message(record: logging.LogRecord) -> str:
     if record.name == "uvicorn.access" and isinstance(record.args, tuple) and len(record.args) == 5:
         _, method, path, _, status = record.args
         # The client address and the query string are left out on purpose.
-        return f"{method} {str(path).split('?', 1)[0]} {status}"
+        path = str(path).split("?", 1)[0]
+        if len(path) > MAX_PATH_LENGTH:
+            path = OMITTED_PATH
+        return f"{method} {path} {status}"
 
     text = str(_without_exceptions(record.msg))
     if record.args:

@@ -29,9 +29,15 @@ Politika:
 - Soru metni loglanmaz (uygulama kodu onu log çağrısına vermez; maskeleme buna güvence değildir).
 - Desen maskesi: URL içi kimlik bilgisi, `password`/`token`/`api_key` benzeri anahtarların değeri, `Bearer`, `sk-...`, e-posta, Türkiye cep numarası, 11 haneli kimlik numarası biçimi.
 
+Uzunluk sınırı (16 Aralık; bağımsız inceleme O1):
+- Desenlerin bir kısmı uzun girdide karesel sürede çalışır ve log yazımı event loop üzerindedir. Ölçüm (düzeltmeden önce, gerçek uvicorn): 64 000 karakterlik tek bir yol `/health`'i 17,3 sn bekletti; kimlik gerekmez ve hız sınırı yalnızca `/ask`'tadır.
+- `mask()` 2048 karakterden uzun metinde hiçbir desen çalıştırmaz, metnin tamamını `[message omitted: too long]` ile değiştirir. Access satırında yol 1024 karakterden uzunsa yerine `[path omitted]` yazılır; yöntem, durum ve `request_id` kalır.
+- **Neden kesilmiyor:** kesme, bir sırrın bir bölümünü desene uymayacak biçimde bırakabilir (ör. `@`'i düşmüş URL parolası, alan adı kesilmiş e-posta, 11 haneden kısalmış kimlik numarası). Tamamını atmak sızıntı bırakmaz; bedeli uzun mesajın tanı bilgisinin kaybolmasıdır.
+- Alternatifler: yalnız e-posta deseninin tekrar sayılarını sınırlamak (diğer desenler ve sonradan eklenecekler açıkta kalır); log yazımını kuyrukla ayrı thread'e almak (CPU maliyeti kalır, GIL yüzünden event loop yine yavaşlar).
+
 Alternatifler: serbest metin log (kabul 38'i karşılamaz); hazır bir JSON log kütüphanesi (yeni bağımlılık); mesajı maskeleyip istisna mesajını da yazmak (mesajdaki girdi veya sır desene uymazsa sızar); hiç desen maskesi koymamak (kabul 8'i karşılamaz).
 
-Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola maskelenmez. Mesaja önceden gömülen istisna metni (`str(error)`) ve `warnings` mesajı yalnızca desen maskesinden geçer. `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `ExceptionGroup` alt istisnaları yazılmaz. Kurulum, uvicorn'un log ayarından sonra çağrılmalıdır. İstek dışındaki yakalanmayan hatalar için kanca yoktur (commit 8, Gün 13).
+Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola maskelenmez. Mesaja önceden gömülen istisna metni (`str(error)`) ve `warnings` mesajı yalnızca desen maskesinden geçer. `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `ExceptionGroup` alt istisnaları yazılmaz. Uzunluk sınırı her mesaja ve her yığın satırına uygulanır; yığın satırı sayısı sınırlanmaz (900 çerçeveli bir iz 23 ms, 112 KB ölçüldü). CLI'ın logları bu handler'dan geçmez ve maskelenmez. Kurulum, uvicorn'un log ayarından sonra çağrılmalıdır. İstek dışındaki yakalanmayan hatalar için kanca yoktur (commit 8, Gün 13).
 
 ### 4. `UNVERIFIED` eşlemesi (`api/schemas.py`)
 - 200 ile `refused=true`, `reason="unverified"`, `answer` boş, `citations` boş. `reason` değerleri `low_retrieval | no_source | unverified`; cevap verildiğinde `null`.
