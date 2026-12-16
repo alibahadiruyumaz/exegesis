@@ -18,7 +18,7 @@ from exegesis.retrieval.ports import RetrievalError
 logger = logging.getLogger(__name__)
 
 
-def _error_response(
+def error_response(
     status: int, error: str, headers: Mapping[str, str] | None = None
 ) -> JSONResponse:
     body = {"error": error, "request_id": request_id_var.get()}
@@ -27,17 +27,17 @@ def _error_response(
 
 async def _unavailable(request: Request, error: Exception) -> JSONResponse:
     logger.error("a dependency is unavailable", exc_info=error)
-    return _error_response(503, "service_unavailable")
+    return error_response(503, "service_unavailable")
 
 
 async def _invalid_request(request: Request, error: Exception) -> JSONResponse:
     # FastAPI's own 422 repeats the input back to the client.
-    return _error_response(422, "invalid_request")
+    return error_response(422, "invalid_request")
 
 
 async def _http_error(request: Request, error: HTTPException) -> JSONResponse:
     code = HTTPStatus(error.status_code).phrase.lower().replace(" ", "_")
-    return _error_response(error.status_code, code, error.headers)
+    return error_response(error.status_code, code, error.headers)
 
 
 class UnhandledErrorMiddleware:
@@ -70,7 +70,7 @@ class UnhandledErrorMiddleware:
             if response_started:
                 raise
             logger.error("unhandled error", exc_info=error)
-            await _error_response(500, "internal_error")(scope, receive, send)
+            await error_response(500, "internal_error")(scope, receive, send)
 
 
 def install_error_handling(app: FastAPI) -> None:

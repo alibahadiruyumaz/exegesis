@@ -1,5 +1,7 @@
 """FastAPI application factory."""
 
+import time
+from collections.abc import Callable
 from typing import Literal, cast
 
 from fastapi import FastAPI
@@ -7,21 +9,33 @@ from pydantic import BaseModel
 
 from exegesis.api.errors import install_error_handling
 from exegesis.api.logs import request_id_var
+from exegesis.api.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
 from exegesis.api.request_id import RequestIdMiddleware
 from exegesis.api.schemas import AskRequest, AskResponse
 from exegesis.generation.service import AnswerService
+
+# POST /ask, per client address.
+ASK_LIMIT = 10
+ASK_WINDOW_SECONDS = 60.0
 
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
 
 
-def create_app(answer_service: AnswerService | None = None) -> FastAPI:
+def create_app(
+    answer_service: AnswerService | None = None,
+    clock: Callable[[], float] = time.monotonic,
+) -> FastAPI:
     """Build the application. A factory keeps tests free of import-time state.
 
-    ``POST /ask`` exists only when a service is given.
+    ``POST /ask`` exists only when a service is given, and only it is rate limited.
     """
     app = FastAPI(title="Exegesis")
+    if answer_service is not None:
+        # Added first, so it is the innermost: a failure in it is a 500 with the id.
+        limiter = SlidingWindowLimiter(ASK_LIMIT, ASK_WINDOW_SECONDS, clock)
+        app.add_middleware(RateLimitMiddleware, limiter=limiter, path="/ask")
     install_error_handling(app)
     # Added last, so it wraps the error handling: a 500 response gets the id too.
     app.add_middleware(RequestIdMiddleware)
