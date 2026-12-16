@@ -17,6 +17,7 @@ from typing import cast
 
 import psycopg
 
+from exegesis.generation.models import Passage
 from exegesis.ingestion.models import Chunk, LawSource
 from exegesis.ingestion.ports import (
     EmbeddedArticleChunk,
@@ -484,3 +485,63 @@ class PostgresTextSearch:
         except psycopg.Error as error:
             raise StorageError(f"cannot search the chunk texts ({_failure(error)})") from None
         return [_retrieved(row) for row in rows]
+
+
+# The article index has no sira column: it is numbered exactly as the searches
+# number it (every chunk of the law, ordered by id), so the pair names the same row.
+_SELECT_ARTICLE_PASSAGES = """
+SELECT kanun_no, sira, ARRAY[madde_no] AS madde_nolar, metin
+FROM (SELECT kanun_no, madde_no, metin,
+             row_number() OVER (PARTITION BY kanun_no ORDER BY id) - 1 AS sira
+      FROM chunks) numbered
+WHERE (kanun_no, sira) IN (SELECT * FROM unnest(%s::int[], %s::int[]))
+"""
+
+_SELECT_FIXED_PASSAGES = """
+SELECT kanun_no, sira, madde_nolar, metin
+FROM chunks_fixed
+WHERE (kanun_no, sira) IN (SELECT * FROM unnest(%s::int[], %s::int[]))
+"""
+
+_PASSAGE_STATEMENTS = {
+    ChunkIndex.FIXED: _SELECT_FIXED_PASSAGES,
+    ChunkIndex.ARTICLE: _SELECT_ARTICLE_PASSAGES,
+}
+
+
+class PostgresPassageSource:
+    """Reads the text of retrieved chunks; implements ``generation.ports.PassageSource``.
+
+    ``index`` must be the one that was searched. Known limit: ``sira`` is a
+    position, so a law re-ingested between the search and this read can give
+    another chunk's text.
+    """
+
+    def __init__(self, conn: psycopg.Connection[tuple[object, ...]], index: ChunkIndex) -> None:
+        self._conn = conn
+        self._index = index
+        self._select = _PASSAGE_STATEMENTS[index]
+
+    def passages(self, chunks: Sequence[RetrievedChunk]) -> list[Passage]:
+        keys = [(chunk.kanun_no, chunk.sira) for chunk in chunks]
+        try:
+            rows = self._conn.execute(
+                self._select, ([k for k, _ in keys], [s for _, s in keys])
+            ).fetchall()
+        except psycopg.Error as error:
+            raise StorageError(
+                f"cannot read the {self._index.value} passages ({_failure(error)})"
+            ) from None
+        found = {(int(str(row[0])), int(str(row[1]))): _passage(row) for row in rows}
+        # An unknown chunk raises KeyError, which is the LookupError the port asks for.
+        return [found[key] for key in keys]
+
+
+def _passage(row: tuple[object, ...]) -> Passage:
+    """Build a passage from a ``(kanun_no, sira, madde_nolar, metin)`` row."""
+    kanun_no = int(str(row[0]))
+    return Passage(
+        kanun_no=kanun_no,
+        articles=tuple((kanun_no, str(m)) for m in cast(Sequence[str], row[2])),
+        text=str(row[3]),
+    )
