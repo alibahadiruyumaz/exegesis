@@ -6,11 +6,15 @@ import re
 import sys
 import traceback
 from contextlib import suppress
+from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, TextIO
 
 MASK = "[MASKED]"
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
+
+# The id of the request being handled; None outside a request.
+request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 
 # Applied in order: a key's value is masked before the bare "Bearer x" form.
 _SECRET_PATTERNS = (
@@ -91,6 +95,11 @@ def _exception_chain(error: BaseException | None) -> list[dict[str, Any]]:
     return chain
 
 
+def _request_fields() -> dict[str, str]:
+    request_id = request_id_var.get()
+    return {} if request_id is None else {"request_id": request_id}
+
+
 class JsonFormatter(logging.Formatter):
     """One JSON object per record."""
 
@@ -100,6 +109,7 @@ class JsonFormatter(logging.Formatter):
             "level": record.levelname,
             "logger": record.name,
             "message": mask(_message(record)),
+            **_request_fields(),
         }
         if record.exc_info and record.exc_info[1] is not None:
             entry["exception"] = _exception_chain(record.exc_info[1])
@@ -122,6 +132,7 @@ class JsonHandler(logging.StreamHandler[TextIO]):
                 "logger": record.name,
                 "message": "log record could not be formatted",
                 "error": type(sys.exc_info()[1]).__name__,
+                **_request_fields(),
             }
         )
         # As in the standard library: if the stream itself is broken there is nowhere to report.
