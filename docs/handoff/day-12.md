@@ -295,4 +295,171 @@ exit=0
 - `configure_logging`'den sonra yapılan bir uvicorn yapılandırması onu ezer (`log_config=None` veya import edilen modülden çağrı gerekir).
 - Testler süreç içindedir; gerçek uvicorn koşusu commit 7'de.
 
-Sıradaki: commit 3 (request-id middleware).
+## Commit 3 kanıtları
+`feat: add the request id middleware` (16 Aralık). Dosyalar: `src/exegesis/api/request_id.py` (yeni), `src/exegesis/api/app.py`, `src/exegesis/api/logs.py`, `tests/unit/test_api_request_id.py` (yeni). Yeni bağımlılık yok (testler dev grubundaki `httpx2`'yi kullanır).
+
+Betikler ve ham çıktılar `C:\dev\inceleme\day12-commit3\` altında (repo dışı).
+
+**Kırmızı** (middleware yokken; `red.txt`, özet). Geçen 2 test (istek dışında id yok, lifespan geçer) koruma testidir; M7 ve M11 ile sınandı.
+```
+FAILED tests/unit/test_api_request_id.py::test_response_carries_a_new_request_id_when_none_is_sent
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[Abc-123]
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[empty]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[space]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[underscore]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[semicolon]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[newline]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[non-ascii]
+FAILED tests/unit/test_api_request_id.py::test_an_error_response_from_routing_carries_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/sync]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/async]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_carry_the_generated_id_of_the_response
+FAILED tests/unit/test_api_request_id.py::test_a_record_that_cannot_be_formatted_keeps_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+16 failed, 2 passed in 0.93s
+exit=1
+```
+**Yeşil** (`uv run pytest tests/unit/test_api_request_id.py tests/unit/test_api_logs.py tests/unit/test_health.py -q -p no:cacheprovider`, `green.txt`):
+```
+.....................................................                    [100%]
+53 passed in 1.07s
+```
+
+**İlk mutasyon koşusunda M7 ve M8 hayatta kaldı** (`mutations.txt`, ikisi de `53 passed`):
+- M7 (`reset` yok): `TestClient` her isteği ayrı context kopyasında çalıştırıyor. Test, istek ve sonraki log satırı aynı coroutine'de olacak biçimde değiştirildi.
+- M8 (contextvar yerine global): biten ikinci isteğin `reset`'i global değeri birincinin id'sine geri yazıyordu. Eşzamanlılık testine ikinci bir bariyer eklendi: iki istek de loglamadan hiçbiri bitmiyor.
+
+**Mutasyonlar, güçlendirilmiş testlerle** (`mutate_request_id.py`, `mutations-2.txt`):
+```
+original sha256 70b8b5418ee15192c87d7033e2fadfe97866b06a4537839cd4139e03804e7da1 src/exegesis/api/request_id.py
+original sha256 8fe281a85490c76a19c680b3c666380f20abd862a6a77d52b2331a1e42b0af5a src/exegesis/api/logs.py
+original sha256 4af6600a95158d537b6df0c1c60be926298a8ca2d2742c85f8a2af7270ce1209 src/exegesis/api/app.py
+
+M1 ignore incoming id: exit=1
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[Abc-123]
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+FAILED tests/unit/test_api_request_id.py::test_an_error_response_from_routing_carries_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/sync]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/async]
+FAILED tests/unit/test_api_request_id.py::test_a_record_that_cannot_be_formatted_keeps_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+7 failed, 46 passed in 1.06s
+restored: True
+
+M2 accept any incoming id: exit=1
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[space]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[underscore]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[semicolon]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[newline]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[non-ascii]
+6 failed, 47 passed in 1.05s
+restored: True
+
+M3 match instead of fullmatch: exit=1
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[space]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[underscore]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[semicolon]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[newline]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[non-ascii]
+6 failed, 47 passed in 1.06s
+restored: True
+
+M4 limit 65: exit=1
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+1 failed, 52 passed in 1.07s
+restored: True
+
+M5 no response header: exit=1
+FAILED tests/unit/test_api_request_id.py::test_response_carries_a_new_request_id_when_none_is_sent
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[Abc-123]
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[empty]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[space]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[underscore]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[semicolon]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[newline]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[non-ascii]
+FAILED tests/unit/test_api_request_id.py::test_an_error_response_from_routing_carries_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_log_lines_carry_the_generated_id_of_the_response
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+13 failed, 40 passed in 1.10s
+restored: True
+
+M6 context variable not set: exit=1
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/sync]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/async]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_carry_the_generated_id_of_the_response
+FAILED tests/unit/test_api_request_id.py::test_a_record_that_cannot_be_formatted_keeps_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+5 failed, 48 passed in 1.05s
+restored: True
+
+M7 no reset: exit=1
+FAILED tests/unit/test_api_request_id.py::test_log_lines_outside_a_request_have_no_request_id
+1 failed, 52 passed in 1.04s
+restored: True
+
+M8 global instead of contextvar: exit=1
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+1 failed, 52 passed in 1.04s
+restored: True
+
+M9 formatter drops the id: exit=1
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/sync]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/async]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_carry_the_generated_id_of_the_response
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+4 failed, 49 passed in 1.06s
+restored: True
+
+M10 fallback line drops the id: exit=1
+FAILED tests/unit/test_api_request_id.py::test_a_record_that_cannot_be_formatted_keeps_the_request_id
+1 failed, 52 passed in 1.07s
+restored: True
+
+M11 no scope type check: exit=1
+FAILED tests/unit/test_api_request_id.py::test_lifespan_events_pass_through_the_middleware
+1 failed, 52 passed in 1.04s
+restored: True
+
+M12 middleware not added: exit=1
+FAILED tests/unit/test_api_request_id.py::test_response_carries_a_new_request_id_when_none_is_sent
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[Abc-123]
+FAILED tests/unit/test_api_request_id.py::test_keeps_a_valid_incoming_request_id[aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[empty]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[too long]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[space]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[underscore]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[semicolon]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[newline]
+FAILED tests/unit/test_api_request_id.py::test_replaces_an_invalid_incoming_request_id[non-ascii]
+FAILED tests/unit/test_api_request_id.py::test_an_error_response_from_routing_carries_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/sync]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_of_a_request_carry_its_id[/async]
+FAILED tests/unit/test_api_request_id.py::test_log_lines_carry_the_generated_id_of_the_response
+FAILED tests/unit/test_api_request_id.py::test_a_record_that_cannot_be_formatted_keeps_the_request_id
+FAILED tests/unit/test_api_request_id.py::test_concurrent_requests_do_not_mix_their_ids
+16 failed, 37 passed in 1.08s
+restored: True
+```
+
+**`make check`** (son satırlar, `check.txt`):
+```
+TOTAL                                        1484    131    91%
+Required test coverage of 70% reached. Total coverage: 91.17%
+===================== 601 passed, 141 deselected in 8.19s =====================
+make check exit=0
+```
+
+**Bilinen sınırlar:**
+- 500 yanıtı bu commit'te `X-Request-ID` taşımaz ve hata log satırında id yoktur: yanıtı kullanıcı middleware'lerinin dışındaki `ServerErrorMiddleware` üretir, contextvar o sırada sıfırlanmıştır. Commit 4'ün işi (test `raise_server_exceptions=False` ile).
+- 422 ve 429 yanıtları henüz yok; header testi commit 4 ve 6'da.
+- Gerçek uvicorn koşusunda access log satırındaki id commit 7'de doğrulanacak.
+- `websocket` isteklerine id verilmez.
+
+Sıradaki: commit 4 (merkezi hata yönetimi). Ayrıca commit 7'de gerçek uvicorn access satırında request_id denetlenecek.
