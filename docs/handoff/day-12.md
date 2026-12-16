@@ -661,3 +661,211 @@ exit=0
 - 429 yanıtı henüz yok (commit 6).
 
 Sıradaki: commit 5a (`spec.md` FR-4 satırları; ham diff onaya).
+
+## Commit 5 kanıtları
+`824a944` `feat: add POST /ask` (16 Aralık). Dosyalar: `src/exegesis/api/schemas.py` (yeni), `src/exegesis/api/app.py`, `tests/unit/test_api_ask.py` (yeni), `spec.md` (§4 FR-4 durum kodları ve §12 FR-4 satırı). Yeni bağımlılık yok.
+
+**Kurulum:** `create_app(answer_service)` verilirse `POST /ask` kaydedilir; argümansız çağrıda yalnızca `/health`. Route düz `def`'tir: FastAPI onu worker thread'de çalıştırır ve bağlamı (request id dahil) kopyalar.
+
+Betikler ve ham çıktılar `C:\dev\inceleme\day12-commit5\` altında (repo dışı).
+
+**Kırmızı** (route yokken; `red.txt`, özet). 22 testin hepsi aynı nedenle düştü (`TypeError: create_app() takes 0 positional arguments but 1 was given`); davranış başına ayırt edicilik mutantlarla gösterildi. Geçen 1 test (argümansız uygulamada yalnızca `/health`) koruma testidir, M9 ile sınandı.
+```
+=========================== short test summary info ===========================
+FAILED tests/unit/test_api_ask.py::test_answers_a_question_with_its_citations
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[no_source]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[unverified]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1 padded]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1000]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1000 padded]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[0]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[only spaces]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001 padded]
+FAILED tests/unit/test_api_ask.py::test_broken_json_is_a_422_that_does_not_repeat_the_input
+FAILED tests/unit/test_api_ask.py::test_a_model_failure_is_a_503 - TypeError:...
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[answered]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[no_source]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[unverified]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[422]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[503]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[500]
+FAILED tests/unit/test_api_ask.py::test_slow_answers_run_side_by_side_and_keep_their_request_ids
+22 failed, 1 passed in 1.10s
+exit=1
+```
+
+**Yeşil** (ask, errors, request id, logs, health testleri; `green.txt`):
+```
+........................................................................ [ 78%]
+....................                                                     [100%]
+92 passed in 1.94s
+exit=0
+```
+
+**Mutasyonlar** (`mutate_ask.py`, son biçimlendirilmiş kodda):
+```
+﻿original sha256 034a51b5fd78eed17dd6a2cd35b34d89e01f7caf211b1fc265466a87aa93e309 src/exegesis/api/app.py
+original sha256 437bff02c7e017f8e9c8a5257c8c0cd0bfac45da39715c657a86e650aa6ae501 src/exegesis/api/schemas.py
+original sha256 2dfa33b5bfb2406a48c3bdec684718b4b5a33902c874ae4906decb76e213af48 src/exegesis/api/errors.py
+
+M1 no trimming: exit=1
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1000 padded]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[only spaces]
+2 failed, 21 passed in 0.91s
+restored: True
+
+M2 empty allowed: exit=1
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[0]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[only spaces]
+2 failed, 21 passed in 0.92s
+restored: True
+
+M3 minimum 2: exit=1
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1 padded]
+2 failed, 21 passed in 0.92s
+restored: True
+
+M4 maximum 1001: exit=1
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001 padded]
+2 failed, 21 passed in 0.91s
+restored: True
+
+M5 maximum 999: exit=1
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1000]
+FAILED tests/unit/test_api_ask.py::test_accepts_a_question_of_1_to_1000_characters_after_trimming[1000 padded]
+2 failed, 21 passed in 0.92s
+restored: True
+
+M6 route on the event loop: exit=1
+FAILED tests/unit/test_api_ask.py::test_slow_answers_run_side_by_side_and_keep_their_request_ids
+1 failed, 22 passed in 5.91s
+restored: True
+
+M7 thread without the context: exit=1
+FAILED tests/unit/test_api_ask.py::test_slow_answers_run_side_by_side_and_keep_their_request_ids
+1 failed, 22 passed in 0.92s
+restored: True
+
+M8 question logged: exit=1
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[answered]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[no_source]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[unverified]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[503]
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[500]
+6 failed, 17 passed in 0.95s
+restored: True
+
+M9 /ask without a service: exit=1
+FAILED tests/unit/test_api_ask.py::test_an_app_without_a_service_registers_only_health
+1 failed, 22 passed in 0.91s
+restored: True
+
+M10 unverified is not refused: exit=1
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[unverified]
+1 failed, 22 passed in 0.92s
+restored: True
+
+M11 unverified has no reason: exit=1
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[unverified]
+1 failed, 22 passed in 0.93s
+restored: True
+
+M12 refusal reasons swapped: exit=1
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[no_source]
+2 failed, 21 passed in 0.93s
+restored: True
+
+M13 no disclaimer: exit=1
+FAILED tests/unit/test_api_ask.py::test_answers_a_question_with_its_citations
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[no_source]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[unverified]
+4 failed, 19 passed in 0.92s
+restored: True
+
+M14 no citations: exit=1
+FAILED tests/unit/test_api_ask.py::test_answers_a_question_with_its_citations
+1 failed, 22 passed in 0.94s
+restored: True
+
+M15 wrong snippet: exit=1
+FAILED tests/unit/test_api_ask.py::test_answers_a_question_with_its_citations
+1 failed, 22 passed in 0.92s
+restored: True
+
+M16 no request id: exit=1
+FAILED tests/unit/test_api_ask.py::test_answers_a_question_with_its_citations
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[low_retrieval]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[no_source]
+FAILED tests/unit/test_api_ask.py::test_a_refusal_names_its_reason_and_carries_the_disclaimer[unverified]
+4 failed, 19 passed in 0.93s
+restored: True
+
+M17 LLMError not a 503: exit=1
+FAILED tests/unit/test_api_ask.py::test_a_model_failure_is_a_503
+FAILED tests/unit/test_api_ask.py::test_the_question_is_in_no_log_line[503]
+2 failed, 21 passed in 0.93s
+restored: True
+
+M18 default 422 body: exit=1
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[0]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[only spaces]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001]
+FAILED tests/unit/test_api_ask.py::test_rejects_a_question_outside_1_to_1000_characters[1001 padded]
+FAILED tests/unit/test_api_ask.py::test_broken_json_is_a_422_that_does_not_repeat_the_input
+5 failed, 18 passed in 0.89s
+restored: True
+```
+
+**`make check`** (son satırlar, `check.txt`). İlk koşu `ruff check` E501 (`schemas.py`, 101 karakter) ile çıkış 2 verdi; satır bölündü, biçimlendirildi ve yeniden koşuldu:
+```
+---------------------------------------------------------------
+TOTAL                                        1572    131    92%
+Required test coverage of 70% reached. Total coverage: 91.67%
+===================== 640 passed, 141 deselected in 9.24s =====================
+exit=0
+```
+
+**400 eki (Ali, 16 Aralık).** `spec.md` FR-4 durum kodlarına 400 eklendi; `test_an_unreadable_body_is_a_400_that_does_not_repeat_the_input` yazıldı. Test mevcut davranışı kilitler, bu yüzden ilk koşuda yeşildi (`24 passed`); ayırt ediciliği iki mutantla gösterildi (`mutate_400.py`, `mutations-400.txt`, özet). Yukarıdaki kırmızı, yeşil ve M1–M18 çıktıları bu ekten öncedir.
+```
+M19 default HTTP error body: exit=1
+E   AssertionError: assert {'detail': 'T...ing the body'} == {'error': 'ba...d': 'abc-400'}
+1 failed in 0.95s
+restored: True
+
+M20 400 logs the body: exit=1
+E   assert 'MARKER-7f3a' not in '{"time": "2...quest\\""}\n'
+1 failed in 0.99s
+restored: True
+```
+400 ekiyle son `make check` (son satırlar):
+```
+Required test coverage of 70% reached. Total coverage: 91.67%
+==================== 641 passed, 141 deselected in 10.03s =====================
+exit=0
+```
+
+**Uç girdi yoklaması** (`probe.py`):
+```
+invalid utf-8 400 bad_request
+lone surrogate 422 invalid_request
+no body 422 invalid_request
+```
+
+**Bilinen sınırlar:**
+- İstek gövdesinin boyutu sınırlanmıyor: uzunluk denetimi gövde okunup ayrıştırıldıktan sonra yapılır. Gün 13 güvenlik turuna devir.
+- `spec.md` §12'nin FR-5, FR-6 ve FR-7 satırlarında `/ask` ve API için eski ifadeler kaldı; gün kapanışında düzeltilecek.
+- 429 yok (commit 6).
+- Prod giriş noktası ve depo kablolaması yok; gerçek LLM adaptörü yok.
+- Soru metninin loglanmadığı testi süreç içindedir; gerçek uvicorn koşusu commit 7'de.
+- `test_slow_answers_run_side_by_side_and_keep_their_request_ids` başarısız olursa bariyer 5 sn bekler.
+
+Sıradaki: commit 6 (`feat: limit the request rate per client`).
