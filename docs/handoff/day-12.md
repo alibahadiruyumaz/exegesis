@@ -1,6 +1,6 @@
 # Gün 12: API katmanı
 
-Durum: açık (16 Aralık 2026).
+Durum: kapandı (16 Aralık 2026). Kapanış kaydı dosyanın sonunda.
 
 ## Onaylı plan (özet)
 Kaynak: Ali'nin onayladığı revize plan ve onayla gelen ekler. `/clear` sonrası plan kaybolmasın diye yazıldı; yeni karar içermez.
@@ -708,7 +708,7 @@ exit=0
 
 **Mutasyonlar** (`mutate_ask.py`, son biçimlendirilmiş kodda):
 ```
-﻿original sha256 034a51b5fd78eed17dd6a2cd35b34d89e01f7caf211b1fc265466a87aa93e309 src/exegesis/api/app.py
+original sha256 034a51b5fd78eed17dd6a2cd35b34d89e01f7caf211b1fc265466a87aa93e309 src/exegesis/api/app.py
 original sha256 437bff02c7e017f8e9c8a5257c8c0cd0bfac45da39715c657a86e650aa6ae501 src/exegesis/api/schemas.py
 original sha256 2dfa33b5bfb2406a48c3bdec684718b4b5a33902c874ae4906decb76e213af48 src/exegesis/api/errors.py
 
@@ -1270,3 +1270,127 @@ make check exit=0
 - Kabul 41: bugün karşılanmadı.
 
 Kesilmeyen sıra değişmedi: 9 (ADR-0007, ADR-0003 notu), 10 (gün kapanışı; bu devir STATUS'a orada yazılacak).
+
+## Kapanış (16 Aralık)
+
+### Bağımsız inceleme (kabul 13)
+Taze bağlamlı `reviewer` alt ajanı, `d63d2f7..3f70584` (18 commit); yalnızca okudu, bir şey çalıştırmadı. Kritik 0, yüksek 0, orta 2, düşük 4. Madde 16'yı kod incelemesiyle onayladı.
+
+| No | Derece | Bulgu | Sonuç |
+| --- | --- | --- | --- |
+| O1 | orta → yüksek (Ali) | uzun yol, maskeleme yüzünden sunucuyu bekletiyor | düzeltildi (aşağıda) |
+| O2 | orta | `PGPASSWORD`, `SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`, `clientSecret`, `accessToken` maskelenmiyor; `Authorization: Token x` satırında `x` açık | Gün 13 |
+| D1 | düşük | yüzde kodlu e-posta veya parola access logunda kalıyor | Gün 13 |
+| D2 | düşük | `PassageSource` yalnızca vektör aramasına karşı test edilmiş | Gün 13 |
+| D3 | düşük | `starlette` içe aktarılıyor, `pyproject.toml`'da yok | Gün 13 |
+| D4 | düşük | `spec.md` FR-5/6/7 eski; kabul 12 ve 41 ertelemesinin gerekçesi `spec.md`'de yok | bu kapanışta düzeltildi |
+
+O2 ve D1 sahte değerlerle `mask()` çalıştırılarak doğrulandı (`C:\dev\inceleme\day12-kapanis\check_mask.py`).
+
+### O1 düzeltmesi
+Bu kayıt yazılırken commit atılmadı. Dosyalar: `src/exegesis/api/logs.py`, `tests/unit/test_api_logs.py`, ADR-0007 madde 3.
+
+**Ölçüm, gerçek uvicorn** (`run_longpath.py`, `127.0.0.1`, tek koşu):
+
+| Yol | Önce: istek / `/health` | Sonra: istek / `/health` |
+| --- | --- | --- |
+| 16 000 karakter | 1,091 sn / 0,950 sn | 0,027 sn / 0,062 sn |
+| 64 000 karakter | 17,533 sn / 17,334 sn | 0,002 sn / 0,002 sn |
+
+**Kırmızı** (düzeltmeden önce): `12 failed, 37 passed in 70.81s`. Geçen üç yeni test (2048, 1024, uzun sorgu dizesi) koruma testidir; M3, M7 ve M8 ile sınandı.
+**Yeşil:** `49 passed in 0.89s`.
+**Mutasyonlar** (`mutations-o1.txt`; her birinden sonra özgün baytlar geri yazıldı):
+
+| Mutant | Sonuç |
+| --- | --- |
+| M1 mesaj sınırı yok | 10 failed |
+| M2 sınır 2049 | 1 failed |
+| M3 sınır 2047 | 1 failed |
+| M4 atmak yerine kesmek | 8 failed |
+| M5 yol sınırı yok | 1 failed |
+| M6 yol sınırı 1025 | 1 failed |
+| M7 yol sınırı 1023 | 1 failed |
+| M8 sınır sorgu dizesi atılmadan uygulanıyor | 1 failed |
+
+**Diğer log yolları:** `warnings` `py.warnings` kaydı olarak aynı `mask()`'ten geçer; yığın satırları tek tek `mask()`'ten geçer (ikisi de testli). `src` içinde başka log handler'ı yalnızca CLI'ın `basicConfig`'idir. 2048 karakterlik kötü durum girdilerinde `mask()` en çok 0,025 sn (`audit_paths.py`).
+**Sınırlar:** uzun mesajın tanı bilgisi kaybolur; çok uzun yöntem adı satırın tamamını yer tutucuya çevirir; yığın satırı sayısı sınırsızdır.
+
+### Kapılar
+```
+make check (O1'den önce):        660 passed, 141 deselected, kapsama 91.93%, exit=0
+make test-integration:           129 passed, 672 deselected, exit=0
+make check (O1 ile):             675 passed, 141 deselected, kapsama 91.97%, exit=0
+```
+`make test-integration` sonrası `exegesis` (salt okunur oturum): `laws 3, chunks 624, chunks_fixed 356`. O1 düzeltmesinden sonra entegrasyon testleri yeniden koşulmadı (değişiklik veritabanına dokunmuyor). CI #75 (`3f70584`): success.
+
+### Kabul 9: `curl -i` ile 500
+Geçici uygulama (repoya girmedi; `C:\dev\inceleme\day12-kapanis\boom_app.py`):
+```python
+"""Temporary app for the acceptance 9 check: POST /ask raises an unexpected error."""
+
+from exegesis.api.app import create_app
+from exegesis.api.logs import configure_logging
+from exegesis.generation.refusal import RefusalPolicy
+from exegesis.generation.service import AnswerService
+from fake_llm_provider import FakeLLMProvider
+from fake_passage_source import FakePassageSource
+
+
+class BoomRetriever:
+    def retrieve(self, question: str, k: int) -> list[object]:
+        raise RuntimeError("SIZINTI-ISARETI-5b7e password=hunter2 C:\\gizli\\yol.py")
+
+
+configure_logging()
+
+app = create_app(
+    AnswerService(
+        retriever=BoomRetriever(),
+        passages=FakePassageSource({}),
+        llm=FakeLLMProvider([]),
+        policy=RefusalPolicy(min_top_score=0.5),
+        k=5,
+    )
+)
+```
+Sunucu (yalnızca bu süreç başlatıldı ve durduruldu; `PYTHONPATH=tests`, sürücü `run_boom.py`):
+```
+python -m uvicorn boom_app:app --app-dir <scratchpad> --host 127.0.0.1 --port 64520 --no-proxy-headers
+curl.exe -i -s -X POST http://127.0.0.1:64520/ask -H "Content-Type: application/json" -H "X-Request-ID: curl-500" -d "{\"question\": \"kidem tazminati\"}"
+```
+Ham çıktı:
+```
+HTTP/1.1 500 Internal Server Error
+date: Wed, 16 Dec 2026 13:59:34 GMT
+server: uvicorn
+content-length: 50
+content-type: application/json
+x-request-id: curl-500
+
+{"error":"internal_error","request_id":"curl-500"}
+stopped pid: 27676 exit code: 3
+port 64520 free after stop: True
+'SIZINTI-ISARETI-5b7e' in server log: False
+'hunter2' in server log: False
+'gizli' in server log: False
+```
+
+### Kabul tablosu
+| Kabul | Hedef | Sonuç | Kanıt |
+| --- | --- | --- | --- |
+| 8 | log maskeleme | Kısmi | `test_masks_secrets_and_personal_data`, commit 7 gerçek koşu; O2 ve D1 açık, prod giriş noktası yok |
+| 9 | yanıtta iç detay yok | Geçti | yukarıdaki `curl -i`; `test_an_unexpected_error_becomes_a_500_with_the_request_id` |
+| 12 | HTTPS/TLS | Karşılanmadı | ertelendi (`spec.md` §11) |
+| 13 | bağımsız inceleme | Geçti | `reviewer`, `d63d2f7..3f70584`, 0 / 0 / 2 / 4 |
+| 16 | merkezi hata yönetimi | Geçti | `api/errors.py` `install_error_handling`; reviewer kod incelemesi |
+| 37 | `X-Request-ID` | Geçti | `test_api_request_id.py`; commit 7 gerçek koşuda her access satırında id |
+| 38 | JSON log | Kısmi | commit 7 gerçek koşuda her satır JSON; prod giriş noktası yok |
+| 41 | log and die, supervisor | Karşılanmadı | commit 8 Gün 13'e, supervisor Gün 17 |
+
+ROADMAP Gün 12 hedefi: `/ask`, merkezi hata yönetimi, request-id, JSON log + maskeleme ve rate limit yazıldı ve sahte sağlayıcıyla test edildi (`/ask` ve rate limit FR-4 ile eşlenir); prod giriş noktası yok.
+
+### Anlat testi
+"Request-id ve log neden gerekli": **geçti** (16 Aralık, Ali kendi cümleleriyle, bir ipucu turuyla; eksik kalan: loga yazılmayan somut alanlar).
+
+### Gün 13 devirleri
+Commit 8 (log and die, `sys.excepthook`); istek gövdesi boyutu; hız sınırında IP sayısı sınırı; `--no-proxy-headers` zorlaması; O2, D1, D2, D3.
