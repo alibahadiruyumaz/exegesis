@@ -1,0 +1,73 @@
+# ADR-0007: API katmanı: hata yönetimi, request-id, log, ret eşlemesi, hız sınırı
+
+Durum: Proposed
+Tarih: 16 Aralık 2026
+
+## Bağlam
+`spec.md` FR-4 `POST /ask` sözleşmesini tanımlar. Kabul 8, 9, 16, 37 ve 38 maskeleme, stack trace sızdırmama, merkezi hata yönetimi, `X-Request-ID` ve JSON log ister. Gün 12'de API sahte sağlayıcı ve sahte depolarla yazıldı; prod giriş noktası yoktur. Testler ve kanıtlar: `docs/handoff/day-12.md`.
+
+## Karar ve alternatifler
+
+### 1. Merkezi hata yönetimi (`api/errors.py`)
+- Hata gövdesi `{error, request_id}`; `error` sabit koddur. İstisna mesajı ve istek girdisi yanıta konmaz.
+- `LLMError`, `RetrievalError`, `StorageError`, `EmbeddingError` → 503; doğrulama hatası → 422; HTTP hataları (400, 404, 405) kendi koduyla; diğer `Exception` → 500. 503 ve 500 loglanır.
+- 500'ü `exception_handler(Exception)` değil, saf ASGI `UnhandledErrorMiddleware` üretir; `RequestIdMiddleware`'in içinde durur.
+- **Plandan sapma** (Ali onayladı, 16 Aralık). Starlette 1.10.0 `Exception` handler'ını en dıştaki `ServerErrorMiddleware`'e verir (`applications.py`) ve o istisnayı yeniden fırlatır (`errors.py`). Orada request id sıfırlanmıştır.
+- Alternatifler: `exception_handler(Exception)` (500'de header ve log id'si olmaz); hata durumunda contextvar'ı sıfırlamamak (id sonraki göreve sızabilir); id'yi istisna nesnesine iliştirmek (gizli kanal, access satırı id'siz kalır).
+- Sınır: yanıt başladıktan sonraki hata yeniden fırlatılır; uvicorn'un traceback satırı `request_id` taşımaz. Bugün akışlı route yok.
+
+### 2. Request-id (`api/request_id.py`)
+- Gelen `X-Request-ID` yalnızca `[A-Za-z0-9-]{1,64}` ile tam eşleşirse taşınır, yoksa `uuid4`. Değer yanıt header'ında döner ve istek içindeki log satırlarına `contextvars` ile yazılır. Gövdede yalnızca `/ask` ve hata yanıtlarında bulunur.
+- Alternatifler: gelen değeri olduğu gibi kabul etmek (istemci metni loga girer); gelen değeri hiç kabul etmemek (istemci kendi kimliğiyle izleyemez); id'yi her fonksiyona parametre olarak geçirmek (çekirdek katmanların imzası değişir).
+- Sınır: `websocket`'e id verilmez; `RequestIdMiddleware`'in kendisinin veya dışındaki katmanların hatası ortak gövdeyi ve id'yi taşımaz.
+
+### 3. JSON log ve maskeleme (`api/logs.py`)
+Politika:
+- Her kayıt tek satır JSON'dur; uvicorn logları ve `warnings` aynı handler'dan geçer.
+- İstisna mesajı yazılmaz; yalnızca tür ve yığın satırları (neden zinciri dahil). Log çağrısına istisna nesnesi verilirse tür adına inmesi sağlanır; hazır traceback metni atılır.
+- Access satırında yalnızca yöntem, yol ve durum vardır: sorgu dizesi ve istemci IP'si yazılmaz.
+- Soru metni loglanmaz (uygulama kodu onu log çağrısına vermez; maskeleme buna güvence değildir).
+- Desen maskesi: URL içi kimlik bilgisi, `password`/`token`/`api_key` benzeri anahtarların değeri, `Bearer`, `sk-...`, e-posta, Türkiye cep numarası, 11 haneli kimlik numarası biçimi.
+
+Alternatifler: serbest metin log (kabul 38'i karşılamaz); hazır bir JSON log kütüphanesi (yeni bağımlılık); mesajı maskeleyip istisna mesajını da yazmak (mesajdaki girdi veya sır desene uymazsa sızar); hiç desen maskesi koymamak (kabul 8'i karşılamaz).
+
+Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola maskelenmez. Mesaja önceden gömülen istisna metni (`str(error)`) ve `warnings` mesajı yalnızca desen maskesinden geçer. `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `ExceptionGroup` alt istisnaları yazılmaz. Kurulum, uvicorn'un log ayarından sonra çağrılmalıdır. İstek dışındaki yakalanmayan hatalar için kanca yoktur (commit 8, Gün 13).
+
+### 4. `UNVERIFIED` eşlemesi (`api/schemas.py`)
+- 200 ile `refused=true`, `reason="unverified"`, `answer` boş, `citations` boş. `reason` değerleri `low_retrieval | no_source | unverified`; cevap verildiğinde `null`.
+- Alternatifler: ayrı bir `verified` alanı (istemci iki alanı birlikte yorumlar); `unverified` yerine `no_source` döndürmek ("kaynak yok" ile "doğrulanamadı" ayrımı kaybolur); hata durum kodu dönmek (beklenen bir sonuç hata gibi görünür).
+- ADR-0003 açık soru 2'yi kapatır.
+
+### 5. Hız sınırı (`api/rate_limit.py`)
+- Kayan pencere: istemci adresi başına son 60 sn'de kabul edilen en fazla 10 istek; aşımda 429 ve `Retry-After`. Reddedilen istek sayılmaz. `/ask` yoluna gelen her istek sayılır (400, 422, 405 dahil); `/health` sayılmaz.
+- Saf ASGI middleware; sıra: request-id (dış) → hata yakalama → hız sınırı.
+- Sayaç bellekte ve süreç başınadır; `acquire` içinde `await` olmadığı için kilit yoktur.
+- Adres sunucunun bildirdiği adrestir; uygulama hiçbir header okumaz.
+
+Alternatifler: sabit pencere (dakika sınırında 20 istek geçirir); FastAPI `Depends` (gövde ayrıştırma hatası bağımlılıktan önce fırlar, o istek sayılmaz); paylaşılan depo, ör. Redis (yeni servis ve bağımlılık); hız sınırını proxy veya platforma bırakmak (bugün seçilmiş bir platform yok).
+
+Bilinen sınırlar:
+- Sayaç süreç başınadır: N worker ile sınır fiilen N katıdır; yeniden başlatmada sıfırlanır.
+- Adres değiştiren istemci (ör. IPv6) sınırı aşabilir; pencere içinde tutulan adres sayısı sınırsızdır.
+- Proxy arkasında (madde 6'daki bayrakla) tüm istemciler tek adres görünür ve tek sınırı paylaşır.
+- Trafik yoksa süresi dolan kayıtlar bellekte kalır. İstemci adresi yoksa istekler tek sayacı paylaşır.
+- İstek gövdesinin boyutu sınırlanmıyor.
+
+### 6. `--no-proxy-headers` ve `FORWARDED_ALLOW_IPS`
+uvicorn 0.55.0'da `proxy_headers` varsayılan olarak açıktır; güvenilen adresler `FORWARDED_ALLOW_IPS`, o da yoksa `127.0.0.1,::1`'dir. Güvenilen adresten gelen `X-Forwarded-For` istemci adresi olur (`config.py`, `middleware/proxy_headers.py`).
+
+- **Deploy'da zorunlu:** uvicorn `--no-proxy-headers` ile başlatılır. Bu bayrakla `ProxyHeadersMiddleware` eklenmez ve `FORWARDED_ALLOW_IPS` kullanılmaz.
+- Gerçek koşu (`day-12.md`, commit 7; tek koşu, `127.0.0.1`): bayrakla sahte `X-Forwarded-For` 429 kaldı; bayraksız 12–14. istekler sınıra takılmadı.
+- **Proxy arkasında yeniden karar verilir.** Bayrak korunursa herkes tek sınırı paylaşır. Kaldırılırsa `FORWARDED_ALLOW_IPS` yalnızca proxy'nin adreslerini içermelidir; `*` değeri listedeki ilk, yani istemcinin yazabildiği adresi kabul eder (uvicorn 0.55.0 kaynağından okundu, çalıştırılmadı). Proxy'li kurulum denenmedi.
+- Alternatifler: uygulamanın `X-Forwarded-For`'u kendisinin okuması (güven listesi ikinci bir yerde tutulur); varsayılanı bırakmak (yerel istemci header değiştirerek sınırı aşar).
+- Bugün bu şartı zorlayan bir şey yok: `serve` komutu, Docker veya deploy ayarı yazılmadı; bayrak yalnızca `tests/smoke_app.py`'nin çalıştırma notunda ve elle yapılan koşuda var.
+
+## Sonuçlar
+- API davranışı ağsız ve anahtarsız test edilir.
+- Prod giriş noktası, depo kablolaması ve gerçek LLM adaptörü yoktur; maskeleme ve log kurulumu yalnızca test uygulamasının çağırdığı fonksiyonla kanıtlandı.
+- HTTPS/TLS (kabul 12) ve supervisor (kabul 41) bu kararın dışındadır.
+
+## Açık sorular
+1. Deploy platformu ve proxy (Gün 17–18): madde 6 yeniden karar.
+2. Hız sınırının adres sayısı ve istek gövdesi boyutu (Gün 13 güvenlik turu).
+3. İstek dışı yakalanmayan hatalar (commit 8, Gün 13).

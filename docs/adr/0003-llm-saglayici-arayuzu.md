@@ -44,7 +44,7 @@ Tarih: 16 Aralık 2026
 
 ## Açık sorular
 1. Ret eşiği ve ölçüm yöntemi (yalnızca dev sette; test seti Gün 16'ya kadar kullanılmaz).
-2. `UNVERIFIED` API'ye nasıl eşlenecek (`refused=true` mı, ayrı alan mı); FR-4 şeması değişirse ayrıca onay gerekir.
+2. `UNVERIFIED` API'ye nasıl eşlenecek (`refused=true` mı, ayrı alan mı); FR-4 şeması değişirse ayrıca onay gerekir. Karar notu (16 Aralık, Ali; ADR-0007): `refused=true` + `reason="unverified"`; ayrı alan yok. FR-4 şeması `spec.md`'de güncellendi (`b7d128b`).
 3. `PassageSource` PostgreSQL adaptörü (Gün 12 ön koşulu).
 4. Değerlendirici model ayrımı (ADR-0004).
 5. Yeniden üretimin işe yarayıp yaramadığı ve katı eşleşmenin yanlış ret oranı (Gün 16 eval'i).
