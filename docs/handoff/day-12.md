@@ -1255,3 +1255,18 @@ make check exit=0
 - "İstemci IP'si yok": `127.0.0.1` yalnızca "Uvicorn running on" satırında geçer; bu sunucunun dinlediği adrestir.
 - Başlangıç ve kapanış satırlarında `request_id` yoktur (istek dışı).
 - Tek koşu, tek worker, ardışık istekler, sahte sağlayıcı.
+
+## Commit 8: Gün 13'e devredildi (Ali, 16 Aralık)
+`feat: log and exit on uncaught errors` bugün yazılmadı.
+
+**Gerekçe (onaylı plandan):**
+- Onaylı kesme sırasında ilk sıradadır ("8 Gün 13'e").
+- Kabul 41 bu commit'le de bugün kapanmazdı: supervisor Gün 17'dedir ("41: kısmi").
+
+**Açık kalan:**
+- `src` içinde `sys.excepthook` kurulumu yok (`src` ve `tests` içinde `excepthook` araması boş). Planın "log ve excepthook kurulumu" satırının yalnızca log yarısı yapıldı (`configure_logging`).
+- İstek dışında yakalanmayan bir hata için log ve çıkış davranışı yazılmadı ve test edilmedi.
+- CLI'da beklenmeyen hatalar hâlâ traceback ile çıkar (ADR-0006, "kabul 41 ile ele alınacak").
+- Kabul 41: bugün karşılanmadı.
+
+Kesilmeyen sıra değişmedi: 9 (ADR-0007, ADR-0003 notu), 10 (gün kapanışı; bu devir STATUS'a orada yazılacak).
