@@ -463,3 +463,201 @@ make check exit=0
 - `websocket` isteklerine id verilmez.
 
 Sıradaki: commit 4 (merkezi hata yönetimi). Ayrıca commit 7'de gerçek uvicorn access satırında request_id denetlenecek.
+
+## Commit 4 kanıtları
+`feat: handle errors in one place` (16 Aralık). Dosyalar: `src/exegesis/api/errors.py` (yeni), `src/exegesis/api/app.py`, `tests/unit/test_api_errors.py` (yeni). Yeni bağımlılık yok.
+
+**Plandan sapma (Ali onayladı, 16 Aralık; commit 9'da ADR-0007'ye girecek).** Plandaki `exception_handler(Exception)` yerine 500'ü saf ASGI `UnhandledErrorMiddleware` üretir; `RequestIdMiddleware`'in içinde durur. Neden: Starlette `Exception` handler'ını en dıştaki `ServerErrorMiddleware`'e verir. Orada request id sıfırlanmıştır (yanıtta header, log satırlarında id olmaz) ve istisna yeniden fırlatılır (uvicorn id'siz traceback yazar). Elenen seçenekler: hata durumunda contextvar'ı sıfırlamamak (id sonraki göreve sızabilir); id'yi istisna nesnesine iliştirmek (gizli kanal, access satırı id'siz kalır). Bu yüzden 500'de uvicorn traceback satırı yoktur; yığın bilgisi `exegesis.api.errors` satırındadır.
+
+**Kararlar:** `error` sabit koddur (`internal_error`, `service_unavailable`, `invalid_request`, `not_found`, `method_not_allowed`; diğer HTTP hataları durum adından türetilir). 503 ve 500 loglanır; 422, 404, 405 ayrıca loglanmaz. 405'te `Allow` korunur.
+
+Betikler ve ham çıktılar `C:\dev\inceleme\day12-commit4\` altında (repo dışı).
+
+**Kırmızı** (`errors.py`'de yalnızca geçirgen iskelet varken; `red.txt`). Geçen 3 test (yanıt başladıktan sonra yeniden fırlatma, `CancelledError`, lifespan) koruma testidir; M3, M2 ve M5 ile sınandı.
+```
+FFFFFFFFFFFF...                                                          [100%]
+=========================== short test summary info ===========================
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_becomes_a_500_with_the_request_id
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_does_not_leave_the_application
+FAILED tests/unit/test_api_errors.py::test_the_500_log_line_has_the_request_id_and_no_message
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[LLMError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[RetrievalError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[StorageError]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[too long]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[wrong type]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[missing field]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[broken json]
+FAILED tests/unit/test_api_errors.py::test_an_unknown_path_is_a_404_with_the_common_body
+FAILED tests/unit/test_api_errors.py::test_a_wrong_method_is_a_405_that_still_names_the_allowed_one
+12 failed, 3 passed in 0.85s
+exit=1
+```
+
+**Yeşil** (hata, request id, log ve health testleri; `green.txt`):
+```
+....................................................................     [100%]
+68 passed in 1.19s
+exit=0
+```
+
+**Mutasyonlar** (`mutate_errors.py`; son biçimlendirilmiş koddadır):
+```
+original sha256 5810aa2eb487c77dbfb11b2e9eafdc2dbdc1727867c987113777fb7fb43b7a05 src/exegesis/api/errors.py
+original sha256 29273f795854263d2a97e53b6b0cfcf5a31200a39ab8810497b346bff33144a2 src/exegesis/api/app.py
+
+M1 middleware order reversed: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_becomes_a_500_with_the_request_id
+FAILED tests/unit/test_api_errors.py::test_the_500_log_line_has_the_request_id_and_no_message
+2 failed, 66 passed in 1.22s
+restored: True
+
+M2 catch BaseException: exit=1
+FAILED tests/unit/test_api_errors.py::test_a_cancelled_request_is_not_turned_into_a_500
+1 failed, 67 passed in 1.22s
+restored: True
+
+M3 no re-raise after start: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_error_after_the_response_started_is_raised_again
+1 failed, 67 passed in 1.23s
+restored: True
+
+M4 500 raised again: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_does_not_leave_the_application
+1 failed, 67 passed in 1.19s
+restored: True
+
+M5 no scope type check: exit=1
+FAILED tests/unit/test_api_errors.py::test_a_failed_startup_is_not_answered_as_a_request
+1 failed, 67 passed in 1.19s
+restored: True
+
+M6 no 500 log line: exit=1
+FAILED tests/unit/test_api_errors.py::test_the_500_log_line_has_the_request_id_and_no_message
+1 failed, 67 passed in 1.19s
+restored: True
+
+M7 500 body has the message: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_becomes_a_500_with_the_request_id
+1 failed, 67 passed in 1.20s
+restored: True
+
+M8 middleware not added: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_becomes_a_500_with_the_request_id
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_does_not_leave_the_application
+FAILED tests/unit/test_api_errors.py::test_the_500_log_line_has_the_request_id_and_no_message
+3 failed, 65 passed in 1.24s
+restored: True
+
+M9 LLMError not registered: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[LLMError]
+1 failed, 67 passed in 1.19s
+restored: True
+
+M10 RetrievalError not registered: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[RetrievalError]
+1 failed, 67 passed in 1.21s
+restored: True
+
+M11 StorageError not registered: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[StorageError]
+1 failed, 67 passed in 1.20s
+restored: True
+
+M12 no 503 log line: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[LLMError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[RetrievalError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[StorageError]
+3 failed, 65 passed in 1.23s
+restored: True
+
+M13 default 422 handler: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[too long]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[wrong type]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[missing field]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[broken json]
+4 failed, 64 passed in 1.22s
+restored: True
+
+M14 422 echoes the input: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[too long]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[wrong type]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[missing field]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[broken json]
+4 failed, 64 passed in 1.20s
+restored: True
+
+M15 default 404/405 handler: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unknown_path_is_a_404_with_the_common_body
+FAILED tests/unit/test_api_errors.py::test_a_wrong_method_is_a_405_that_still_names_the_allowed_one
+2 failed, 66 passed in 1.25s
+restored: True
+
+M16 405 drops Allow: exit=1
+FAILED tests/unit/test_api_errors.py::test_a_wrong_method_is_a_405_that_still_names_the_allowed_one
+1 failed, 67 passed in 1.27s
+restored: True
+
+M17 body without request id: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unexpected_error_becomes_a_500_with_the_request_id
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[LLMError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[RetrievalError]
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[StorageError]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[too long]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[wrong type]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[missing field]
+FAILED tests/unit/test_api_errors.py::test_an_invalid_request_is_not_echoed_back_or_logged[broken json]
+FAILED tests/unit/test_api_errors.py::test_an_unknown_path_is_a_404_with_the_common_body
+FAILED tests/unit/test_api_errors.py::test_a_wrong_method_is_a_405_that_still_names_the_allowed_one
+10 failed, 58 passed in 1.23s
+restored: True
+
+M18 500 log has no traceback: exit=1
+FAILED tests/unit/test_api_errors.py::test_the_500_log_line_has_the_request_id_and_no_message
+1 failed, 67 passed in 1.23s
+restored: True
+```
+
+**503 listesine ek (Ali, 16 Aralık).** Onaylı üç türe (`LLMError`, `RetrievalError`, `StorageError`) ek olarak `EmbeddingError` da 503 döner: `VectorRetriever` onu `RetrievalError`'a sarmadan yükseltir. Yukarıdaki kırmızı, yeşil ve M1–M18 çıktıları bu ekten öncedir; ekin kanıtları aşağıdadır (`ext\` alt klasörü).
+
+Ek kırmızı (test eklendi, kod değişmeden):
+```
+......F.........                                                         [100%]
+=========================== short test summary info ===========================
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[EmbeddingError]
+1 failed, 15 passed in 0.85s
+exit=1
+```
+
+Ek yeşil:
+```
+.....................................................................    [100%]
+69 passed in 1.23s
+exit=0
+```
+
+Ek mutant:
+```
+original sha256 2dfa33b5bfb2406a48c3bdec684718b4b5a33902c874ae4906decb76e213af48 src/exegesis/api/errors.py
+
+M19 EmbeddingError not registered: exit=1
+FAILED tests/unit/test_api_errors.py::test_an_unavailable_dependency_becomes_a_503[EmbeddingError]
+1 failed, 68 passed in 1.45s
+restored: True
+```
+
+**`make check`** (son satırlar, ek dahil; `ext\check.txt`):
+```
+TOTAL                                        1535    131    91%
+Required test coverage of 70% reached. Total coverage: 91.47%
+==================== 617 passed, 141 deselected in 10.30s =====================
+exit=0
+```
+
+**Gerçek uvicorn koşusu** (`uvicorn_probe.py`, `127.0.0.1`, tek koşu; `uvicorn_probe.txt`): `/boom` 500 döndü, `exegesis.api.errors` ve access satırı `abc-500` taşıdı, uvicorn traceback satırı yazılmadı. `/stream` (yanıt başladıktan sonra hata) için access satırı `abc-stream` taşıdı, `uvicorn.error` "Exception in ASGI application" satırında `request_id` yoktu. İstisna mesajı logda yoktu (`marker in log: False`).
+
+**Bilinen sınırlar:**
+- Yanıt başladıktan sonraki hata yeniden fırlatılır; istemci yarım yanıt alır ve uvicorn'un traceback satırı `request_id` taşımaz. Bugün akışlı route yok.
+- `RequestIdMiddleware`'in veya onun dışındaki katmanların kendi hataları ortak gövdeyi ve id'yi taşımaz.
+- 429 yanıtı henüz yok (commit 6).
+
+Sıradaki: commit 5a (`spec.md` FR-4 satırları; ham diff onaya).
