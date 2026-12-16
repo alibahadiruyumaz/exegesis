@@ -869,3 +869,248 @@ no body 422 invalid_request
 - `test_slow_answers_run_side_by_side_and_keep_their_request_ids` başarısız olursa bariyer 5 sn bekler.
 
 Sıradaki: commit 6 (`feat: limit the request rate per client`).
+
+## Commit 6 kanıtları
+`feat: limit the request rate per client` (16 Aralık; bu kayıt yazılırken commit atılmadı). Dosyalar: `src/exegesis/api/rate_limit.py` (yeni), `src/exegesis/api/app.py`, `src/exegesis/api/errors.py` (`_error_response` → `error_response`), `tests/unit/test_api_rate_limit.py` (yeni), `spec.md` (§12 FR-4 satırı). Yeni bağımlılık yok.
+
+**Kararlar (Ali onayladı, 16 Aralık):**
+- Kayan pencere: IP başına son 60 sn'de kabul edilen en fazla 10 istek. Sabit pencere elendi (dakika sınırında 20 istek geçirir). 429 ile reddedilen istek sayılmaz.
+- `/ask` yoluna gelen her istek sayılır (400, 422, 405 dahil). Saf ASGI middleware; `Depends` elendi, çünkü `fastapi/routing.py` gövde ayrıştırma hatasını bağımlılıklardan önce fırlatır.
+- Sıra: `RequestId` (dış) → hata yakalama → hız sınırı.
+- Süresi dolan kayıtlar zamanlayıcıyla değil, `/ask` isteği sırasında, en fazla 60 sn'de bir tüm sözlük taranarak silinir.
+- Kilit yok: `acquire` içinde `await` yok, tek event loop.
+- Saat `time.monotonic`, `create_app(clock=...)` ile enjekte edilir. `Retry-After` yukarı yuvarlanır; en eski kayıt pencereden genç olduğu için en az 1'dir.
+
+**Planda ve onayda olmayan ek:** sunucu `--root-path` ile çalışırsa `scope["path"]` öneki de taşır; limiter öneki çıkarır, yoksa sınır atlanırdı (test ve mutant M11).
+
+**uvicorn notu:** kurulu sürümde `proxy_headers=True` varsayılandır ve güvenilen adresler `127.0.0.1,::1`'dir (`uvicorn/config.py`; `FORWARDED_ALLOW_IPS` ortam değişkeni listeyi değiştirir). Bu adreslerden gelen `X-Forwarded-For` istemci adresi olur, yani yerel bir istemci başlığı değiştirerek sınırı aşabilir. Uygulama başlığı okumaz; ama bunu sunucu yapar. **Commit 7'deki gerçek koşu `--no-proxy-headers` ile yapılacak.** Testler süreç içindedir ve `ProxyHeadersMiddleware` onlarda yoktur.
+
+Betik ve ham çıktılar `C:\dev\inceleme\day12-commit6\` altında (repo dışı).
+
+**Kırmızı** (geçirgen iskelet varken; `red.txt`). Geçen 2 test (`/health` sınırsız, varsayılan saat monoton) koruma testidir; M10 ve M23 ile sınandı.
+```
+FFFFFFF.FFFFFFFFFF.                                                      [100%]
+=========================== short test summary info ===========================
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_passes_again_once_retry_after_has_gone_by
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+FAILED tests/unit/test_api_rate_limit.py::test_each_address_is_counted_on_its_own
+FAILED tests/unit/test_api_rate_limit.py::test_a_forged_x_forwarded_for_does_not_get_past_the_limit
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[invalid question]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[broken json]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[unreadable body]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[wrong method]
+FAILED tests/unit/test_api_rate_limit.py::test_the_limit_holds_behind_a_root_path
+FAILED tests/unit/test_api_rate_limit.py::test_requests_without_a_client_address_share_one_limit
+FAILED tests/unit/test_api_rate_limit.py::test_concurrent_requests_are_counted_exactly
+FAILED tests/unit/test_api_rate_limit.py::test_an_error_inside_the_limiter_is_a_500_with_the_request_id
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_logs_neither_the_question_nor_the_address
+FAILED tests/unit/test_api_rate_limit.py::test_expired_addresses_are_forgotten_at_most_once_a_minute
+17 failed, 2 passed in 1.60s
+exit=1
+```
+
+**Yeşil** (hız sınırı, ask, errors, request id, log, health testleri; `green.txt`):
+```
+........................................................................ [ 64%]
+........................................                                 [100%]
+112 passed in 2.35s
+exit=0
+```
+
+**Mutasyonlar** (`mutate_rate_limit.py`, `mutations.txt`). Koşudan sonra yalnızca test dosyası `ruff format` ile yeniden biçimlendirildi; `src` değişmedi.
+```
+original sha256 5596d8393b532c23ea47a95c3586200d02e335d7d993e2816535aa0d0c56e281 src/exegesis/api/rate_limit.py
+original sha256 fb429aa323d9a1adf49a057b1d80c095d2affddb5fdb875b3b0ba15f653c08eb src/exegesis/api/app.py
+
+M1 limit 11: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_passes_again_once_retry_after_has_gone_by
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+FAILED tests/unit/test_api_rate_limit.py::test_each_address_is_counted_on_its_own
+FAILED tests/unit/test_api_rate_limit.py::test_a_forged_x_forwarded_for_does_not_get_past_the_limit
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[invalid question]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[broken json]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[unreadable body]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[wrong method]
+FAILED tests/unit/test_api_rate_limit.py::test_the_limit_holds_behind_a_root_path
+FAILED tests/unit/test_api_rate_limit.py::test_requests_without_a_client_address_share_one_limit
+FAILED tests/unit/test_api_rate_limit.py::test_concurrent_requests_are_counted_exactly
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_logs_neither_the_question_nor_the_address
+15 failed, 4 passed in 1.67s
+restored: True
+
+M2 limit 9: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_passes_again_once_retry_after_has_gone_by
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+FAILED tests/unit/test_api_rate_limit.py::test_each_address_is_counted_on_its_own
+FAILED tests/unit/test_api_rate_limit.py::test_a_forged_x_forwarded_for_does_not_get_past_the_limit
+FAILED tests/unit/test_api_rate_limit.py::test_health_is_neither_limited_nor_counted
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[invalid question]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[broken json]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[unreadable body]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[wrong method]
+FAILED tests/unit/test_api_rate_limit.py::test_the_limit_holds_behind_a_root_path
+FAILED tests/unit/test_api_rate_limit.py::test_requests_without_a_client_address_share_one_limit
+FAILED tests/unit/test_api_rate_limit.py::test_concurrent_requests_are_counted_exactly
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_logs_neither_the_question_nor_the_address
+16 failed, 3 passed in 1.66s
+restored: True
+
+M3 window 61: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+4 failed, 15 passed in 1.69s
+restored: True
+
+M4 expiry > instead of >=: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+1 failed, 18 passed in 1.71s
+restored: True
+
+M5 fixed window: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+1 failed, 18 passed in 1.89s
+restored: True
+
+M6 round down: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+1 failed, 18 passed in 1.65s
+restored: True
+
+M7 rejected calls counted: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+1 failed, 18 passed in 1.67s
+restored: True
+
+M8 one shared key: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_each_address_is_counted_on_its_own
+1 failed, 18 passed in 1.65s
+restored: True
+
+M9 trust X-Forwarded-For: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_a_forged_x_forwarded_for_does_not_get_past_the_limit
+1 failed, 18 passed in 1.65s
+restored: True
+
+M10 every path limited: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_health_is_neither_limited_nor_counted
+1 failed, 18 passed in 1.66s
+restored: True
+
+M11 root path kept: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_limit_holds_behind_a_root_path
+1 failed, 18 passed in 1.70s
+restored: True
+
+M12 only POST counted: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[wrong method]
+1 failed, 18 passed in 1.68s
+restored: True
+
+M13 no address is not limited: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_requests_without_a_client_address_share_one_limit
+1 failed, 18 passed in 1.66s
+restored: True
+
+M14 await between check and record: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_concurrent_requests_are_counted_exactly
+FAILED tests/unit/test_api_rate_limit.py::test_expired_addresses_are_forgotten_at_most_once_a_minute
+2 failed, 17 passed, 1 warning in 1.70s
+restored: True
+
+M15 no Retry-After: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_passes_again_once_retry_after_has_gone_by
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+4 failed, 15 passed in 1.67s
+restored: True
+
+M16 address logged: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_logs_neither_the_question_nor_the_address
+1 failed, 18 passed in 1.66s
+restored: True
+
+M17 limiter outside error handling: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_an_error_inside_the_limiter_is_a_500_with_the_request_id
+1 failed, 18 passed in 2.41s
+restored: True
+
+M18 limiter outside request id: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_an_error_inside_the_limiter_is_a_500_with_the_request_id
+2 failed, 17 passed in 1.77s
+restored: True
+
+M19 middleware not added: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_eleventh_request_in_a_minute_is_a_429
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_passes_again_once_retry_after_has_gone_by
+FAILED tests/unit/test_api_rate_limit.py::test_retry_after_is_rounded_up_to_at_least_one_second
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_does_not_count
+FAILED tests/unit/test_api_rate_limit.py::test_each_address_is_counted_on_its_own
+FAILED tests/unit/test_api_rate_limit.py::test_a_forged_x_forwarded_for_does_not_get_past_the_limit
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[invalid question]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[broken json]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[unreadable body]
+FAILED tests/unit/test_api_rate_limit.py::test_a_request_that_is_not_answered_still_counts[wrong method]
+FAILED tests/unit/test_api_rate_limit.py::test_the_limit_holds_behind_a_root_path
+FAILED tests/unit/test_api_rate_limit.py::test_requests_without_a_client_address_share_one_limit
+FAILED tests/unit/test_api_rate_limit.py::test_concurrent_requests_are_counted_exactly
+FAILED tests/unit/test_api_rate_limit.py::test_an_error_inside_the_limiter_is_a_500_with_the_request_id
+FAILED tests/unit/test_api_rate_limit.py::test_a_rejected_request_logs_neither_the_question_nor_the_address
+16 failed, 3 passed in 1.64s
+restored: True
+
+M20 sweep on every call: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_expired_addresses_are_forgotten_at_most_once_a_minute
+1 failed, 18 passed in 1.86s
+restored: True
+
+M21 never sweeps: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_expired_addresses_are_forgotten_at_most_once_a_minute
+1 failed, 18 passed in 1.82s
+restored: True
+
+M22 sweep forgets everything: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_window_slides_instead_of_restarting_each_minute
+FAILED tests/unit/test_api_rate_limit.py::test_expired_addresses_are_forgotten_at_most_once_a_minute
+2 failed, 17 passed in 1.71s
+restored: True
+
+M23 wall clock by default: exit=1
+FAILED tests/unit/test_api_rate_limit.py::test_the_default_clock_is_monotonic
+1 failed, 18 passed in 1.71s
+restored: True
+```
+
+**`make check`** (son satırlar, `check.txt`). İlk koşu `format-check` ile çıkış 2 verdi (test dosyasında bir satır); biçimlendirildi ve yeniden koşuldu:
+```
+---------------------------------------------------------------
+TOTAL                                        1623    131    92%
+Required test coverage of 70% reached. Total coverage: 91.93%
+==================== 660 passed, 141 deselected in 10.06s =====================
+exit=0
+```
+
+**Bilinen sınırlar (Gün 13 güvenlik turuna devir):**
+- Çok sayıda IP'den (ör. IPv6 adresi değiştirerek) sınır aşılabilir; pencere içinde tutulan adres sayısı sınırsızdır.
+- Sayaç süreç başınadır: N worker ile sınır fiilen N katıdır; yeniden başlatmada sıfırlanır.
+- Proxy arkasında tüm istemciler tek IP görünür ve tek sınırı paylaşır.
+
+**Diğer sınırlar:**
+- Trafik yoksa süresi dolan kayıtlar bellekte kalır; trafik varken bir kayıt yaklaşık 120 sn'ye kadar kalabilir.
+- İstemci adresi yoksa istekler tek ortak sayacı paylaşır.
+- 429 ayrıca loglanmaz; yalnızca access satırında görünür.
+
+Sıradaki: commit 7 (gerçek uvicorn koşusu, `--no-proxy-headers`).
