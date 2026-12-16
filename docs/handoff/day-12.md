@@ -127,4 +127,172 @@ exit=0
 
 Veritabanı: `exegesis-db-1` bu kayıt yazılırken çalışıyordu (`Up 3 minutes (healthy)`, `127.0.0.1:5432`).
 
-Sıradaki: commit 2 (`api/logs.py`).
+## Commit 2 kanıtları
+`feat: log JSON lines with masked secrets` (16 Aralık). Dosyalar: `src/exegesis/api/logs.py`, `tests/unit/test_api_logs.py`. Yeni bağımlılık yok.
+
+Mutasyon betiği ve aşağıdaki ham çıktılar `C:\dev\inceleme\day12-commit2\` altında (repo dışı).
+
+Uvicorn davranışı kod yazmadan önce Context7 (`/kludex/uvicorn`) ve kurulu 0.55.0 kaynağıyla doğrulandı: `Config` varsayılan `LOGGING_CONFIG`'i uygular; `uvicorn` ve `uvicorn.access` kendi handler'larıyla `propagate: False` olur.
+
+**İlk kırmızı** (modül yokken): `ModuleNotFoundError: No module named 'exegesis.api.logs'`, çıkış 2. Çıktısı dosyaya kaydedilmedi.
+
+**İlk mutasyon koşusunda M1 hayatta kaldı** (26 passed): uvicorn handler'ları silinmeyince maskesiz ikinci kopya yazılıyordu, test yalnızca JSON akışına bakıyordu. Teste "stdout ve stderr boş" denetimi eklendi.
+
+**İkinci tur kırmızısı** (`handleError`, `captureWarnings`, iç içe `args`; düzeltmeden önce):
+```
+..........................FFFFFFFF                                       [100%]
+============================== warnings summary ===============================
+tests/unit/test_api_logs.py::test_warnings_are_written_by_the_json_handler
+  C:\dev\exegesis\tests\unit\test_api_logs.py:231: UserWarning: password=hunter2 is deprecated
+    warnings.warn("password=hunter2 is deprecated", UserWarning, stacklevel=1)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ===========================
+FAILED tests/unit/test_api_logs.py::test_a_record_that_cannot_be_formatted_becomes_a_safe_line
+FAILED tests/unit/test_api_logs.py::test_a_closed_log_stream_does_not_break_the_caller
+FAILED tests/unit/test_api_logs.py::test_warnings_are_written_by_the_json_handler
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[list]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[tuple]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict value]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict key]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[nested]
+8 failed, 26 passed, 1 warning in 0.84s
+exit=1
+```
+
+**Yeşil** (`uv run pytest tests/unit/test_api_logs.py -q`):
+```
+..................................                                       [100%]
+34 passed in 0.88s
+exit=0
+```
+
+**Mutasyonlar** (`mutate_logs.py`):
+```
+original sha256 726d85e2ee086e6f341336b32459fa9cffcbef3b69e695469b90da0547499de9
+
+M1 keep uvicorn handlers: exit=1
+FAILED tests/unit/test_api_logs.py::test_uvicorn_logs_are_only_masked_json[uvicorn]
+FAILED tests/unit/test_api_logs.py::test_uvicorn_logs_are_only_masked_json[uvicorn.error]
+FAILED tests/unit/test_api_logs.py::test_access_log_has_no_query_string_or_client_address
+3 failed, 31 passed in 0.82s
+restored: True
+
+M2 keep query string: exit=1
+FAILED tests/unit/test_api_logs.py::test_access_log_has_no_query_string_or_client_address
+1 failed, 33 passed in 0.83s
+restored: True
+
+M3 keep exception args: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_passed_to_a_log_call_is_reduced_to_its_type
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[list]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[tuple]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict value]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict key]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[nested]
+6 failed, 28 passed in 0.83s
+restored: True
+
+M4 keep traceback text: exit=1
+FAILED tests/unit/test_api_logs.py::test_traceback_text_logged_as_a_message_is_dropped
+1 failed, 33 passed in 0.82s
+restored: True
+
+M5 drop the cause chain: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_log_has_types_and_frames_but_no_message[_raise_chained-exegesis.sample]
+FAILED tests/unit/test_api_logs.py::test_exception_log_has_types_and_frames_but_no_message[_raise_chained-uvicorn.error]
+2 failed, 32 passed in 0.82s
+restored: True
+
+M6 no masking: exit=1
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[postgresql://app:hunter2@localhost:5432/exegesis-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[postgresql://app:hun@ter2@localhost/exegesis-ter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[key is sk-aaaaaaaaaaaaaaaaaaaa-sk-aaaaaaaaaaaaaaaaaaaa]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[Bearer bbbbbbbbbbbbbbbbbbbb-bbbbbbbbbbbbbbbbbbbb]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[Authorization: Basic cccccccccccc-cccccccccccc]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[password=hunter2 accepted-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[{"api_key": "hunter2"}-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[EXEGESIS_LLM_API_KEY=hunter2-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[access_token=hunter2&x=1-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[parola: hunter2-hunter2]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[mail from someone@example.com-someone@example.com]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[identity 10000000146 given-10000000146]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[phone 0532 123 45 67-123 45 67]
+FAILED tests/unit/test_api_logs.py::test_masks_secrets_and_personal_data[phone +905321234567-5321234567]
+FAILED tests/unit/test_api_logs.py::test_uvicorn_logs_are_only_masked_json[uvicorn]
+FAILED tests/unit/test_api_logs.py::test_uvicorn_logs_are_only_masked_json[uvicorn.error]
+FAILED tests/unit/test_api_logs.py::test_warnings_are_written_by_the_json_handler
+17 failed, 17 passed in 0.83s
+restored: True
+
+M7 ignore suppressed context: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_log_leaves_out_a_suppressed_context
+1 failed, 33 passed in 0.83s
+restored: True
+
+M8 default handleError: exit=1
+FAILED tests/unit/test_api_logs.py::test_a_record_that_cannot_be_formatted_becomes_a_safe_line
+FAILED tests/unit/test_api_logs.py::test_a_closed_log_stream_does_not_break_the_caller
+2 failed, 32 passed in 0.83s
+restored: True
+
+M9 broken stream raises: exit=1
+FAILED tests/unit/test_api_logs.py::test_a_closed_log_stream_does_not_break_the_caller
+1 failed, 33 passed in 0.84s
+restored: True
+
+M10 warnings not captured: exit=1
+FAILED tests/unit/test_api_logs.py::test_warnings_are_written_by_the_json_handler
+1 failed, 33 passed, 1 warning in 0.82s
+restored: True
+
+M11 list not recursed: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[list]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[nested]
+2 failed, 32 passed in 0.83s
+restored: True
+
+M12 tuple not recursed: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_passed_to_a_log_call_is_reduced_to_its_type
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[list]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[tuple]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict value]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict key]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[nested]
+6 failed, 28 passed in 0.84s
+restored: True
+
+M13 dict not recursed: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_passed_to_a_log_call_is_reduced_to_its_type
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict value]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict key]
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[nested]
+4 failed, 30 passed in 0.83s
+restored: True
+
+M14 dict keys kept: exit=1
+FAILED tests/unit/test_api_logs.py::test_exception_inside_a_container_argument_is_reduced_to_its_type[dict key]
+1 failed, 33 passed in 0.83s
+restored: True
+```
+
+**`make check`** (son satırlar):
+```
+TOTAL                                        1453    131    91%
+Required test coverage of 70% reached. Total coverage: 90.98%
+===================== 583 passed, 141 deselected in 8.56s =====================
+exit=0
+```
+
+**Bilinen sınırlar:**
+- Maskeleme biçime dayanır: anahtar adı olmadan yazılan parola veya log'a doğrudan yazılan soru metni maskelenmez.
+- Mesaja önceden gömülen istisna (`f"{error}"`, `str(error)`) tür adına inmez; yalnızca desen maskesi uygulanır. `asyncio`'nun "Task exception was never retrieved" mesajı da böyledir.
+- `warnings` mesajı ve kaynak satırı log'a yazılır; yalnızca desen maskesi uygulanır.
+- `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `set` ve özel nesnelerin içindeki istisna taranmaz.
+- `ExceptionGroup`'un alt istisnaları yazılmaz.
+- Kimlik numarası olmayan 11 haneli sayılar da maskelenir.
+- Access logunda sorgu dizesi ve istemci IP'si yazılmaz.
+- `configure_logging`'den sonra yapılan bir uvicorn yapılandırması onu ezer (`log_config=None` veya import edilen modülden çağrı gerekir).
+- Testler süreç içindedir; gerçek uvicorn koşusu commit 7'de.
+
+Sıradaki: commit 3 (request-id middleware).
