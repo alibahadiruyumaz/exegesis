@@ -1,6 +1,7 @@
 """Domain objects of the generation layer."""
 
 from dataclasses import dataclass
+from enum import StrEnum
 
 
 @dataclass(frozen=True, slots=True)
@@ -43,3 +44,45 @@ class ValidationResult:
     @property
     def ok(self) -> bool:
         return bool(self.matched) and not self.unmatched
+
+
+class Outcome(StrEnum):
+    """How a question ended.
+
+    ``UNVERIFIED`` means the model replied twice without passing the checks.
+    """
+
+    ANSWERED = "answered"
+    REFUSED = "refused"
+    UNVERIFIED = "unverified"
+
+
+class RefusalReason(StrEnum):
+    """Why a question was refused (FR-6)."""
+
+    LOW_RETRIEVAL = "low_retrieval"
+    NO_SOURCE = "no_source"
+
+
+@dataclass(frozen=True, slots=True)
+class Citation:
+    """A verified citation. ``snippet`` is cut from the retrieved passage."""
+
+    kanun_no: int
+    madde_no: str
+    snippet: str
+
+
+@dataclass(frozen=True, slots=True)
+class Answer:
+    """The result of one question.
+
+    ``text`` and ``citations`` are empty unless ``outcome`` is ``ANSWERED``.
+    ``refusal_reason`` is set only when it is ``REFUSED``.
+    """
+
+    outcome: Outcome
+    text: str
+    citations: tuple[Citation, ...]
+    refusal_reason: RefusalReason | None
+    disclaimer: str
