@@ -19,7 +19,9 @@ Output goes through ``logging`` to stderr. Exit codes:
 0 success; 1 manifest, text or parse error (``eval``: gold set, nothing to
 measure or report not written); 2 usage error or missing
 ``EXEGESIS_DATABASE_URL``; 3 database error; 4 embedding error; 5 the index
-cannot be searched (``eval``).
+cannot be searched (``eval``). An error that none of these catches is logged by
+``exegesis.uncaught`` (exception types and masked frames, no message) and the process
+exits with the interpreter's status 1, the same as exit code 1 above.
 """
 
 import argparse
@@ -57,6 +59,7 @@ from exegesis.ingestion.source import SourceError, load_manifest
 from exegesis.retrieval.hybrid import CANDIDATE_DEPTH, RRF_K, HybridRetriever
 from exegesis.retrieval.ports import ChunkSearch, RetrievalError, Retriever, TextSearch
 from exegesis.retrieval.vector import VectorRetriever
+from exegesis.uncaught import install_excepthook
 
 logger = logging.getLogger(__name__)
 
@@ -99,6 +102,7 @@ def main(
     no database; ``hybrid`` then needs ``text_search`` as well.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
+    install_excepthook()
     args = _parser().parse_args(argv)
     if args.command == "eval":
         return _eval_command(args, embedder, search, text_search)

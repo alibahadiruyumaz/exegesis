@@ -68,7 +68,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 ## Bilinen sorunlar ve sınırlar
 - Bugün boş geçen sözleşme kuralları: `generation` boş paket olduğu ve `src`'de uvicorn import'u olmadığı için bu kurallar şu an bir şey denetlemiyor (`evaluation` ve `retrieval` Gün 6'da kod aldı)
 - Çok kanunlu ingest tek transaction değil: bir kanunda hata olursa önceki kanunlar yazılmış kalır (yeniden çalıştırmak güvenli; ADR-0006)
-- `exegesis ingest`'te `SourceError`, `ParseError`, `StorageError` dışındaki beklenmeyen hatalar traceback ile çıkar (kabul 41 ile ele alınacak)
+- `exegesis ingest`'te `SourceError`, `ParseError`, `StorageError` dışındaki beklenmeyen hatalar `sys.excepthook` ile loglanır, traceback ve mesaj basılmaz, çıkış 1 (Gün 13, `uncaught.py`); thread ve `main()` öncesi hatalar kapsanmaz; kabul 41 Kısmi: supervisor (yeniden başlatma) ve API'nin prod giriş noktasına kurulum Gün 17'dedir
 - `SourceError` mesajı dosya yolunu bilerek gösterir (`source.py:33, 35, 40, 55, 68, 70`); CLI stderr'i, istemci yanıtı değil
 - semgrep test dosyalarını taramıyor (yukarıda, Açık işler)
 - `httpx2-jsfetch` doğrulanamadı (PyPI kaydında kaynak adresi yok); yalnızca emscripten için, kurulmuyor ve pip-audit'te taranmıyor

@@ -1,3 +1,6 @@
+import sys
+from collections.abc import Iterator
+
 import pytest
 
 from exegesis.infrastructure.bge_m3 import BgeM3Embedder
@@ -15,3 +18,11 @@ def bge_m3_embedder() -> BgeM3Embedder:
     embedder = BgeM3Embedder()
     embedder.embed(["yıllık ücretli izin"])
     return embedder
+
+
+@pytest.fixture(autouse=True)
+def restore_excepthook() -> Iterator[None]:
+    """``cli.main`` installs the uncaught-error hook; no test may leave it installed."""
+    saved = sys.excepthook
+    yield
+    sys.excepthook = saved
