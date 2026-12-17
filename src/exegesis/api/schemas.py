@@ -2,9 +2,10 @@
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, StringConstraints
+from pydantic import BaseModel, StringConstraints, field_validator
 
 from exegesis.generation.models import Answer, Outcome, RefusalReason
+from exegesis.generation.prompt import sanitize
 
 Reason = Literal["low_retrieval", "no_source", "unverified"]
 
@@ -19,6 +20,15 @@ class AskRequest(BaseModel):
     question: Annotated[
         str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)
     ]
+
+    @field_validator("question")
+    @classmethod
+    def _has_a_visible_character(cls, value: str) -> str:
+        # Checks only; the question is kept as sent. A question of control or format
+        # characters would reach the model as nothing.
+        if sanitize(value).strip() == "":
+            raise ValueError("the question has no visible character")
+        return value
 
 
 class CitationBody(BaseModel):

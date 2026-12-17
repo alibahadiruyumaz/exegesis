@@ -143,6 +143,26 @@ def test_rejects_a_question_outside_1_to_1000_characters(question: str) -> None:
     assert response.json() == {"error": "invalid_request", "request_id": "abc-422"}
 
 
+@pytest.mark.parametrize(
+    "question",
+    ["\u200b\u200b", "\x00\x01", "\u2028\u2029", "\ufeff \u00ad"],
+    ids=["zero width spaces", "control characters", "line separators", "BOM and soft hyphen"],
+)
+def test_rejects_a_question_made_only_of_control_or_format_characters(question: str) -> None:
+    response = client().post(
+        "/ask", json={"question": question}, headers={"X-Request-ID": "abc-422"}
+    )
+
+    assert response.status_code == 422
+    assert response.json() == {"error": "invalid_request", "request_id": "abc-422"}
+
+
+def test_a_question_that_starts_like_a_heading_is_still_answered() -> None:
+    response = client().post("/ask", json={"question": "Soru: kıdem nedir?"})
+
+    assert response.status_code == 200
+
+
 def test_broken_json_is_a_422_that_does_not_repeat_the_input() -> None:
     response = client().post(
         "/ask",
