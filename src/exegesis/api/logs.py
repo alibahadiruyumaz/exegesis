@@ -26,11 +26,30 @@ request_id_var: ContextVar[str | None] = ContextVar("request_id", default=None)
 _SECRET_PATTERNS = (
     # Credentials in a URL: scheme://user:password@host
     (re.compile(r"://[^/\s]*@"), f"://{MASK}@"),
-    # password=..., "api_key": "...", Authorization: Bearer ...
+    # Credential headers: the whole value goes, whatever the scheme is called
+    # ("Authorization: Token x", "Digest ...", a made-up scheme). Cookies hold session ids.
     (
         re.compile(
-            r"(?i)((?<![a-z])(?:password|passwd|pwd|parola|secret|token|api[_-]?key|authorization)"
-            r"[\"']?\s*[:=]\s*)(?:(?:bearer|basic)\s+)?(?:\"[^\"]*\"|'[^']*'|[^\s,;&}]+)"
+            r"(?i)((?:proxy-)?authorization[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\r\n]+)"
+        ),
+        rf"\g<1>{MASK}",
+    ),
+    (
+        re.compile(r"(?i)((?:set-)?cookie[\"']?\s*[:=]\s*)(?:\"[^\"]*\"|'[^']*'|[^\r\n]+)"),
+        rf"\g<1>{MASK}",
+    ),
+    # password=..., "api_key": "...", PGPASSWORD=..., SECRET_KEY=..., clientSecret: ...
+    # The secret word may sit inside a longer name. What follows it must be a clear new
+    # word: _ or - and more, a camelCase part (upper case then lower case, matched
+    # case-sensitively), or a joined "key" / "accesskey". So "secretKey", "secretkey" and
+    # "token_x" are secret names, but "max_tokens", "tokenizer", "TOKENIZER" and
+    # "secretary" are not.
+    (
+        re.compile(
+            r"(?i)((?<![\w-])[\w-]*(?:password|passwd|pwd|parola|secret|token|api[_-]?key)"
+            r"(?:[_-][\w-]*|(?-i:[A-Z][a-z]\w*)|(?:access)?key(?:[_-][\w-]*)?)?"
+            r"[\"']?\s*[:=]\s*)(?:(?:bearer|basic)\s+)?"
+            r"(?:\"[^\"]*\"|'[^']*'|[^\s,;&}]+)"
         ),
         rf"\g<1>{MASK}",
     ),

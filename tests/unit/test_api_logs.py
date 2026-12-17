@@ -73,6 +73,37 @@ def test_writes_one_json_object_per_log_line(stream: io.StringIO) -> None:
         ("identity 10000000146 given", "10000000146"),
         ("phone 0532 123 45 67", "123 45 67"),
         ("phone +905321234567", "5321234567"),
+        # Names with a prefix or suffix around the secret word.
+        ("PGPASSWORD=hunter2", "hunter2"),
+        ("SECRET_KEY=hunter2", "hunter2"),
+        ("AWS_SECRET_ACCESS_KEY=abcd1234wxyz", "abcd1234wxyz"),
+        ("clientSecret: hunter2", "hunter2"),
+        ('{"accessToken": "hunter2"}', "hunter2"),
+        # Credential headers, whatever the scheme is called.
+        ("Authorization: Token hunter2", "hunter2"),
+        ("Authorization: Digest hunter2", "hunter2"),
+        ("Authorization: Custom-Scheme hunter2", "hunter2"),
+        ("Authorization: ApiKey hunter2", "hunter2"),
+        ("Proxy-Authorization: Negotiate hunter2", "hunter2"),
+        ('{"authorization": "Token hunter2", "n": 1}', "hunter2"),
+        ("X-Api-Key: hunter2", "hunter2"),
+        ("ApiKey: hunter2", "hunter2"),
+        ("Cookie: session=hunter2; theme=dark", "hunter2"),
+        ("Set-Cookie: sid=hunter2; Path=/; HttpOnly", "hunter2"),
+        # A secret word followed by a camelCase part or by a joined "key".
+        ("secretKey=hunter2", "hunter2"),
+        ("secretAccessKey=hunter2", "hunter2"),
+        ("awsSecretAccessKey=hunter2", "hunter2"),
+        ("tokenValue=hunter2", "hunter2"),
+        ("passwordHash=hunter2", "hunter2"),
+        ("SECRETKEY=hunter2", "hunter2"),
+        ("secretkey=hunter2", "hunter2"),
+        ("secretaccesskey=hunter2", "hunter2"),
+        ("AWSSECRETACCESSKEY=hunter2", "hunter2"),
+        # Dict and JSON forms of the credential headers.
+        ("{'Authorization': 'Token hunter2'}", "hunter2"),
+        ('{"Cookie": "session=hunter2"}', "hunter2"),
+        ("{'Set-Cookie': 'sid=hunter2'}", "hunter2"),
     ],
 )
 def test_masks_secrets_and_personal_data(stream: io.StringIO, message: str, raw: str) -> None:
@@ -82,6 +113,58 @@ def test_masks_secrets_and_personal_data(stream: io.StringIO, message: str, raw:
 
     assert raw not in record["message"]
     assert "[MASKED]" in record["message"]
+
+
+@pytest.mark.parametrize("separator", ["=", ": "])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "HTTP_AUTHORIZATION",
+        "X-Authorization",
+        "x_authorization",
+        "proxy_authorization",
+        "upstreamAuthorization",
+        "HTTP_COOKIE",
+    ],
+)
+def test_masks_a_credential_header_under_a_prefixed_name(
+    stream: io.StringIO, name: str, separator: str
+) -> None:
+    logging.getLogger("exegesis.sample").info(f"{name}{separator}hunter2")
+
+    (record,) = records(stream)
+
+    assert "hunter2" not in record["message"]
+    assert "[MASKED]" in record["message"]
+
+
+@pytest.mark.parametrize(
+    "text",
+    [
+        "max_tokens=512",
+        "tokenizer=bge-m3",
+        "TOKENIZER=bge-m3",
+        "Tokenizer=bge-m3",
+        "secretary=ali",
+        "SECRETARY=ali",
+        "secretkeeper=ali",
+        "keyboard: us",
+        "monkey=banana",
+        "author: ali",
+        "authorized: true",
+        "Cookie policy: accepted",
+        "cookies: 3 stored",
+        "passport=U1234",
+        "request_id=abc-123 status=200",
+        "key=value",
+    ],
+)
+def test_keeps_ordinary_lines_that_only_resemble_secret_names(
+    stream: io.StringIO, text: str
+) -> None:
+    logging.getLogger("exegesis.sample").info(text)
+
+    assert records(stream)[0]["message"] == text
 
 
 def test_keeps_ordinary_text_unmasked(stream: io.StringIO) -> None:
