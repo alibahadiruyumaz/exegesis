@@ -7,6 +7,7 @@ from typing import Literal, cast
 from fastapi import FastAPI
 from pydantic import BaseModel
 
+from exegesis.api.body_limit import BodyLimitMiddleware
 from exegesis.api.errors import install_error_handling
 from exegesis.api.logs import request_id_var
 from exegesis.api.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
@@ -17,6 +18,11 @@ from exegesis.generation.service import AnswerService
 # POST /ask, per client address.
 ASK_LIMIT = 10
 ASK_WINDOW_SECONDS = 60.0
+
+# The widest legal body: 1000 characters, each escaped as a 12-byte surrogate pair, plus the
+# envelope, is about 12 KB. Whitespace around the question is stripped before its length is
+# checked, so padding up to this size is accepted too.
+MAX_BODY_BYTES = 16 * 1024
 
 
 class HealthResponse(BaseModel):
@@ -32,8 +38,10 @@ def create_app(
     ``POST /ask`` exists only when a service is given, and only it is rate limited.
     """
     app = FastAPI(title="Exegesis")
+    # Added first, so it is the innermost: inside the rate limit, which counts a request whose
+    # body is too large, and inside the error handling, so a failure in it is a 500 with the id.
+    app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
     if answer_service is not None:
-        # Added first, so it is the innermost: a failure in it is a 500 with the id.
         limiter = SlidingWindowLimiter(ASK_LIMIT, ASK_WINDOW_SECONDS, clock)
         app.add_middleware(RateLimitMiddleware, limiter=limiter, path="/ask")
     install_error_handling(app)

@@ -17,6 +17,10 @@ from exegesis.retrieval.ports import RetrievalError
 
 logger = logging.getLogger(__name__)
 
+PAYLOAD_TOO_LARGE = "payload_too_large"
+# The phrase of 413 differs between Python versions, so its code is fixed here.
+_FIXED_CODES = {413: PAYLOAD_TOO_LARGE}
+
 
 def error_response(
     status: int, error: str, headers: Mapping[str, str] | None = None
@@ -36,7 +40,9 @@ async def _invalid_request(request: Request, error: Exception) -> JSONResponse:
 
 
 async def _http_error(request: Request, error: HTTPException) -> JSONResponse:
-    code = HTTPStatus(error.status_code).phrase.lower().replace(" ", "_")
+    code = _FIXED_CODES.get(error.status_code) or (
+        HTTPStatus(error.status_code).phrase.lower().replace(" ", "_")
+    )
     return error_response(error.status_code, code, error.headers)
 
 
