@@ -93,7 +93,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 36 (secret yönetimi: platform secret'ları), 37 (X-Request-ID), 38 (JSON log), 40 (deploy onay kapısı), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-43 (mimari bağımlılık yönü, DIP), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
 - **Uygulanamaz:** 35 (hesap/rol yok), 39 (yazma işlemi yok), 50-52 (JVM), 54-55 (agent yok), 58 (MCP yok).
 - **ADR ile karara bağlanacak:** 44 (zengin domain modeli).
-- **Ertelenen Önemli maddeler (16 Aralık):** 12 (HTTPS/TLS): yayında bir sunucu ve dış servis çağrısı henüz yok; gelen HTTPS Gün 18'deki deploy ile, giden TLS gerçek LLM adaptörüyle doğrulanır. 41 (log + sıfır olmayan çıkış + yeniden başlatma): log ve çıkış davranışı Gün 13'e devredildi, supervisor (Docker restart politikası) Gün 17'dedir.
+- **Ertelenen Önemli maddeler (16–17 Aralık):** 36 (secret yönetimi): bugün sırlar ortam değişkeniyle taşınır (`.env`; `cli.py` `EXEGESIS_DATABASE_URL`'i okur, LLM anahtarını okuyan kod henüz yok); platform secret'larından dinamik çekme deploy ile Gün 18'dedir. 49 (image taraması): Trivy Gün 17'de kendi Dockerfile'ımızla eklenir; bugün taranmadı. 12 (HTTPS/TLS): yayında bir sunucu ve dış servis çağrısı henüz yok; gelen HTTPS Gün 18'deki deploy ile, giden TLS gerçek LLM adaptörüyle doğrulanır. 41 (log + sıfır olmayan çıkış + yeniden başlatma): log ve çıkış davranışı Gün 13'te yapıldı (`63d2054`), supervisor (Docker restart politikası) Gün 17'dedir.
 
 ## 12. İzlenebilirlik tablosu (gün gün doldurulur)
 | Gereksinim | Test | Kod dosyası | Durum |

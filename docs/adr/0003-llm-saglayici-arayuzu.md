@@ -35,6 +35,7 @@ Tarih: 16 Aralık 2026
 - Gevşek eşleşme (biçim çözümleme, atıflardan birinin tutması): getirilmemiş maddenin kabul edilme riski artar.
 - `UNVERIFIED` yerine `REFUSED` döndürmek: "kaynak yok" ile "cevap doğrulanamadı" ayrımı kaybolur.
 - Eşiğe varsayılan değer vermek: ölçülmemiş bir sayı ürün davranışı olur.
+- Prompt injection için istek başına rastgele nonce'lu sınırlayıcılar (Gün 13): saldırgan taklit edemez, ama istek her seferinde değişir, testlerde nonce enjekte etmek gerekir ve `SYSTEM_INSTRUCTION` ile istek biçimi değişir; istem biçimi henüz ölçülmediği için seçilmedi. Bunun yerine soru ve parça metnine biçimsel sanitasyon uygulanır (`6444374`). Açık alternatif olarak kalır.
 
 ## Sonuçlar
 - Üretim akışı ağsız ve anahtarsız test edilir (sahte sağlayıcı, sahte parça kaynağı, sahte retriever).
@@ -49,4 +50,5 @@ Tarih: 16 Aralık 2026
 4. Değerlendirici model ayrımı (ADR-0004).
 5. Yeniden üretimin işe yarayıp yaramadığı ve katı eşleşmenin yanlış ret oranı (Gün 16 eval'i).
 6. Adaptör eklenirken SDK yasak listesi güncellenecek.
-7. Doğrulayıcı cevap metnindeki madde numaralarını denetlemez, yalnızca `citations` listesini; model metne getirilmemiş bir madde yazıp listeye getirilmiş bir madde koyabilir; Gün 11'de düzeltilmedi (Gün 11 kritik akış incelemesinin bulgusu).
+7. Doğrulayıcı cevap metnindeki madde numaralarını denetlemez, yalnızca `citations` listesini; model metne getirilmemiş bir madde yazıp listeye getirilmiş bir madde koyabilir; Gün 11'de düzeltilmedi (Gün 11 kritik akış incelemesinin bulgusu). Gün 13 senaryo S11 bunu karakterizasyon testiyle belgeler (`dedb8a0`): soruya gömülen sahte JSON cevap, atıf getirilmiş bir maddeyi gösterirse `ANSWERED` döner; bu bir savunma değil, bilinen sınırdır.
+8. Sanitasyon yalnızca biçimsel taklidi etkisizleştirir (kontrol ve gizli karakterler, bölüm başlığı taklidi); "önceki talimatları yok say" türü anlamsal enjeksiyonu engellemez, o modelin davranışına ve doğrulayıcıya bağlıdır. Başlık içine konan birleştirici işaretler (Unicode `Mn`, ör. U+034F) başlık denetimini atlatır; bilinen sınır, düzeltilmedi. Modelin sistem talimatını ihlal etmediği gerçek adaptör olmadan doğrulanamaz (kabul 53 Kısmi).

@@ -27,7 +27,7 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Ret eşiği seçilmedi ve ölçülmedi; yalnızca dev sette ölçümle seçilir.
 - Gün 13 devirleri: K7, `p/python` sabitleme, pip-audit `embedding` kapsamı.
 - Gün 13 devirleri (Gün 12): commit 8 (`feat: log and exit on uncaught errors`, `sys.excepthook`); istek gövdesi boyutu sınırı; hız sınırında tutulan IP sayısı sınırı; uvicorn'un `--no-proxy-headers` ile başlatılmasını zorlayan bir şey yok.
-- Gün 13 devirleri (Gün 12 incelemesi): O2 maske açıkları (`PGPASSWORD`, `SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`, camelCase adlar, `Authorization: Token x`); D1 yüzde kodlu kişisel veri access logunda; D2 `PassageSource` metin aramasına karşı test edilmedi; D3 `starlette` `pyproject.toml`'da yok (eklemek Ali'nin onayına bağlı).
+- Gün 13 devirleri (Gün 12 incelemesi): O2 maske açıkları (`PGPASSWORD`, `SECRET_KEY`, `AWS_SECRET_ACCESS_KEY`, camelCase adlar, `Authorization: Token x`); sonekli başlık adları (`authorization_header`, `authorizationHeader`) maskelenmiyor, bilinen sınır (ADR-0007 §3); D1 yüzde kodlu kişisel veri access logunda; D2 `PassageSource` metin aramasına karşı test edilmedi; D3 `starlette` `pyproject.toml`'da yok (eklemek Ali'nin onayına bağlı).
 - Gün 16 ölçümleri: yeniden üretimin faydası ve katı eşleşmenin yanlış ret oranı; tepe bellek (en geç Gün 16); test seti o güne kadar kullanılmaz.
 - Karpathy kuralları gözlemi (Gün 5–9) bitti, çakışma görülmedi, kurallar kalıyor (Ali, 15 Aralık).
 - Test seti Gün 16'ya kadar ölçümde kullanılmaz.

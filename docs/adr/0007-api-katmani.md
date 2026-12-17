@@ -37,7 +37,7 @@ Uzunluk sınırı (16 Aralık; bağımsız inceleme O1):
 
 Alternatifler: serbest metin log (kabul 38'i karşılamaz); hazır bir JSON log kütüphanesi (yeni bağımlılık); mesajı maskeleyip istisna mesajını da yazmak (mesajdaki girdi veya sır desene uymazsa sızar); hiç desen maskesi koymamak (kabul 8'i karşılamaz).
 
-Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola maskelenmez. Mesaja önceden gömülen istisna metni (`str(error)`) ve `warnings` mesajı yalnızca desen maskesinden geçer. `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `ExceptionGroup` alt istisnaları yazılmaz. Uzunluk sınırı her mesaja ve her yığın satırına uygulanır; yığın satırı sayısı sınırlanmaz (900 çerçeveli bir iz 23 ms, 112 KB ölçüldü). CLI'ın logları bu handler'dan geçmez ve maskelenmez. Kurulum, uvicorn'un log ayarından sonra çağrılmalıdır. İstek dışındaki yakalanmayan hatalar için kanca yoktur (commit 8, Gün 13).
+Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola maskelenmez. `Authorization` ve `Cookie` adının sonuna bir şey eklenirse (`authorization_header`, `authorizationHeader`, `cookiejar`) değer maskelenmez; önüne eklenenler (`HTTP_AUTHORIZATION`, `X-Authorization`, `upstreamAuthorization`, `HTTP_COOKIE`) maskelenir. Mesaja önceden gömülen istisna metni (`str(error)`) ve `warnings` mesajı yalnızca desen maskesinden geçer. `args` içinde yalnızca `list`, `tuple`, `dict` taranır; `ExceptionGroup` alt istisnaları yazılmaz. Uzunluk sınırı her mesaja ve her yığın satırına uygulanır; yığın satırı sayısı sınırlanmaz (900 çerçeveli bir iz 23 ms, 112 KB ölçüldü). CLI'ın logları bu handler'dan geçmez ve maskelenmez. Kurulum, uvicorn'un log ayarından sonra çağrılmalıdır. İstek dışındaki yakalanmayan hatalar için `sys.excepthook` kancası vardır (`uncaught.py`, `cli.main` kurar, `63d2054`): tek satır, istisna türleri ve maskelenmiş yığın satırları, çıkış kodu 1; thread hataları ve `main()` öncesi hatalar kapsanmaz. Yığın satırlarındaki dosya yolları maskelenmez: Windows'ta `C:\Users\<kullanıcı>\...` biçimindeki kullanıcı adı loga girer. Bu kabul edilen bir sınırdır (Gün 13): log yalnızca yerelde ve sunucuda tutulur, istemciye gitmez; yolu göreli yazmak veya kullanıcı dizinini maskelemek yapılmadı.
 
 ### 4. `UNVERIFIED` eşlemesi (`api/schemas.py`)
 - 200 ile `refused=true`, `reason="unverified"`, `answer` boş, `citations` boş. `reason` değerleri `low_retrieval | no_source | unverified`; cevap verildiğinde `null`.
@@ -57,7 +57,7 @@ Bilinen sınırlar:
 - Adres değiştiren istemci (ör. IPv6) sınırı aşabilir; pencere içinde tutulan adres sayısı sınırsızdır.
 - Proxy arkasında (madde 6'daki bayrakla) tüm istemciler tek adres görünür ve tek sınırı paylaşır.
 - Trafik yoksa süresi dolan kayıtlar bellekte kalır. İstemci adresi yoksa istekler tek sayacı paylaşır.
-- İstek gövdesinin boyutu sınırlanmıyor.
+- İstek gövdesi 16 KiB ile sınırlıdır (`BodyLimitMiddleware`, `MAX_BODY_BYTES`, `181f32d`): Content-Length veya akış sayacı aşılırsa 413 ve ortak hata gövdesi (`error` = `payload_too_large`, `request_id`).
 
 ### 6. `--no-proxy-headers` ve `FORWARDED_ALLOW_IPS`
 uvicorn 0.55.0'da `proxy_headers` varsayılan olarak açıktır; güvenilen adresler `FORWARDED_ALLOW_IPS`, o da yoksa `127.0.0.1,::1`'dir. Güvenilen adresten gelen `X-Forwarded-For` istemci adresi olur (`config.py`, `middleware/proxy_headers.py`).
@@ -75,5 +75,5 @@ uvicorn 0.55.0'da `proxy_headers` varsayılan olarak açıktır; güvenilen adre
 
 ## Açık sorular
 1. Deploy platformu ve proxy (Gün 17–18): madde 6 yeniden karar.
-2. Hız sınırının adres sayısı ve istek gövdesi boyutu (Gün 13 güvenlik turu).
-3. İstek dışı yakalanmayan hatalar (commit 8, Gün 13).
+2. Hız sınırında tutulan adres sayısının sınırı (Gün 18). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
+3. İstek dışı yakalanmayan hatalar Gün 13'te kapandı (madde 3 "Sınırlar"); supervisor Gün 17.
