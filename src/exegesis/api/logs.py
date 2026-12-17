@@ -9,6 +9,7 @@ from contextlib import suppress
 from contextvars import ContextVar
 from datetime import UTC, datetime
 from typing import Any, TextIO
+from urllib.parse import unquote
 
 MASK = "[MASKED]"
 # The patterns below take quadratic time on long input, so longer text is never matched.
@@ -62,6 +63,9 @@ _SECRET_PATTERNS = (
 )
 
 
+_CONTROL_CHARACTER = re.compile(r"[\x00-\x1f\x7f]")
+
+
 def mask(text: str) -> str:
     """Replace secrets and personal data that have a recognisable shape.
 
@@ -87,14 +91,28 @@ def _without_exceptions(value: object) -> object:
     return value
 
 
+def _path_for_log(path: str) -> str:
+    """``path`` as sent, or, if it hides a secret once decoded, the masked decoded path.
+
+    The patterns do not know that ``%40`` is ``@``. A line break in the masked text stays
+    percent-encoded, so the log line cannot be split.
+    """
+    decoded = path
+    while (step := unquote(decoded)) != decoded:  # %2540 is %40 is @
+        decoded = step
+    masked = mask(decoded)
+    if masked == decoded:
+        return path
+    return _CONTROL_CHARACTER.sub(lambda found: f"%{ord(found.group()):02X}", masked)
+
+
 def _message(record: logging.LogRecord) -> str:
     """The formatted message, with every exception object reduced to its type."""
     if record.name == "uvicorn.access" and isinstance(record.args, tuple) and len(record.args) == 5:
         _, method, path, _, status = record.args
         # The client address and the query string are left out on purpose.
         path = str(path).split("?", 1)[0]
-        if len(path) > MAX_PATH_LENGTH:
-            path = OMITTED_PATH
+        path = OMITTED_PATH if len(path) > MAX_PATH_LENGTH else _path_for_log(path)
         return f"{method} {path} {status}"
 
     text = str(_without_exceptions(record.msg))

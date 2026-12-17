@@ -459,3 +459,67 @@ def test_an_overlong_stack_frame_is_replaced_as_a_whole(stream: io.StringIO) -> 
     assert elapsed < 1
     assert records(stream)[0]["exception"][0]["frames"][-1] == OMITTED_MESSAGE
     assert "hunter2" not in stream.getvalue()
+
+
+@pytest.mark.parametrize(
+    ("path", "logged"),
+    [
+        ("/ali%40example.com", "GET /[MASKED] 404"),
+        ("/password%3Dhunter2", "GET /password=[MASKED] 404"),
+        ("/password%253Dhunter2", "GET /password=[MASKED] 404"),
+        ("/x%3Ftoken%3Dhunter2", "GET /x?token=[MASKED] 404"),
+    ],
+    ids=["e-mail", "password", "encoded twice", "encoded query separator"],
+)
+def test_a_percent_encoded_secret_in_an_access_path_is_masked(
+    stream: io.StringIO, path: str, logged: str
+) -> None:
+    log_access(path)
+
+    assert records(stream)[0]["message"] == logged
+    assert "hunter2" not in stream.getvalue()
+    assert "example" not in stream.getvalue()
+
+
+@pytest.mark.parametrize("path", ["/a%20b", "/ask%2Fx", "/caf%C3%A9", "/a%0Ab%0Dc"])
+def test_an_access_path_without_a_secret_is_logged_as_sent(stream: io.StringIO, path: str) -> None:
+    log_access(path)
+
+    assert records(stream)[0]["message"] == f"GET {path} 404"
+
+
+@pytest.mark.parametrize("path", ["/a%0Ab%0Dc", "/password%3Dhunter2%20x%0Ainjected%0D%0Aline"])
+def test_a_percent_encoded_line_break_in_an_access_path_stays_on_one_line(
+    stream: io.StringIO, path: str
+) -> None:
+    log_access(path)
+
+    assert len(stream.getvalue().splitlines()) == 1
+    message = records(stream)[0]["message"]
+    assert "\n" not in message
+    assert "\r" not in message
+    assert "%0A" in message
+    assert "hunter2" not in message
+
+
+def test_an_encoded_secret_inside_the_path_limit_is_masked(stream: io.StringIO) -> None:
+    head = "/ali%40example.com"
+    log_access(head + "a" * (1024 - len(head)))
+
+    assert records(stream)[0]["message"] == "GET /[MASKED] 404"
+
+
+def test_the_path_limit_counts_the_path_as_sent_not_as_decoded(stream: io.StringIO) -> None:
+    log_access("/" + "%61" * 342)  # 1027 characters sent, 343 once decoded
+
+    assert records(stream)[0]["message"] == "GET [path omitted] 404"
+
+
+def test_a_deeply_encoded_path_is_logged_in_under_a_second(stream: io.StringIO) -> None:
+    start = time.perf_counter()
+    log_access("/" + "%25" * 341)
+    log_access("/" + "%" + "25" * 400 + "41")
+    elapsed = time.perf_counter() - start
+
+    assert elapsed < 1
+    assert len(records(stream)) == 2
