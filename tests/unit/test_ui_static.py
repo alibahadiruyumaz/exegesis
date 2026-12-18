@@ -1,7 +1,7 @@
 """The UI files hold no way to turn data into HTML or code (acceptance 34).
 
 A deny list: it cannot prove the page safe, it keeps the known sinks out. The behaviour is
-checked by hand in a browser, and a CSP header is planned as the second layer.
+checked by hand in a browser, and the CSP header (api/security_headers.py) is the second layer.
 """
 
 import re

@@ -15,6 +15,7 @@ from exegesis.api.logs import request_id_var
 from exegesis.api.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
 from exegesis.api.request_id import RequestIdMiddleware
 from exegesis.api.schemas import AskRequest, AskResponse
+from exegesis.api.security_headers import UI_PATH, SecurityHeadersMiddleware
 from exegesis.generation.service import AnswerService
 
 # POST /ask, per client address.
@@ -51,8 +52,10 @@ def create_app(
         limiter = SlidingWindowLimiter(ASK_LIMIT, ASK_WINDOW_SECONDS, clock)
         app.add_middleware(RateLimitMiddleware, limiter=limiter, path="/ask")
     install_error_handling(app)
-    # Added last, so it wraps the error handling: a 500 response gets the id too.
+    # Added after the error handling, so it wraps it: a 500 response gets the id too.
     app.add_middleware(RequestIdMiddleware)
+    # Added after the request id, so it is the outermost: every response gets the headers.
+    app.add_middleware(SecurityHeadersMiddleware)
 
     @app.get("/health")
     def health() -> HealthResponse:
@@ -68,7 +71,8 @@ def create_app(
 def _add_ui(app: FastAPI) -> None:
     # A mount, not a middleware: routing hands /ui/... to the static files. A missing folder
     # (a package built without it) is a RuntimeError at start, not a 404 later.
-    app.mount("/ui", StaticFiles(directory=UI_DIRECTORY, html=True, check_dir=True), name="ui")
+    static_files = StaticFiles(directory=UI_DIRECTORY, html=True, check_dir=True)
+    app.mount(UI_PATH, static_files, name="ui")
 
 
 def _add_ask_route(app: FastAPI, answer_service: AnswerService) -> None:
