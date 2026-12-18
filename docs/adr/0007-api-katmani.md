@@ -46,7 +46,7 @@ Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola mas
 
 ### 5. Hız sınırı (`api/rate_limit.py`)
 - Kayan pencere: istemci adresi başına son 60 sn'de kabul edilen en fazla 10 istek; aşımda 429 ve `Retry-After`. Reddedilen istek sayılmaz. `/ask` yoluna gelen her istek sayılır (400, 422, 405 dahil); `/health` sayılmaz.
-- Saf ASGI middleware; sıra: request-id (dış) → hata yakalama → hız sınırı → gövde sınırı (`BodyLimitMiddleware`, en iç; `api/app.py`). Hız sınırı 413 alan isteği de sayar.
+- Saf ASGI middleware; sıra: güvenlik başlıkları (`SecurityHeadersMiddleware`, en dış; ADR-0008) → request-id → hata yakalama → hız sınırı → gövde sınırı (`BodyLimitMiddleware`, en iç; `api/app.py`). Hız sınırı 413 alan isteği de sayar.
 - Sayaç bellekte ve süreç başınadır; `acquire` içinde `await` olmadığı için kilit yoktur.
 - Adres sunucunun bildirdiği adrestir; uygulama hiçbir header okumaz.
 
