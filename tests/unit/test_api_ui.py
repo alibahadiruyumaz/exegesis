@@ -164,16 +164,32 @@ def test_the_page_does_not_use_up_the_ask_quota() -> None:
     assert refused.status_code == 429
 
 
-@pytest.mark.parametrize("path", ["/ui/../../pyproject.toml", "/ui/../pyproject.toml"])
-def test_a_path_that_climbs_out_of_the_folder_is_a_404(path: str) -> None:
-    app = build_app()
+@pytest.mark.parametrize(
+    ("path", "marker"),
+    [
+        # One level up is the api folder; four levels up is the repository root.
+        ("/ui/../app.py", b"create_app"),
+        ("/ui/../../../../pyproject.toml", b"[project]"),
+    ],
+)
+def test_a_path_that_climbs_out_of_the_folder_is_a_404(path: str, marker: bytes) -> None:
+    # The target must exist and hold the marker, or a 404 would prove nothing.
+    target = (STATIC / path.removeprefix("/ui/")).resolve()
+    assert target.is_file()
+    assert marker in target.read_bytes()
 
-    # The same app does serve a real file, so the 404 below is not just a missing mount.
-    assert asgi_get(app, "/ui/app.js")[0] == 200
-    status, body = asgi_get(app, path)
+    status, body = asgi_get(build_app(), path)
 
     assert status == 404
-    assert b"[project]" not in body
+    assert marker not in body
+
+
+def test_dot_dot_is_resolved_but_not_beyond_the_folder() -> None:
+    app = build_app()
+
+    # The same app serves a real file, also through a ".." that stays inside the folder.
+    assert asgi_get(app, "/ui/app.js")[0] == 200
+    assert asgi_get(app, "/ui/../static/app.js")[0] == 200
 
 
 def test_the_static_folder_holds_only_the_three_files() -> None:
