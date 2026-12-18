@@ -1,0 +1,15 @@
+body { font-family: system-ui, sans-serif; margin: 0; line-height: 1.5; }
+main { max-width: 42rem; margin: 2rem auto; padding: 0 1rem; }
+.notice { color: #555; }
+form { display: grid; gap: 0.5rem; }
+textarea { font: inherit; padding: 0.5rem; resize: vertical; }
+button { font: inherit; padding: 0.5rem 1rem; justify-self: start; }
+button:disabled { opacity: 0.6; cursor: wait; }
+#result { margin-top: 1.5rem; }
+/* Line breaks in the text are kept by CSS; no markup is built from the text. */
+.answer, .snippet { white-space: pre-wrap; overflow-wrap: anywhere; }
+.refusal { font-weight: 600; }
+.error { color: #b00020; font-weight: 600; }
+.label, .meta, .disclaimer { font-size: 0.875rem; color: #555; }
+.citation { border: 1px solid #aaa; border-radius: 4px; padding: 0.5rem 0.75rem; margin-bottom: 0.5rem; }
+.citation summary { cursor: pointer; }

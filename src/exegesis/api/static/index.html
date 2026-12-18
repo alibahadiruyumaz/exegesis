@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="tr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Exegesis</title>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <main>
+    <h1>Exegesis</h1>
+    <p class="notice">4857, 6502 ve 6698 sayılı kanunlar üzerinde madde atıflı soru-cevap.</p>
+    <form id="ask-form" method="post">
+      <label for="question">Sorunuz</label>
+      <textarea id="question" name="question" rows="4" maxlength="1000" required></textarea>
+      <button id="send" type="submit">Sor</button>
+    </form>
+    <div id="result" aria-live="polite"></div>
+  </main>
+  <script src="app.js"></script>
+</body>
+</html>
