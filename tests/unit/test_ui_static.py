@@ -25,6 +25,9 @@ FORBIDDEN_IN_JS = {
     "srcdoc": r"srcdoc",
     "createContextualFragment": r"createContextualFragment",
     "DOMParser": r"DOMParser",
+    "setHTMLUnsafe": r"setHTMLUnsafe",
+    "setHTML": r"setHTML\b",
+    "parseHTMLUnsafe": r"parseHTMLUnsafe",
     "timer with a string": r"\bset(?:Timeout|Interval)\s*\(\s*[\"'`]",
     "href": r"\.href\b",
     "src": r"\.src\b",
@@ -46,6 +49,18 @@ def _read(name: str) -> str:
 @pytest.mark.parametrize("pattern", FORBIDDEN_IN_JS.values(), ids=FORBIDDEN_IN_JS.keys())
 def test_the_script_has_no_html_or_code_sink(pattern: str) -> None:
     assert re.search(pattern, _read("app.js")) is None
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        "output.setHTMLUnsafe(body.answer);",
+        "output.setHTML(body.answer);",
+        "Document.parseHTMLUnsafe(body.answer);",
+    ],
+)
+def test_the_deny_list_catches_the_newer_html_sinks(line: str) -> None:
+    assert any(re.search(pattern, line) for pattern in FORBIDDEN_IN_JS.values())
 
 
 def test_text_is_written_in_one_place_inside_el() -> None:

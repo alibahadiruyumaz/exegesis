@@ -10,11 +10,12 @@ from fake_llm_provider import FakeLLMProvider
 from fake_passage_source import FakePassageSource
 from fake_retriever import FakeRetriever
 from fastapi import FastAPI
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse, PlainTextResponse
 from fastapi.testclient import TestClient
 from starlette.routing import Mount
 
 from exegesis.api.app import ASK_LIMIT, MAX_BODY_BYTES, create_app
+from exegesis.api.security_headers import SecurityHeadersMiddleware
 from exegesis.generation.refusal import RefusalPolicy
 from exegesis.generation.service import AnswerService
 from exegesis.retrieval.ports import RetrievedChunk
@@ -54,7 +55,8 @@ def build_app() -> FastAPI:
 
     @app.get("/preset")
     def preset() -> JSONResponse:
-        return JSONResponse({}, headers={"X-Content-Type-Options": "nosniff"})
+        # A value other than ours, so that keeping it would show.
+        return JSONResponse({}, headers={"X-Content-Type-Options": "sniff-me"})
 
     return app
 
@@ -164,6 +166,17 @@ def test_a_header_the_app_already_set_is_replaced_not_repeated() -> None:
     response = client().get("/preset")
 
     assert response.headers.get_list(NOSNIFF) == ["nosniff"]
+
+
+def test_a_preset_csp_under_the_ui_is_replaced_not_kept() -> None:
+    # Wrapped directly: the /ui mount shadows any route added after it.
+    app = SecurityHeadersMiddleware(
+        PlainTextResponse("x", headers={"Content-Security-Policy": "default-src *"})
+    )
+
+    response = TestClient(app).get("/ui/x")
+
+    assert response.headers.get_list(CSP) == [EXPECTED_CSP]
 
 
 def test_behind_a_root_path_the_ui_still_gets_the_csp_and_the_rest_does_not() -> None:
