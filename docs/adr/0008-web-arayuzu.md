@@ -29,6 +29,7 @@ Tarih: 18 Aralık 2026
 - Windows'ta `StaticFiles`, `<>"|?*:` içeren yola 500, `%00` içeren yola 404 verir (Windows 11'de gözlendi, Linux gözlenmedi). 500 yükü log'a maskesiz düşer.
 - Starlette'in en dıştaki `ServerErrorMiddleware`'inin ürettiği 500 (kullanıcı ara katmanlarından biri hata verirse) bu iki başlığı taşımaz.
 - Yükleme göstergesi yok; istek sürerken yalnızca düğme devre dışı kalır.
+- Yeni soru gönderilirken eski cevap ekranda kalır, metin kutusu yazılabilir ve `fetch` için zaman aşımı yoktur.
 - Panel madde metninin tamamını değil, getirilen parçanın ilk 300 karakterini gösterir (`SNIPPET_LIMIT`).
 - Safari denenmedi.
 
