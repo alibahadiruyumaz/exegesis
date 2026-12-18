@@ -75,7 +75,7 @@ function showError(response, body) {
 function citationNode(c) {
   const details = el("details", "citation");
   details.append(el("summary", null, c.kanun_no + " sayılı Kanun, madde " + c.madde_no));
-  details.append(el("p", "label", "Madde metninden alıntı (ilk 300 karakter)"));
+  details.append(el("p", "label", "Getirilen metinden alıntı (ilk 300 karakter)"));
   details.append(el("p", "snippet", c.snippet));
   return details;
 }

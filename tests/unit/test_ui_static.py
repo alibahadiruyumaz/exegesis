@@ -9,6 +9,8 @@ from pathlib import Path
 
 import pytest
 
+from exegesis.generation.service import SNIPPET_LIMIT
+
 STATIC = Path(__file__).parents[2] / "src" / "exegesis" / "api" / "static"
 
 FORBIDDEN_IN_JS = {
@@ -57,6 +59,13 @@ def test_the_script_makes_one_request_to_a_relative_path() -> None:
     js = _read("app.js")
     assert len(re.findall(r"\bfetch\(", js)) == 1
     assert re.search(r'\bfetch\(\s*"\.\./ask"', js)
+
+
+def test_the_snippet_label_names_the_retrieved_text_and_the_real_limit() -> None:
+    # The snippet is the start of a retrieved passage, which may not be the start of the article.
+    js = _read("app.js")
+    assert js.count(f'"Getirilen metinden alıntı (ilk {SNIPPET_LIMIT} karakter)"') == 1
+    assert "Madde metninden" not in js
 
 
 def test_the_page_loads_one_script_from_a_file_and_has_no_inline_code() -> None:
