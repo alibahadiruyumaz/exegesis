@@ -118,5 +118,6 @@ pythonpath = ["tests"]
 addopts = ["--strict-markers"]
 markers = [
     "integration: needs a real PostgreSQL",
+    "e2e: POST /ask over the real app and a real PostgreSQL; also marked integration",
     "model: needs the embedding group and the local bge-m3 files (ADR-0002)",
 ]
