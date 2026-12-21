@@ -1,10 +1,10 @@
 # Gün 15 devri (21 Aralık 2026): test derinleştirme
 
-**Durum: gün AÇIK.** Kapanış (anlat testi, LLM anahtarı ve bütçe kararı, 6 adın adlandırma kararı, `STATUS.md` kapanış güncellemesi) yapılmadı. Kanıtsız hiçbir kabul maddesine "Geçti" yazılmadı; aşağıdaki durum sütunu kanıtın ne kadarının toplandığını söyler.
+**Durum: gün KAPANDI (21 Aralık 2026).** Anlat testi, LLM bütçe kararı, yayın kararı, 6 adın düzeltilmesi ve CI kanıtları tamamlandı; kabul durumları bölüm 8'de. Kanıtsız hiçbir kabul maddesine "Geçti" yazılmadı.
 
 ## 1. Biten adımlar ve commit'ler
 
-Hepsi `main` üzerinde, **push edilmedi**.
+Hepsi `main` üzerinde ve push edildi (`origin/main` `76608c2`).
 
 | Adım | Commit | Konu |
 |---|---|---|
@@ -14,6 +14,8 @@ Hepsi `main` üzerinde, **push edilmedi**.
 | 3 | `caa958b` | `test: add end-to-end tests over real PostgreSQL` |
 | 4 | `f96e82a` | `test: close the seven mutants that survived the first mutation run` |
 | D2 | `851bbbc` | `test: check the text search positions against the passage source` |
+| 5 | `c39359a` | `docs: record day 15 progress` |
+| 6 | `76608c2` | `test: name the six tests after the condition they check` (bölüm 7) |
 
 `src/` değişikliği yalnızca `2a0eda5`'te (`masking.py`, 11 ekleme, 5 silme). Sonraki commit'lerde `src/` değişmedi.
 
@@ -80,7 +82,10 @@ Yedi yeni test: `test_chunker.py` (C2, C8, C9; C9'daki hex değeri mevcut koddan
 
 - `Makefile:23` `--cov-fail-under=70` → `90`; `spec.md:81` (§9) ve `AGENTS.md:60` (`make test` satırı) aynı değişiklikte güncellendi. Ölçüm: %92,54 satır, %92,46 dal (`--cov-branch` yalnızca ölçüm, Makefile'a eklenmedi). Gerekçe `spec.md` §9'da.
 - Kırmızı kanıt: eşik geçici 99 iken `make test` çıkış 2, "FAIL Required test coverage of 99% not reached. Total coverage: 92.54%"; 90'a dönünce çıkış 0. Geçici değişiklik commit'e girmedi.
-- **CI'da eşiğin altında kırmızıya düşme kanıtı yok:** commit'ler push edilmedi. Kanıt yerel `make test` ile sınırlı.
+- **CI kanıtı (push sonrası, 21 Aralık):**
+  - Yeşil, eşik 90: koşu 50753994042 (`c39359a`; `check` logu: `Required test coverage of 90% reached. Total coverage: 92.54%`, `1054 passed`) ve koşu 50842975835 (`76608c2`; `integration`, `check`, `security` success).
+  - Kırmızı, eşik 99: PR #1, dal `ci/prove-coverage-gate-red`, commit `3fe8444` (yalnızca `Makefile:23` `90` → `99`, mesajda "DO NOT MERGE"), koşu 50844625140, olay `pull_request`. `check` failure; log (satır 370, 491–494): `uv run pytest -m "not integration and not model" --cov=src/exegesis --cov-fail-under=99`, `TOTAL 1823 136 93%`, `FAIL Required test coverage of 99% not reached. Total coverage: 92.54%`, `1054 passed, 147 deselected`, `make: *** [Makefile:23: test] Error 1`. `security` ve `integration` success: tek neden eşik.
+  - PR #1 merge edilmeden kapatıldı (`mergedAt: null`, kapanış 16:27:57Z), uzak dal silindi, `origin/main` `76608c2`'de kaldı, `origin/main:Makefile:23` `--cov-fail-under=90`. Yerel dal SHA `3fe8444a3b72e1f7ed881b7082480fa52c97100f` kaydedilip silindi.
 
 ## 4. E2E testleri ve piramit (kabul 22)
 
@@ -101,7 +106,7 @@ Kırmızı kanıtlar (e2e, her birinde bozma geri alındı, `git diff -- src` bo
 - `PostgresPassageSource` kesilmiş metin döndürünce `test_answers_with_the_snippet_read_from_the_database` düştü.
 - `CitationValidator` her atfı geçerli sayınca unverified senaryosu düştü (500, `_citation` içinde `StopIteration`).
 
-Son koşular: `uv run --env-file .env make test-integration` çıkış 0, `135 passed, 1066 deselected`; `make check` çıkış 0, `1054 passed, 147 deselected`. CI `integration` işinde e2e'nin koştuğu **henüz CI'da görülmedi** (push yok).
+Son koşular: `uv run --env-file .env make test-integration` çıkış 0, `135 passed, 1066 deselected`; `make check` çıkış 0, `1054 passed, 147 deselected`. CI `integration` işinde e2e koştu (koşu 50753994042, `c39359a`): `collected 1201 items / 1066 deselected / 135 selected`, `tests/integration/test_e2e_ask.py .....`, `135 passed, 1066 deselected in 7.79s`.
 
 ## 5. D2 (`PassageSource` metin aramasına karşı test)
 
@@ -136,22 +141,38 @@ Yöntem (712'sinin tamamı tek tek okunmadı): kelime sayısı ve ilk kelime da�
 - `test_install_is_idempotent` (`tests/unit/test_uncaught.py:290`): koşul yok.
 - `test_the_stylesheet_loads_nothing` (`tests/unit/test_ui_static.py:96`): "nothing" belirsiz.
 
-(`tests/integration/conftest.py:39` `test_database_url` tarama yanlış pozitifi: fixture, test değil.) Not: `test_nothing_indexed_gives_nothing` beş dosyada aynı adla; ad yeterli ama sınıfları ayırt etmiyor. **Yeniden adlandırma yapılmadı.** Durum: Kısmi (okunmayan ~500 ad ve adlandırma kararı açık).
+(`tests/integration/conftest.py:39` `test_database_url` tarama yanlış pozitifi: fixture, test değil.) Not: `test_nothing_indexed_gives_nothing` beş dosyada aynı adla; ad yeterli ama sınıfları ayırt etmiyor. **Altı ad `76608c2`'de düzeltildi** (davranış ve assert aynı; `pytest --collect-only` öncesi/sonrası farkı yalnız altı ad, 1201 sabit; `make check` 1054 passed, `make test-integration` 135 passed):
+
+| Dosya:satır | Eski | Yeni |
+|---|---|---|
+| `tests/integration/test_postgres_search.py:168` | `test_returns_at_most_k` | `test_returns_only_the_k_nearest_chunks_when_more_are_stored` |
+| `tests/unit/test_fake_chunk_search.py:34` | `test_returns_at_most_k` | `test_returns_only_the_k_nearest_chunks_when_more_are_stored` |
+| `tests/integration/test_postgres_text_search.py:87` | `test_returns_at_most_k` | `test_returns_only_k_matches_when_more_chunks_match` |
+| `tests/unit/test_fake_text_search.py:41` | `test_returns_at_most_k` | `test_returns_only_k_matches_when_more_chunks_match` |
+| `tests/unit/test_uncaught.py:290` | `test_install_is_idempotent` | `test_installing_twice_keeps_the_first_hook` |
+| `tests/unit/test_ui_static.py:96` | `test_the_stylesheet_loads_nothing` | `test_the_stylesheet_has_no_import_and_no_url_reference` |
+
+Durum: Kısmi (yaklaşık 500 ad okunmadı).
 
 ## 8. Kabul maddeleri (Gün 15)
 
 | Kabul | Toplanan kanıt | Durum |
 |---|---|---|
-| 17 | §6 | kanıt toplandı, Geçti kararı kapanışta |
-| 20 | §2 (24/31 → 31/31, betik SHA-256) | kanıt toplandı, Geçti kararı kapanışta |
-| 21 | §3 (yerel kırmızı/yeşil) | Kısmi: CI'da kırmızıya düşme kanıtı yok (push yok) |
-| 22 | §4 (1054 > 130 > 5) | kanıt toplandı; CI'da e2e koşusu görülmedi |
-| 25 | §7 | Kısmi |
+| 17 | §6 | **Geçti** |
+| 20 | §2 (24/31 → 31/31, betik SHA-256) | **Geçti** (skor yalnız seçilen 31 mutantı kapsar) |
+| 21 | §3 (yerel kırmızı/yeşil; CI yeşil 50753994042 ve 50842975835, kırmızı 50844625140, `3fe8444`, PR #1, merge edilmedi) | **Geçti** |
+| 22 | §4 (1054 > 130 > 5; e2e CI'da koştu, 50753994042) | **Geçti** |
+| 25 | §7 (6 ad düzeltildi, `76608c2`) | Kısmi: ~500 ad okunmadı |
 
-## 9. Kalan
+## 9. Anlat testi ve kararlar (21 Aralık, Ali)
 
-- 6 zayıf adın adlandırma kararı (Ali).
-- Anlat testi "Kapsama ile mutation skoru farkı".
-- LLM API anahtarı ve bütçe kararı (Gün 15 sonu).
-- Gün kapanışı: kabul durumlarının kapanış kararı, `STATUS.md` kapanış güncellemesi; `docs/status-ek.md:52` ("kapsama eşiği (%70) gerekçesi") kapatılabilir.
-- Push (Ali, GitHub Desktop) sonrası CI: eşik ve e2e kanıtı.
+- Anlat testi "Kapsama ile mutation skoru farkı": **geçti, iki takip sorusuyla.** İlk cevapta sınırı aşan maddenin reddedileceği sanıldı, düzeltildi. Eksik kalan: mutation skoru yalnız seçilen 31 mutantı kapsar.
+- LLM kararı: en fazla 5 USD tek seferlik; üretici Claude Haiku 5.5, değerlendirici Gemini Flash ücretsiz katman; anahtarlar Gün 16 sabahı.
+- Yayın kararı: canlı deploy yok, `spec.md`'deki plan B (demo videosu + `docker compose up`).
+
+## 10. Kalan ve devirler
+
+- `spec.md` kapsamı ve kabul 12, 36, 40, yayın kararına göre Gün 18 öncesi ayrı commit'te güncellenecek; **bugün yapılmadı**.
+- Gün 16 sabahı: anahtarlar, gerçek LLM adaptörü (Gemini anahtarının adı `AGENTS.md`'ye yazılır).
+- Kabul 25: ~500 test adı okunmadı.
+- `docs/status-ek.md` "bağımsız inceleme küçük 3" (eşik gerekçesi) kapatıldı; yeni karar satırı eklendi.

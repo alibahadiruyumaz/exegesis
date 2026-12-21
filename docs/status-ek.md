@@ -35,6 +35,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - (Gün 4) Süreç: birden fazla dosyaya dokunan commit'te plan gösterilir, Ali'nin onayı olmadan repoya yazılmaz; commit öncesi tam diff, `git status --short`, `make check` (`day-04.md` "Süreç önlemi")
 - (6 Aralık) Kullanıcı düzeyinde `~/.claude/CLAUDE.md` oluşturuldu (Karpathy davranış kuralları; kaynak andrej-karpathy-skills; dosyadaki ifade: "Lisans: MIT (README ve plugin.json beyanı; repoda LICENSE dosyası yok)"). Ali'nin kuralı: proje kurallarıyla (AGENTS.md, CLAUDE.md) çakışırsa proje kuralları uygulanır; Claude Code bu önceliği otomatik sağlamaz, çakışma görülürse bildirilir. Repoya dosya eklenmedi.
 - (Gün 5) Test dublörleri: kendi port'larımız için bellek içi fake serbest (durum doğrulaması); mock (çağrı kaydı/doğrulaması) yalnızca LLM sınırında (ADR-0006 eki, AGENTS.md "Test kuralları"; `88d2a7d`)
+- (Gün 15) Kapsama kapısı %70 → %90 (`dad43a1`; ölçülen %92,54; gerekçe `spec.md` §9); CI'da kırmızı yol kanıtlandı (koşu 50844625140, PR #1, merge edilmedi); "bağımsız inceleme küçük 3" kapandı. Aşağıdaki Gün 5 satırındaki %70 tarihsel kayıttır.
 - (Gün 5) Kapsama: `make test` kapısı %70 (değişmedi); `make test-integration` kapsama raporu basar (`term-missing`), eşik yok, kapı değil (`f8a0575`)
 - (Gün 5) Reviewer araç kısıtı: ajana `Write` verilmedi, oturum kaydıyla kanıtlı (kırmızı yol, sonuç B)
 - (Gün 5) Süreç: `.env` hiçbir biçimde okunmaz (yalnızca `AGENTS.md`'de belgelenmiş `--env-file .env` komutları); diff ve komut çıktıları elle yeniden yazılmaz, ham olarak mesaj metnine konur
@@ -49,7 +50,6 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - `infrastructure/postgres.py`: üç `except psycopg.Error` dalı hiçbir testte çalışmıyor (77-78 `apply_schema`, 90-91 `stored_hashes`, 139-140 `update_law_metadata`); birim %47, entegrasyon %84 (iki rapor ayrı)
 - ruff 0.17.6 format --check .md dosyalarını da sayıyor (31 py + 16 md = 47); Markdown'da neyi biçimlendirdiği doğrulanmadı. ruff format çalıştırılırsa doküman diff'i ayrıca kontrol edilir.
 - gitleaks `git` kipi 49 commit taradığını söylüyor, `rev-list` 50 (kök commit ayrıca tarandı, temiz); nedeni belirlenmedi (`week-01.md` Notlar)
-- Bağımsız inceleme küçük 3: kapsama eşiği (%70) gerekçesi (Gün 15)
 - Bağımsız inceleme küçük 6: test guard'ının `hostaddr` / `PGHOSTADDR` sınırı (Gün 13)
 - Bağımsız inceleme küçük 7: kabul 25 yeniden sayım (Gün 15)
 - 4857 Ek 1: kapanış satırı sınırının somut örneği (resmî fıkra 2, bizde 3); sezgiyle bulunan 10 madde arasında olup olmadığı doğrulanmadı
@@ -57,6 +57,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - Chunker boş paragraflı maddede boş metinli parça üretebilir; gerçek veride 0 (`btrim(metin) = ''` sorgusu)
 - ruff isort `integration`'ı birinci taraf saymıyor (import sırası); `known-first-party` önerisi, karar yok
 - Gün 13: CI güvenlik kapılarının kırmızı yolu (semgrep dahil) denenecek
+- Gün 18 öncesi, ayrı commit (Ali kararı, 21 Aralık: canlı deploy yok, `spec.md` plan B = demo videosu + `docker compose up`): `spec.md` kapsamı ve kabul 12, 36, 40 güncellenecek; henüz yapılmadı
 - Gün 17 öncesi: ham kanun metninin repoya/image'a konması kararı
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
 - Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)
