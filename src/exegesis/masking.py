@@ -32,13 +32,19 @@ _SECRET_PATTERNS = (
     # password=..., "api_key": "...", PGPASSWORD=..., SECRET_KEY=..., clientSecret: ...
     # The secret word may sit inside a longer name. What follows it must be a clear new
     # word: _ or - and more, a camelCase part (upper case then lower case, matched
-    # case-sensitively), or a joined "key" / "accesskey". So "secretKey", "secretkey" and
-    # "token_x" are secret names, but "max_tokens", "tokenizer", "TOKENIZER" and
-    # "secretary" are not.
+    # case-sensitively), a joined "key" / "accesskey", a number or a plural "s". So
+    # "secretKey", "secretkey", "token_x", "password1", "tokens" and "api_keys" are secret
+    # names, but "tokenizer", "TOKENIZER" and "secretary" are not. Token counts
+    # ("max_tokens", "prompt_tokens", ...) are not secrets either: the first lookahead
+    # skips these exact names (not "max_tokens_secret").
     (
         re.compile(
-            r"(?i)((?<![\w-])[\w-]*(?:password|passwd|pwd|parola|secret|token|api[_-]?key)"
-            r"(?:[_-][\w-]*|(?-i:[A-Z][a-z]\w*)|(?:access)?key(?:[_-][\w-]*)?)?"
+            r"(?i)((?<![\w-])"
+            r"(?!(?:max|prompt|completion|total|input|output)_tokens[\"']?\s*[:=])"
+            r"[\w-]*(?:password|passwd|passphrase|pwd|parola|şifre|sifre|secret|token"
+            r"|private[_-]?key|api[_-]?key)"
+            r"(?:[_-][\w-]*|(?-i:[A-Z][a-z]\w*)|(?:access)?key(?:[_-][\w-]*)?"
+            r"|\d+(?:[_-][\w-]*)?|s)?"
             r"[\"']?\s*[:=]\s*)(?:(?:bearer|basic)\s+)?"
             r"(?:\"[^\"]*\"|'[^']*'|[^\s,;&}]+)"
         ),

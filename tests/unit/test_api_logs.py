@@ -167,6 +167,87 @@ def test_keeps_ordinary_lines_that_only_resemble_secret_names(
     assert records(stream)[0]["message"] == text
 
 
+@pytest.mark.parametrize(
+    ("template", "masked"),
+    [("{name}=hunter2", "{name}=[MASKED]"), ('"{name}": "hunter2"', '"{name}": [MASKED]')],
+    ids=["eq", "json"],
+)
+@pytest.mark.parametrize(
+    "name",
+    [
+        # Day 13 review O-1: a number, a plural or another spelling of a secret name.
+        "password1",
+        "passwords",
+        "secret2",
+        "token2",
+        "pwd1",
+        "private_key",
+        "passphrase",
+        "şifre",
+        "sifre",
+        # Extra names agreed on day 15.
+        "tokens",
+        "api_tokens",
+        "access_tokens",
+        "api_keys",
+        "apikeys",
+        "privateKey",
+        "PRIVATE_KEY",
+        "max_token2",
+        "db_password1",
+        "secrets",
+        "ŞİFRE",
+    ],
+)
+def test_masks_a_numbered_plural_or_turkish_secret_name(
+    stream: io.StringIO, name: str, template: str, masked: str
+) -> None:
+    logging.getLogger("exegesis.sample").info(template.format(name=name))
+
+    (record,) = records(stream)
+
+    assert record["message"] == masked.format(name=name)
+
+
+@pytest.mark.parametrize("template", ["{name}=512", '"{name}": 512'], ids=["eq", "json"])
+@pytest.mark.parametrize(
+    "name",
+    [
+        "max_tokens",
+        "MAX_TOKENS",
+        "prompt_tokens",
+        "completion_tokens",
+        "total_tokens",
+        "input_tokens",
+        "output_tokens",
+    ],
+)
+def test_keeps_a_token_count_name_unmasked(stream: io.StringIO, name: str, template: str) -> None:
+    text = template.format(name=name)
+    logging.getLogger("exegesis.sample").info(text)
+
+    assert records(stream)[0]["message"] == text
+
+
+@pytest.mark.parametrize(
+    ("template", "masked"),
+    [("{name}=hunter2", "{name}=[MASKED]"), ('"{name}": "hunter2"', '"{name}": [MASKED]')],
+    ids=["eq", "json"],
+)
+@pytest.mark.parametrize(
+    "name",
+    ["max_tokens_secret", "total_tokens_password", "input_tokens_api_key"],
+)
+def test_masks_a_secret_name_that_starts_with_a_token_count_name(
+    stream: io.StringIO, name: str, template: str, masked: str
+) -> None:
+    logging.getLogger("exegesis.sample").info(template.format(name=name))
+
+    (record,) = records(stream)
+
+    assert record["message"] == masked.format(name=name)
+
+
 def test_keeps_ordinary_text_unmasked(stream: io.StringIO) -> None:
     text = "4857 sayılı Kanun madde 17: 14 gün, max_tokens=512, 2026-12-16"
 
