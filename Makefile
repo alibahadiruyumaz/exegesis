@@ -20,7 +20,7 @@ arch:
 	uv run lint-imports --no-cache
 
 test:
-	uv run pytest -m "not integration and not model" --cov=src/exegesis --cov-fail-under=70
+	uv run pytest -m "not integration and not model" --cov=src/exegesis --cov-fail-under=90
 
 # Needs EXEGESIS_TEST_DATABASE_URL (locally: uv run --env-file .env make test-integration).
 # --tb=short and no --showlocals, so local values such as URLs are never printed.

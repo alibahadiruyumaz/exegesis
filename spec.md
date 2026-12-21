@@ -78,7 +78,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - Entegrasyon: gerçek PostgreSQL üzerinde ingest + retrieval; yerelde Docker Compose servisi, CI'da ayrı `integration` işinde servis konteyneri.
 - Uçtan uca: 3-5 smoke testi.
 - LLM sağlayıcısı testlerde sahte (fake) sağlayıcıyla değiştirilir; CI'da gerçek LLM çağrısı yok.
-- Kapsama eşiği: CI'da `fail-under` tanımlıdır; başlangıç değeri %70 (çekirdek modüller), gerekçe ve revizyon bu belgede tutulur. Kapsama taban metriğidir; kalite mutation testing ile (chunker, atıf doğrulayıcı) denetlenir.
+- Kapsama eşiği: CI'da `fail-under` tanımlıdır (`make test`, `make check` içinde). Eşik %90 (21 Aralık 2026, Gün 15; Gün 2'deki başlangıç değeri %70 idi). Ölçüm kapsamı `src/exegesis` tamamıdır, satır kapsamasıdır ve yalnızca birim testlerinden gelir (entegrasyon ve model testleri hariç). Gerekçe: aynı seçimle ölçülen değer %92,54 (satır; dal kapsaması %92,46, yalnızca ölçüm, kapı değil); eşik ölçümün yaklaşık 2,5 puan altındadır, yani gerçek bir gerilemeyi yakalar, tek bir küçük değişiklikte kırmızı vermez. Veritabanına bağlı `infrastructure/postgres.py` birim testlerle %41'dir; entegrasyon testleri onu `make test-integration` ile kapsar ve o kapı değildir. Gerekçe ve revizyonlar bu belgede tutulur. Kapsama taban metriğidir; kalite mutation testing ile (chunker, atıf doğrulayıcı) denetlenir.
 - Test adları davranışı anlatır; test dağılımı piramit biçimindedir.
 
 ## 10. Güvenlik
