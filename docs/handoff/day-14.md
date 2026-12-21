@@ -1,4 +1,4 @@
-- Gün 14 kapandı (18 Aralık): kabul 3, 19, 34 Geçti; 13 için aşağıdaki not. Anlat testi "XSS nedir": geçti (18 Aralık, Ali). Commit 5, 6 ve sonrası push edilmedi.
+- Gün 14 kapandı (18 Aralık): kabul 3, 19, 34 Geçti; 13 için aşağıdaki not. Anlat testi "XSS nedir": geçti (18 Aralık, Ali). Commit 5, 6 ve sonrası kapanışta push edilmemişti; sonradan push edildi (aşağıdaki "CI" bölümü).
 - Bilinen sınırlar: arayüzdeki reason (hasOwn), Retry-After sınırı ve disclaimer denetimi pytest ile korunmuyor (sunucu tarafı reason mutasyonla kanıtlı); StaticFiles Windows'ta <>"|?*: içeren yola 500 verir, %00 yola 404 (Windows 11'de gözlendi), Linux gözlenmedi; 500 yükü log'a maskesiz düşer; testler make typecheck dışında.
 
 ## Kabul 34: tarayıcı doğrulaması (18 Aralık)
@@ -150,7 +150,9 @@ Alt ajan incelemesi yapıldı (kapsam: Gün 14 arayüz dosyaları), taze oturum 
 
 ## CI
 
-`208b06b` koşu 50250470150 success (18 Aralık, Ali verdi). `52a8faf`, `12eabca` ve sonraki commit'ler push edilmedi.
+`208b06b` koşu 50250470150 success (18 Aralık, Ali verdi). `52a8faf`, `12eabca` ve sonraki commit'ler o tarihte push edilmemişti.
+
+CI (21 Aralık, Ali): `bb0c87b` koşu 50314152339 (#89) success, check/security/integration yeşil; `52a8faf`, `12eabca`, `c9cfcc2`, `ecdc9f8`, `bb0c87b` push edildi (`gh run list`: koşu `2026-12-18T14:20:29Z`).
 
 ## Bilinen sınırlar
 

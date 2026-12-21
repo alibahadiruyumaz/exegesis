@@ -68,7 +68,8 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- CI (18 Aralık, Ali verdi): `208b06b` koşu 50250470150 success. `52a8faf`, `12eabca` ve sonraki commit'ler push edilmedi.
+- CI (18 Aralık, Ali verdi): `208b06b` koşu 50250470150 success. `52a8faf`, `12eabca` ve sonraki commit'ler o tarihte push edilmemişti (aşağıdaki 21 Aralık notuna bakın).
+- CI (21 Aralık, Ali): `bb0c87b` koşu 50314152339 (#89) success, check/security/integration yeşil; `52a8faf`, `12eabca`, `c9cfcc2`, `ecdc9f8`, `bb0c87b` push edildi (`gh run list`: koşu `2026-12-18T14:20:29Z`).
 - CI (17 Aralık, `gh run list`): `b70d971` koşu 50035818096 success; `63d2054` 50034064696; `c740710` 50030860978; `0127ca9` 50029070949; `24bc14a` 50028334345; `dedb8a0` 50027275230; `d4cf06a` 50018106031 success. Commit 9 ve belge düzeltmeleri için CI henüz koşmadı.
 - Her push öncesi yerelde `gitleaks git -v --redact --no-banner .` çalıştırılır (CI #77 olayı, `d4cf06a`).
 - CI #65 (`fcdc900`, 16 Aralık): success. `830c9a6` ve `5942973` aynı push'taydı; `gh run list --commit` ikisi için koşu göstermiyor.
