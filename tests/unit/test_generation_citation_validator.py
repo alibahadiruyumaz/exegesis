@@ -117,3 +117,18 @@ def test_matches_every_article_a_chunk_spans() -> None:
     cited = [CitedArticle(4857, "26"), CitedArticle(4857, "27")]
 
     assert _validate(cited, [_passage(4857, "26", "27")]).ok
+
+
+def test_keeps_the_order_of_first_citation_in_both_lists() -> None:
+    cited = [
+        CitedArticle(4857, "17"),
+        CitedArticle(4857, "99"),
+        CitedArticle(4857, "5"),
+        CitedArticle(4857, "98"),
+        CitedArticle(4857, "17"),
+    ]
+
+    result = _validate(cited, [_passage(4857, "5", "17")])
+
+    assert result.matched == (CitedArticle(4857, "17"), CitedArticle(4857, "5"))
+    assert result.unmatched == (CitedArticle(4857, "99"), CitedArticle(4857, "98"))

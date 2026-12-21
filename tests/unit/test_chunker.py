@@ -1,3 +1,4 @@
+from dataclasses import replace
 from datetime import date
 
 import pytest
@@ -89,4 +90,34 @@ def test_chunk_set_hash_is_stable_when_input_repeats() -> None:
     articles = [make_article(LONG_BLOCKS), make_article(("Kısa madde.",), madde_no="78")]
     assert chunk_set_hash(chunk_law(articles, limit=20)) == chunk_set_hash(
         chunk_law(articles, limit=20)
+    )
+
+
+def test_splits_when_article_is_one_character_over_limit() -> None:
+    length = len("\n".join(LONG_BLOCKS))
+
+    chunks = chunk_article(make_article(LONG_BLOCKS), limit=length - 1)
+
+    assert [chunk.fikra_no for chunk in chunks] == [1, 2, 3]
+
+
+def test_chunk_set_hash_changes_when_only_the_section_changes() -> None:
+    article = make_article(LONG_BLOCKS)
+    other_section = replace(article, bolum="İKİNCİ KISIM Özel")
+
+    assert chunk_set_hash(chunk_law([article], limit=20)) != chunk_set_hash(
+        chunk_law([other_section], limit=20)
+    )
+
+
+def test_chunk_set_hash_keeps_its_recorded_value() -> None:
+    # Stored in laws.chunk_set_hash and compared on every ingest: a change of the value
+    # (for example the JSON separators) would rewrite every law. The hex below was produced
+    # by running chunk_set_hash on exactly these articles with limit=20 on 21 December 2026
+    # (day 15, before any change to the hash format); it is not derived from the test.
+    articles = [make_article(LONG_BLOCKS), make_article(("Kısa madde.",), madde_no="78")]
+
+    assert (
+        chunk_set_hash(chunk_law(articles, limit=20))
+        == "1217d9eebfb5b95b28689e10ab70bae46903bbd2625f7213e3eb1cefaa492ba2"
     )

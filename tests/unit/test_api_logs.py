@@ -11,6 +11,7 @@ import uvicorn
 
 from exegesis.api.app import create_app
 from exegesis.api.logs import configure_logging, request_id_var
+from exegesis.masking import mask
 
 UVICORN_LOGGERS = ("uvicorn", "uvicorn.error", "uvicorn.access")
 MARKER = "QUESTION-MARKER-7f3a"
@@ -604,3 +605,19 @@ def test_a_deeply_encoded_path_is_logged_in_under_a_second(stream: io.StringIO) 
 
     assert elapsed < 1
     assert len(records(stream)) == 2
+
+
+def test_masks_only_the_credentials_of_a_url() -> None:
+    url = "postgresql://app:hunter2@localhost:5432/exegesis"
+
+    assert mask(url) == "postgresql://[MASKED]@localhost:5432/exegesis"
+
+
+@pytest.mark.parametrize("name", ["password12", "secret10", "token123", "pwd99"])
+def test_masks_a_secret_name_with_a_number_of_several_digits(name: str) -> None:
+    assert mask(f"{name}=x") == f"{name}=[MASKED]"
+
+
+def test_masks_a_bare_bearer_token_of_eight_characters_but_not_seven() -> None:
+    assert mask("Bearer " + "a" * 8) == "Bearer [MASKED]"
+    assert mask("Bearer " + "a" * 7) == "Bearer " + "a" * 7
