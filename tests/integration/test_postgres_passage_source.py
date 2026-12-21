@@ -24,6 +24,7 @@ from exegesis.infrastructure.postgres import (
     PostgresChunkStore,
     PostgresFixedChunkStore,
     PostgresPassageSource,
+    PostgresTextSearch,
     connect,
 )
 from exegesis.ingestion.models import Chunk, LawSource
@@ -85,6 +86,41 @@ def test_passage_matches_the_chunk_the_vector_search_returned(conn: Connection) 
         [passage] = source.passages([found])
 
         assert (passage.text, passage.articles) == (chunk.metin, found.articles)
+
+
+def test_passage_matches_the_chunk_the_text_search_returned(conn: Connection) -> None:
+    # One word per chunk, so each question finds exactly one chunk. The article numbers
+    # ("9", "10", "11") sort differently as text than in document order, so a numbering
+    # other than the searches' would read another chunk.
+    words = {
+        (LAW_A, "9"): "zebra",
+        (LAW_A, "10"): "kuantum",
+        (LAW_A, "11"): "fotosentez",
+        (LAW_B, "9"): "masa",
+        (LAW_B, "10"): "bardak",
+        (LAW_B, "11"): "pencere",
+    }
+    for kanun_no in (LAW_A, LAW_B):
+        write_law(
+            conn,
+            kanun_no,
+            [
+                make_chunk(kanun_no, madde_no, None, f"madde {madde_no} {word} hakkindadir")
+                for (law, madde_no), word in words.items()
+                if law == kanun_no
+            ],
+        )
+    search = PostgresTextSearch(conn)
+    source = PostgresPassageSource(conn, ChunkIndex.ARTICLE)
+
+    for (kanun_no, madde_no), word in words.items():
+        [found] = search.matching(word, 1)
+        [passage] = source.passages([found])
+
+        assert found.articles == ((kanun_no, madde_no),)
+        assert passage == Passage(
+            kanun_no, ((kanun_no, madde_no),), f"madde {madde_no} {word} hakkindadir"
+        )
 
 
 def test_numbering_follows_id_after_a_law_is_rewritten(conn: Connection) -> None:
