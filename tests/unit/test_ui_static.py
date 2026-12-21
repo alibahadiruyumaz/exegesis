@@ -93,7 +93,7 @@ def test_the_page_loads_one_script_from_a_file_and_has_no_inline_code() -> None:
     assert re.search(r'<form\b[^>]*\smethod="post"', html)
 
 
-def test_the_stylesheet_loads_nothing() -> None:
+def test_the_stylesheet_has_no_import_and_no_url_reference() -> None:
     css = _read("style.css")
     assert "@import" not in css
     assert "url(" not in css

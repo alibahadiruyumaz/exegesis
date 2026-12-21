@@ -84,7 +84,7 @@ def test_counts_the_position_over_all_chunks_of_the_law(harness: PostgresTextHar
     check_counts_the_position_over_all_chunks_of_the_law(harness)
 
 
-def test_returns_at_most_k(harness: PostgresTextHarness) -> None:
+def test_returns_only_k_matches_when_more_chunks_match(harness: PostgresTextHarness) -> None:
     check_returns_at_most_k(harness)
 
 

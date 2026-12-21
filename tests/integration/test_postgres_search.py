@@ -165,7 +165,9 @@ def test_orders_ties_by_law_then_position(
     check_orders_ties_by_law_then_position(harness)
 
 
-def test_returns_at_most_k(harness: PostgresSearchHarness | ArticleSearchHarness) -> None:
+def test_returns_only_the_k_nearest_chunks_when_more_are_stored(
+    harness: PostgresSearchHarness | ArticleSearchHarness,
+) -> None:
     check_returns_at_most_k(harness)
 
 

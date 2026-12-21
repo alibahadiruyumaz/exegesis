@@ -287,7 +287,7 @@ def raised(error: BaseException) -> tuple[type[BaseException], BaseException, ob
         return type(caught), caught, caught.__traceback__
 
 
-def test_install_is_idempotent() -> None:
+def test_installing_twice_keeps_the_first_hook() -> None:
     install_excepthook()
     first = sys.excepthook
 
