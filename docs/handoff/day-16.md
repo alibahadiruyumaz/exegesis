@@ -163,5 +163,7 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 
 ## Sıradaki
 Adım 4b dev ölçümü; test setine dokunulmaz.
-- Önce workspace harcama sınırı doğrulanacak.
-- Kör etiket için getirilen parçaları hash'ten gösterecek, repo dışı bir betik gerekecek; betik hakem kararlarını göstermeyecek.
+- Workspace sınırı (4 USD), anahtarın workspace'i ve auto-reload'un kapalı olduğu 22 Aralık'ta Ali tarafından ekran görüntüsüyle doğrulandı.
+- Sıradaki: Docker'ı açıp db'yi başlat, sonra dev üretimi (ayrı onayla):
+  `uv run --no-sync --env-file .env exegesis eval --config article --answers --min-top-score 0.46`
+- Sonra: getirilen parçaları hash'ten gösteren repo dışı betik (hakem kararlarını göstermez), sahte iddialar ve kör etiketler, commit, ardından hakem. Ön kayıttaki sıra geçerli.
