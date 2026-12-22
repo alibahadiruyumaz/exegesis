@@ -29,6 +29,12 @@ Tarih: 16 Aralık 2026
 - İki ret nedeni vardır: `LOW_RETRIEVAL` (sonuç boş veya en iyi skor eşiğin altında; model çağrılmaz) ve `NO_SOURCE` (model "kaynakta yok" der; atıflar atılır, yeniden üretim yapılmaz).
 - `RefusalPolicy(min_top_score)` zorunlu parametredir, varsayılanı yoktur. Skor ölçeği retriever'a göre değişir (kosinüs benzerliği, `ts_rank_cd`, RRF toplamı).
 
+### Yeniden deneme ve süre sınırı (22 Aralık 2026, Gün 16)
+- Claude adaptöründe SDK yeniden deneme sayısı varsayılan 0'dır (`POST /ask`); eval 2 verecek (Adım 3; `EVAL_MAX_RETRIES`). Fark bilinçlidir: `/ask`'te bir istemci bekler, eval'de geçici bir sağlayıcı hatası ölçümü eksik bırakmamalıdır.
+- Gerekçe: `anthropic` 2.21.0, yeniden deneme hakkı varken sunucunun `retry-after` değerini üst sınır olmadan bekler. 2 denemeyle soru başına en çok 6 HTTP isteği olur (FR-5 yeniden üretimi dahil) ve bekleme süresi sınırlanamaz; `retry-after` yoksa yaklaşık 183 sn.
+- 0 ile soru başına en çok 2 HTTP isteği olur. 30 sn zaman aşımı her ağ beklemesini sınırlar, çağrının toplam süresini sınırlamaz.
+- `/ask` için toplam süre sınırı yoktur; prod giriş noktasıyla birlikte Gün 17'ye kaldı.
+
 ## Alternatif
 - SDK'yı servisten doğrudan çağırmak: testler ağa ve anahtara bağlanır, bağımlılık yönü kuralı bozulur.
 - Düzeltme notuyla yeniden üretmek: ikinci bir istek biçimi ve onun testleri gerekir; faydası ölçülmedi.
