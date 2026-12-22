@@ -155,6 +155,12 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 - Bilinen sınır: Gemini içerik engeli sağlayıcı hatası sayılır (üç ardışık hata sayacına da girer).
 - Gün kapanışı: `spec.md` FR-5 ve FR-7 satırlarındaki "gerçek LLM adaptörü yok" ifadeleri güncellenecek.
 
+## Adım 4b: ret eşiği (22 Aralık)
+- **Eşik: 0.46** (ön kayıt bölüm 1). En küçük değer `q028`'in `top_score`'u, 0.4624.
+- Kaynak: `eval/reports/article-dev-20261222T194843Z-d4a9468.json` (commit `d4a9468`, `dirty: false`, 24 ölçülen soru). LLM veya hakem çağrısı yok.
+- Bilinen sınır: eşik tek bir sorunun skoruna dayanıyor.
+- Retrieval raporu cevaplanamaz soruların skorunu listelemiyor; `AGENTS.md`'deki "yalnız dev soruları listelenir" ifadesi gün kapanışında netleştirilecek.
+
 ## Sıradaki
 Adım 4b dev ölçümü; test setine dokunulmaz.
 - Önce workspace harcama sınırı doğrulanacak.
