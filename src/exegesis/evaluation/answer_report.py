@@ -35,7 +35,6 @@ _NOTE = (
     "Üretim deterministik değildir ve bu tek koşudur. Faithfulness bir LLM değerlendiricinin "
     "kararıdır. Maliyet yalnız bildirilen token sayısından tahmin edilir."
 )
-_PENDING = "karar bekliyor (provider_refusal var)"
 
 
 def build_answer_report(
@@ -50,9 +49,9 @@ def build_answer_report(
 ) -> dict[str, Any]:
     """Combine a run's records with the gold set. Later lines of a question win.
 
-    An ``error`` or unrun question stays in the denominators. The refusal rates
-    are ``None`` while the provider declined any question: how that counts is not
-    decided yet. A judged answer without a claim is left out of faithfulness.
+    An ``error``, unrun, ``unverified`` or ``provider_refusal`` question stays in
+    the denominators and is no refusal. A judged answer without a claim is left out
+    of faithfulness.
     """
     questions = dev_questions(items)
     latest = {record.id: record for record in answers}
@@ -63,7 +62,6 @@ def build_answer_report(
     outcomes = {"answerable": _count(answerable), "unanswerable": _count(unanswerable)}
     unjudged = [r["id"] for r in rows if r["outcome"] == ANSWERED and r["id"] not in verdicts]
     unfinished = any(r["outcome"] in (ERROR, _NOT_RUN) for r in rows)
-    declined = any(r["outcome"] == PROVIDER_REFUSAL for r in rows)
     return {
         "status": "eksik" if unjudged or unfinished else "tam",
         "created_at": created_at.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%SZ"),
@@ -73,8 +71,8 @@ def build_answer_report(
         "answerable_count": len(answerable),
         "unanswerable_count": len(unanswerable),
         "outcomes": outcomes,
-        "correct_refusal_rate": _refusal_rate(unanswerable, declined),
-        "false_refusal_rate": _refusal_rate(answerable, declined),
+        "correct_refusal_rate": _refusal_rate(unanswerable),
+        "false_refusal_rate": _refusal_rate(answerable),
         **_citation_accuracy(answerable),
         **_faithfulness(rows, verdicts),
         "unjudged": unjudged,
@@ -126,8 +124,8 @@ def _count(rows: Sequence[dict[str, Any]]) -> dict[str, int]:
     return {name: sum(row["outcome"] == name for row in rows) for name in _OUTCOMES}
 
 
-def _refusal_rate(rows: Sequence[dict[str, Any]], declined: bool) -> float | None:
-    if declined or not rows:
+def _refusal_rate(rows: Sequence[dict[str, Any]]) -> float | None:
+    if not rows:
         return None
     return sum(row["outcome"] in _REFUSALS for row in rows) / len(rows)
 
@@ -207,14 +205,13 @@ def _generation(answers: Sequence[AnswerRecord], price: Price) -> dict[str, Any]
     }
 
 
-def _ratio(value: float | None, missing: str = "yok") -> str:
-    return missing if value is None else f"{value:.4f}"
+def _ratio(value: float | None) -> str:
+    return "yok" if value is None else f"{value:.4f}"
 
 
 def render_answer_markdown(report: dict[str, Any]) -> str:
     run, judge = report["run"], report["judge"]
-    declined = any(o[PROVIDER_REFUSAL] for o in report["outcomes"].values())
-    missing = _PENDING if declined else "yok"
+    declined = {group: o[PROVIDER_REFUSAL] for group, o in report["outcomes"].items()}
     lines = [
         f"# Answer eval: {run['config']} ({run['split']})",
         "",
@@ -225,8 +222,10 @@ def render_answer_markdown(report: dict[str, Any]) -> str:
         f"- judged_answers: {report['judged_answers']}",
         f"- empty_claim_lists: {report['empty_claim_lists']}",
         f"- unjudged: {len(report['unjudged'])}",
-        f"- correct_refusal_rate: {_ratio(report['correct_refusal_rate'], missing)}",
-        f"- false_refusal_rate: {_ratio(report['false_refusal_rate'], missing)}",
+        f"- correct_refusal_rate: {_ratio(report['correct_refusal_rate'])} "
+        f"(provider_refusal: {declined['unanswerable']})",
+        f"- false_refusal_rate: {_ratio(report['false_refusal_rate'])} "
+        f"(provider_refusal: {declined['answerable']})",
         f"- citation_accuracy (soru ortalaması): {_ratio(report['citation_accuracy_mean'])}",
         f"- citation_accuracy (toplam): {_ratio(report['citation_accuracy_pooled'])} "
         f"({report['citations_expected']}/{report['citations_total']})",

@@ -129,15 +129,21 @@ def test_unverified_is_not_a_refusal_on_either_side() -> None:
     assert result["outcomes"]["unanswerable"]["unverified"] == 1
 
 
-def test_refusal_rates_wait_for_a_decision_when_the_provider_declined() -> None:
+def test_a_provider_refusal_is_no_refusal_and_is_counted_beside_each_rate() -> None:
+    def declined(item_id: str) -> AnswerRecord:
+        return answer_record(item_id, status="provider_refusal", citations=())
+
     result = report(
-        [item("q001"), item("q002", False)],
-        [answer_record("q001", status="provider_refusal", citations=()), refused("q002")],
+        [item("q001"), item("q002"), *(item(i, False) for i in ("q003", "q004", "q005"))],
+        [declined("q001"), refused("q002"), declined("q003"), declined("q004"), refused("q005")],
     )
 
-    assert (result["correct_refusal_rate"], result["false_refusal_rate"]) == (None, None)
-    assert result["outcomes"]["answerable"]["provider_refusal"] == 1
-    assert "karar bekliyor" in render_answer_markdown(result)
+    assert result["correct_refusal_rate"] == pytest.approx(1 / 3)
+    assert result["false_refusal_rate"] == 0.5
+    assert result["status"] == "tam"
+    markdown = render_answer_markdown(result)
+    assert "- correct_refusal_rate: 0.3333 (provider_refusal: 2)\n" in markdown
+    assert "- false_refusal_rate: 0.5000 (provider_refusal: 1)\n" in markdown
 
 
 def test_citation_accuracy_counts_answered_answerable_questions_only() -> None:
