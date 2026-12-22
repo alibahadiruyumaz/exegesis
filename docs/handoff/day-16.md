@@ -116,7 +116,7 @@ Lite'ta hepsi bir günlük kotaya sığar. 3.8-flash'a geçilirse (RPD 20) dev v
 - `--resume` üst sınırı: soru başına en çok 2 deneme (ilk koşu hariç); sonra soru `error` kalır ve paydada başarısız sayılır.
 - Değerlendirici geçme ölçütü: eklenen sahte iddiaların en az %80'i yakalanır (5'te 4) ve kör etiketlerle uyum en az 10'da 8. Geçmezse istem bir kez değişir, yeni sahte iddialarla tekrar; sonrası "Model ve yedek kuralı".
 - (a) Kör etiket cevap düzeyinde ikili: "bütün iddialar kaynakta var / yok". Değerlendirici karşılığı: desteklenen = toplam ise "var". Ali her cevabın yanında getirilen parçaları görür.
-- (b) Sahte iddialar zor türden: değiştirilmiş süre veya sayı, ters çevrilmiş koşul, yanlış maddeye bağlanan hüküm; her türden en az bir.
+- (b) Sahte iddialar zor türden: değiştirilmiş süre veya sayı, ters çevrilmiş koşul, yanlış maddeye bağlanan hüküm; her türden en az bir. "Yanlış maddeye bağlanan hüküm" sahte iddiası cevap **metnine** yazılır: değerlendiriciye atıf listesi gitmez (Ali, 22 Aralık: faithfulness = iddia getirilen parçalarda destekleniyor mu; atıf doğruluğu ayrı metrik).
 - Test sonucu varsayılan retriever'ı değiştirmez (B kalır); B geride kalırsa ADR-0002'ye not. Testten sonra eşik, istem, retriever ayarlanmaz.
 
 ### Adım 4b `docs:` dev ölçümü
@@ -143,5 +143,11 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 - Adım 2 sonrası `EXEGESIS_JUDGE_API_KEY`. (`EXEGESIS_LLM_API_KEY` geçerli: service account anahtarı.)
 - Gemini koşullarının (18+, profesyonel kullanım) uygunluğunu teyit.
 
-## Sıradaki: Adım 2
-Adım 2 için Ali'nin onayı gerekir. Adım (e) kapandı.
+## Adım 2 sonucu (22 Aralık)
+- Tamamlandı: `b2d47476d388a1e5d3da0453e4f18724c7a6dd26` `feat: add the Gemini judge adapter behind the LLM port`.
+- Gemini istek gövdesi gerçek çağrıyla **doğrulanmadı**.
+- TLS alt sınırı değerlendiricide 1.3, üreticide 1.2.
+- Adım 3'ün `spec.md` commit'inde faithfulness tanımı yazılacak: "cevaptaki iddiaların getirilen parçalarda desteklenen payı".
+
+## Sıradaki: Adım 3
+Adım 3 için Ali'nin onayı gerekir.
