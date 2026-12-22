@@ -146,7 +146,7 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 
 ## Adım 2 sonucu (22 Aralık)
 - Tamamlandı: `b2d47476d388a1e5d3da0453e4f18724c7a6dd26` `feat: add the Gemini judge adapter behind the LLM port`.
-- Gemini istek gövdesi gerçek çağrıyla **doğrulanmadı**.
+- Gemini hakemi tek gerçek istekle doğrulandı: `result: ok`, 2 iddia, `supported: [True, False]`, `input=278 output=43`. Bu, hakem kalitesini ölçmez; kalite 4c'de ölçülecek.
 - TLS alt sınırı değerlendiricide 1.3, üreticide 1.2.
 - Adım 3'ün `spec.md` commit'inde faithfulness tanımı yazılacak: "cevaptaki iddiaların getirilen parçalarda desteklenen payı".
 
@@ -156,4 +156,4 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 - Gün kapanışı: `spec.md` FR-5 ve FR-7 satırlarındaki "gerçek LLM adaptörü yok" ifadeleri güncellenecek.
 
 ## Sıradaki
-Tek gerçek Gemini isteği, sonra Adım 4a.
+Adım 4a ön kayıt. Dev ölçümü ön kayıt commit'lenmeden başlamaz; test setine dokunulmaz.
