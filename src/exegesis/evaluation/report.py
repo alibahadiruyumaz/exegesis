@@ -158,20 +158,24 @@ def _write_new(path: Path, text: str) -> None:
 
 
 def write_report(report: EvalReport, out_dir: Path) -> tuple[Path, Path]:
-    """Write both files to ``out_dir`` without overwriting; return their paths.
+    """Write both files to ``out_dir``; see ``write_pair``."""
+    return write_pair(out_dir, report_stem(report), render_json(report), render_markdown(report))
+
+
+def write_pair(out_dir: Path, stem: str, json_text: str, markdown_text: str) -> tuple[Path, Path]:
+    """Write ``stem``.json and ``stem``.md without overwriting; return their paths.
 
     Raises ReportError if either file exists or cannot be written. If only the
     Markdown file fails, the JSON file stays and the message names it.
     """
-    stem = report_stem(report)
     json_path, markdown_path = out_dir / f"{stem}.json", out_dir / f"{stem}.md"
     try:
         out_dir.mkdir(parents=True, exist_ok=True)
-        _write_new(json_path, render_json(report))
+        _write_new(json_path, json_text)
     except OSError as error:
         raise ReportError(f"cannot write {json_path}: {error}") from error
     try:
-        _write_new(markdown_path, render_markdown(report))
+        _write_new(markdown_path, markdown_text)
     except OSError as error:
         raise ReportError(
             f"cannot write {markdown_path}: {error}; left behind: {json_path}"

@@ -25,6 +25,9 @@ logger = logging.getLogger(__name__)
 API_KEY_VARIABLE = "EXEGESIS_LLM_API_KEY"
 BASE_URL = "https://api.anthropic.com"
 MODEL = "claude-haiku-5-5"
+# List price for prompts up to 100,000 tokens (platform.claude.com pricing, 22 December 2026).
+USD_PER_MILLION_INPUT_TOKENS = 0.10
+USD_PER_MILLION_OUTPUT_TOKENS = 0.50
 MAX_TOKENS = 4096  # thinking counts toward it
 OUTPUT_CONFIG: anthropic.types.OutputConfigParam = {
     "effort": "low",
@@ -139,5 +142,5 @@ def _fail(kind: str, status: int | None, request_id: str | None) -> NoReturn:
         "llm call failed: type=%s status=%s provider_request_id=%s", kind, status_text, request_id
     )
     raise LLMError(
-        f"llm call failed ({kind}, status={status_text}, request_id={request_id})"
+        f"llm call failed ({kind}, status={status_text}, request_id={request_id})", kind
     ) from None

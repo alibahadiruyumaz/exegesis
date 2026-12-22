@@ -78,8 +78,8 @@ def test_averages_the_metrics_over_questions() -> None:
         unanswerable_count=0,
         draft_count=0,
         questions=(
-            QuestionResult("q001", 1.0, 1.0, ((A,),)),
-            QuestionResult("q002", 0.5, 0.5, ((OTHER,), (B,))),
+            QuestionResult("q001", 1.0, 1.0, ((A,),), 0.0),
+            QuestionResult("q002", 0.5, 0.5, ((OTHER,), (B,)), 0.0),
         ),
     )
 

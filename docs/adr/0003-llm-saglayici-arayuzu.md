@@ -30,7 +30,7 @@ Tarih: 16 Aralık 2026
 - `RefusalPolicy(min_top_score)` zorunlu parametredir, varsayılanı yoktur. Skor ölçeği retriever'a göre değişir (kosinüs benzerliği, `ts_rank_cd`, RRF toplamı).
 
 ### Yeniden deneme ve süre sınırı (22 Aralık 2026, Gün 16)
-- Claude adaptöründe SDK yeniden deneme sayısı varsayılan 0'dır (`POST /ask`); eval 2 verecek (Adım 3; `EVAL_MAX_RETRIES`). Fark bilinçlidir: `/ask`'te bir istemci bekler, eval'de geçici bir sağlayıcı hatası ölçümü eksik bırakmamalıdır.
+- Claude adaptöründe SDK yeniden deneme sayısı varsayılan 0'dır (`POST /ask`); cevap eval'i 2 verir (`EVAL_MAX_RETRIES`, `exegesis eval --answers`, Gün 16 Adım 3). Claude adaptörü `kind` ile sağlayıcı reddini (`refusal`) arızadan ayırır. Fark bilinçlidir: `/ask`'te bir istemci bekler, eval'de geçici bir sağlayıcı hatası ölçümü eksik bırakmamalıdır.
 - Gerekçe: `anthropic` 2.21.0, yeniden deneme hakkı varken sunucunun `retry-after` değerini üst sınır olmadan bekler. 2 denemeyle soru başına en çok 6 HTTP isteği olur (FR-5 yeniden üretimi dahil) ve bekleme süresi sınırlanamaz; `retry-after` yoksa yaklaşık 183 sn.
 - 0 ile soru başına en çok 2 HTTP isteği olur. 30 sn zaman aşımı her ağ beklemesini sınırlar, çağrının toplam süresini sınırlamaz.
 - `/ask` için toplam süre sınırı yoktur; prod giriş noktasıyla birlikte Gün 17'ye kaldı.

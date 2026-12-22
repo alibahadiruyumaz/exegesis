@@ -315,3 +315,14 @@ def test_verifies_certificates_and_requires_tls_1_2() -> None:
     assert context.verify_mode is ssl.CERT_REQUIRED
     assert context.check_hostname is True
     assert context.minimum_version is ssl.TLSVersion.TLSv1_2
+
+
+@pytest.mark.parametrize(
+    ("response", "kind"),
+    [(message("refusal"), "refusal"), (message("max_tokens"), "max_tokens")],
+)
+def test_error_says_which_way_the_reply_ended(response: httpx2.Response, kind: str) -> None:
+    with pytest.raises(LLMError) as raised:
+        adapter(Server(lambda _: response)).complete(REQUEST)
+
+    assert raised.value.kind == kind

@@ -16,7 +16,13 @@ class LLMError(RuntimeError):
     """The model cannot be reached or returned no usable text.
 
     The message never carries the API key, request text or the SDK's error text.
+    ``kind`` names the failure where the adapter knows it (``"refusal"`` when the
+    provider declined to answer); it is empty otherwise.
     """
+
+    def __init__(self, message: str, kind: str = "") -> None:
+        super().__init__(message)
+        self.kind = kind
 
 
 @dataclass(frozen=True, slots=True)

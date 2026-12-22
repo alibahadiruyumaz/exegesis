@@ -50,3 +50,35 @@ def _git(directory: Path | None, *arguments: str) -> str:
         timeout=_TIMEOUT_SECONDS,
     )
     return done.stdout.strip()
+
+
+# What an answer run writes itself; a change there does not make the tree unclean.
+_RUN_OUTPUTS = (":(top,exclude)eval/runs", ":(top,exclude)eval/reports")
+
+
+@dataclass(frozen=True, slots=True)
+class RunState:
+    """What an answer run needs to know about the tree.
+
+    ``clean`` covers the whole repository, untracked files included (ignored ones
+    not), except ``eval/runs/`` and ``eval/reports/``. ``src_tree`` is the hash of
+    the committed ``src/`` folder.
+    """
+
+    commit: str
+    clean: bool
+    src_tree: str
+
+
+def read_run_state(directory: Path | None = None) -> RunState:
+    """Like ``read_git_state``; unclean and unknown when git cannot tell."""
+    try:
+        commit = _git(directory, "rev-parse", "HEAD")
+        src_tree = _git(directory, "rev-parse", "HEAD:src")
+        changes = _git(
+            directory, "status", "--porcelain", "--untracked-files=all", "--", ":/", *_RUN_OUTPUTS
+        )
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("cannot read the git state (%s)", type(error).__name__)
+        return RunState(UNKNOWN_COMMIT, False, UNKNOWN_COMMIT)
+    return RunState(commit, not changes, src_tree)

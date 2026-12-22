@@ -18,13 +18,16 @@ class QuestionResult:
     """The metrics of one dev question and the articles retrieved for it.
 
     ``retrieved`` holds the first ``k`` chunks in rank order, each as the
-    ``(kanun_no, madde_no)`` pairs it touches, possibly none.
+    ``(kanun_no, madde_no)`` pairs it touches, possibly none. ``top_score`` is the
+    best score among them, what a refusal threshold is compared with; ``None``
+    when nothing was retrieved.
     """
 
     id: str
     recall_at_5: float
     reciprocal_rank_at_5: float
     retrieved: tuple[tuple[tuple[int, str], ...], ...]
+    top_score: float | None
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,7 +82,8 @@ def run_retrieval_eval(
         reciprocal_ranks.append(reciprocal_rank)
         if item.split is Split.DEV:
             articles = tuple(chunk.articles for chunk in retrieved[:k])
-            questions.append(QuestionResult(item.id, recall, reciprocal_rank, articles))
+            top_score = max((chunk.score for chunk in retrieved[:k]), default=None)
+            questions.append(QuestionResult(item.id, recall, reciprocal_rank, articles, top_score))
 
     return RetrievalReport(
         k=k,

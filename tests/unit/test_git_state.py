@@ -6,7 +6,12 @@ from pathlib import Path
 import pytest
 from git_repo import git, init_repository
 
-from exegesis.infrastructure.git_state import GitState, read_git_state
+from exegesis.infrastructure.git_state import (
+    GitState,
+    RunState,
+    read_git_state,
+    read_run_state,
+)
 
 
 @pytest.fixture
@@ -50,3 +55,51 @@ def test_without_git_is_unknown_and_dirty_with_a_warning(
 
     assert read_git_state(repository) == GitState(commit="unknown", dirty=True)
     assert [record.levelno for record in caplog.records] == [logging.WARNING]
+
+
+@pytest.fixture
+def source_repository(tmp_path: Path) -> Path:
+    directory = tmp_path / "with-source"
+    init_repository(directory)
+    (directory / "src").mkdir()
+    (directory / "src" / "module.py").write_text("x = 1\n", encoding="utf-8")
+    git(directory, "add", "src")
+    git(directory, "commit", "--quiet", "-m", "source")
+    return directory
+
+
+def test_run_state_of_a_clean_tree_carries_the_source_tree_hash(source_repository: Path) -> None:
+    state = read_run_state(source_repository)
+
+    assert state == RunState(
+        commit=git(source_repository, "rev-parse", "HEAD"),
+        clean=True,
+        src_tree=git(source_repository, "rev-parse", "HEAD:src"),
+    )
+
+
+@pytest.mark.parametrize("path", ["tracked.txt", "new.txt", "src/new.py", "eval/gold.jsonl"])
+def test_run_state_is_unclean_for_any_change_outside_runs_and_reports(
+    source_repository: Path, path: str
+) -> None:
+    target = source_repository / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("changed\n", encoding="utf-8")
+
+    assert read_run_state(source_repository).clean is False
+
+
+@pytest.mark.parametrize("path", ["eval/runs/r1/answers.jsonl", "eval/reports/report.json"])
+def test_run_outputs_do_not_make_the_tree_unclean(source_repository: Path, path: str) -> None:
+    target = source_repository / path
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("{}\n", encoding="utf-8")
+    assert read_run_state(source_repository).clean is True
+
+    git(source_repository, "add", path)
+
+    assert read_run_state(source_repository).clean is True
+
+
+def test_run_state_without_a_source_folder_is_unclean(repository: Path) -> None:
+    assert read_run_state(repository).clean is False

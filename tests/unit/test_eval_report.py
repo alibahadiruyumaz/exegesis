@@ -276,7 +276,13 @@ class _ChunkTable:
 
     def retrieve(self, question: str, k: int) -> Sequence[RetrievedChunk]:
         return [
-            RetrievedChunk(kanun_no=4857, sira=sira, articles=articles, score=0.0)
+            RetrievedChunk(
+                kanun_no=4857,
+                sira=sira,
+                articles=articles,
+                # Only the test question of the split test scores anything but 0.
+                score=0.625 if question == "question of q777" else 0.0,
+            )
             for sira, articles in enumerate(self._answers[question])
         ]
 
@@ -347,12 +353,14 @@ def test_report_json_lists_each_question_with_its_metrics_and_articles_in_rank_o
             "recall_at_5": 1.0,
             "reciprocal_rank_at_5": 0.5,
             "retrieved": [[[6698, "5"]], [[4857, "17"]]],
+            "top_score": 0.0,
         },
         {
             "id": "q002",
             "recall_at_5": 0.5,
             "reciprocal_rank_at_5": 1.0,
             "retrieved": [[[4857, "18"]]],
+            "top_score": 0.0,
         },
         {
             "id": "q003",
@@ -360,6 +368,7 @@ def test_report_json_lists_each_question_with_its_metrics_and_articles_in_rank_o
             "reciprocal_rank_at_5": 1 / 3,
             # A chunk of two articles and one of none keep their places.
             "retrieved": [[[6698, "5"], [4857, "18"]], [], [[4857, "17"]]],
+            "top_score": 0.0,
         },
     ]
 
@@ -401,3 +410,4 @@ def test_report_json_never_carries_a_test_question_even_when_that_split_is_measu
     assert [question["id"] for question in json.loads(text)["questions"]] == ["q001"]
     assert "q777" not in text
     assert '"99"' not in text
+    assert "0.625" not in text
