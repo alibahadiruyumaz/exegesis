@@ -5,6 +5,26 @@ from dataclasses import dataclass
 
 from exegesis.generation.models import CitedArticle
 
+# The same contract as a JSON schema, for providers that can constrain their output to it.
+REPLY_SCHEMA: dict[str, object] = {
+    "type": "object",
+    "properties": {
+        "answer": {"type": "string"},
+        "citations": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "properties": {"kanun_no": {"type": "integer"}, "madde_no": {"type": "string"}},
+                "required": ["kanun_no", "madde_no"],
+                "additionalProperties": False,
+            },
+        },
+        "no_source": {"type": "boolean"},
+    },
+    "required": ["answer", "citations", "no_source"],
+    "additionalProperties": False,
+}
+
 
 class ReplyParseError(ValueError):
     """The model's reply does not follow the JSON contract.

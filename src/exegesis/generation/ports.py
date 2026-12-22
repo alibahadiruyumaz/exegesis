@@ -31,6 +31,14 @@ class LLMRequest:
     user: str
 
 
+@dataclass(frozen=True, slots=True)
+class Usage:
+    """The tokens one reply was billed for."""
+
+    input_tokens: int
+    output_tokens: int
+
+
 class LLMProvider(Protocol):
     """A language model behind a single call."""
 
