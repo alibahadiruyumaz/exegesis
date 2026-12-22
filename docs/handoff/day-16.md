@@ -1,6 +1,6 @@
 # Gün 16 devir notu (açık, 22 Aralık 2026)
 
-Gün kapanmadı. Adım 1 commit'lendi, gerçek çağrı 401 ile başarısız oldu, test seti kullanılmadı.
+Gün kapanmadı. Adım 1 commit'lendi, tek gerçek mesaj isteği dördüncü koşuda başarılı oldu (adım (e) kapandı), test seti kullanılmadı.
 
 Plan modunda yazılan eski plan dosyası (`~/.claude/plans/linked-wondering-salamander-of-0ff4df35-…md`) **geçersizdir**. Geçerli plan bu dosyadakidir.
 
@@ -38,14 +38,30 @@ Betik repo dışında: `C:\dev\inceleme\day16_smoke.py` (SHA-256 `6bd3dea090498d
 |---|---|---|---|---|---|
 | 1 (boş anahtar) | none | none | none | `LLMError` | failed |
 | 2 | 401 | none | none | `LLMError` | failed |
+| 3 (yeni anahtar) | 401 | none | none | `LLMError` | failed |
+| 4 (service account anahtarı) | 200 | end_turn | input=741 output=90 | none | ok |
 
 - Koşu 1: `.env` yüklendiğinde değişken dolu değildi (yalnız True/False kontrolü). Adaptör istemci kurulmadan hata verir (`anthropic_llm.py:71-73`), istek gönderilmedi.
 - Ali `.env`'i düzeltti; kontrol: dolu True, `sk-ant-` ile başlıyor True.
 - Koşu 2: istek sunucuya ulaştı, kimlik reddedildi (401). Tekrar denenmedi.
-- Maliyet: token bildirilmedi, ölçülen maliyet 0 USD. Console kullanım sayfasından doğrulanmadı.
-- 401'in nedeni **belirlenmedi**. Başlık biçimi neden değil: SDK 2.21.0 anahtarı kendisi `Authorization: Bearer` ile gönderir (`anthropic/_client.py:338-342`) ve API belgesi bunu kabul eder (`manage-claude/api-keys`). Kalan adaylar (doğrulanmadı): eksik veya yanlış kopyalanmış, iptal edilmiş ya da süresi dolmuş anahtar; Developer API anahtarı olmayan bir kimlik (`sk-ant-` öneki türü ayırmaz).
-- API'nin `thinking`, `effort` ve JSON şeması ayarlarını kabul ettiği **hâlâ doğrulanmadı**.
+- Maliyet (koşu 1-3): token bildirilmedi.
+- Başlık biçimi 401'in nedeni değil: kişisel anahtar (`sk-ant-usr-`), adaptörü ve SDK'yı atlayan model listesi isteğinde hem `x-api-key` hem `Authorization: Bearer` ile reddedildi; service account anahtarı iki biçimle de kabul edildi (aşağıdaki tablo). **Kişisel anahtarın neden reddedildiği belirlenmedi**; o türün Bearer ile çalışıp çalışmadığı da bu testlerden söylenemez.
+- Koşu 3: Ali `.env`'e yeni anahtar yazdı; kontrol: dolu True, `sk-ant-` ile başlıyor True. Yine 401, tekrar denenmedi. Adaptör logu: `type=AuthenticationError status=401 provider_request_id=req_011CiGZfP6f3RV3wwJJ9yd6i`. Neden hâlâ belirlenmedi.
+- Koşu 3'ten önce betikte log ayarı değişti: `logging.disable` yerine yalnız adaptörün log satırı görünür, SDK ve HTTP logları kapalı. Yeni SHA-256 `6ecbf7a9d719c5ccf9a416facefda3b8515a93f5d28a181eb0456b2ce4ecf41c` (yukarıdaki SHA koşu 1-2'ye aittir).
+- Koşu 4: kullanılan anahtar türü service account (`exegesis-local-sa`). Başarılı koşuda adaptör log satırı yazmaz.
+- Koşu 4 maliyeti (hesaplanan): 741 × 0,10 / 1.000.000 + 90 × 0,50 / 1.000.000 = **0,000119 USD** (`claude-haiku-5-5`, 100K token altı fiyat, vergi hariç). Console kullanım sayfasından doğrulanmadı.
+- API, adaptörün `thinking` (uyarlanabilir), `effort` ve JSON şeması ayarlarını kabul etti; dönen metin `parse_model_reply`'dan geçti. Kanıt tek istektir.
 - Her yeni gerçek çağrı ayrı onay ister.
+
+### Model listesi testleri (`GET /v1/models`)
+Betik repo dışında: `C:\dev\inceleme\day16_models.py` (SHA-256 `475d8566e394b89b51001228740757a8fd8bfe2d59d2b30d26b3730e0f1a381c`, TLS alt sınırı 1.3). `anthropic-version` ve tek kimlik başlığı gönderir; yeniden deneme ve yönlendirme yok, ortamdan ayar almaz.
+
+| Anahtar | Yöntem | status | error | request_id |
+|---|---|---|---|---|
+| kişisel (`sk-ant-usr-`) | `x-api-key` | 401 | `authentication_error`: invalid x-api-key | `req_011CiGaKLwV2Hkgsaw2HJQBj` |
+| kişisel (`sk-ant-usr-`) | Bearer | 401 | `authentication_error`: invalid x-api-key | `req_011CiGaKN2jAd6zZEPytp1tc` |
+| service account | `x-api-key` | 200 | yok | `req_011CiGbTfVHxAweWEB1ncAJv` |
+| service account | Bearer | 200 | yok | `req_011CiGbTgxqkxK89WUqsVyg1` |
 
 ## 3. Bütçe ve limitler
 - Bütçe (Ali, 22 Aralık): 5 USD kredi + 1 USD vergi, tek sefer; workspace sınırı 4 USD.
@@ -124,8 +140,8 @@ ADR-0004 (`Proposed`): sağlayıcı ayrımı ve değerlendirici yanlılığı; v
 Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n sınırı" (Ali kendi cümleleriyle).
 
 ## Gerçek koşulardan önce (Ali)
-- Geçerli `EXEGESIS_LLM_API_KEY` (401 çözülmeli); Adım 2 sonrası `EXEGESIS_JUDGE_API_KEY`.
+- Adım 2 sonrası `EXEGESIS_JUDGE_API_KEY`. (`EXEGESIS_LLM_API_KEY` geçerli: service account anahtarı.)
 - Gemini koşullarının (18+, profesyonel kullanım) uygunluğunu teyit.
 
 ## Sıradaki: Adım 2
-Adım 2 için Ali'nin onayı gerekir. Adım (e) açık: 401 çözülmeden üretici tarafında gerçek koşu yapılamaz.
+Adım 2 için Ali'nin onayı gerekir. Adım (e) kapandı.
