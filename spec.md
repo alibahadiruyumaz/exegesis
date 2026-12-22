@@ -70,6 +70,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - **Kilit:** Dondurulmuş altın setin SHA-256'sı (`2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`) birim testle kilitlidir; satır sonları `.gitattributes` ile LF'ye sabitlenir, böylece `core.autocrlf` hash'i değiştirmez. Dosya değişirse `make check` kırmızı olur.
 - **Yapılandırmalar:** A: sabit boy parçalama + vektör (baseline), B: madde bazlı + vektör, C: madde bazlı + hibrit (FTS + vektör + RRF).
 - **Metrikler:** Recall@5, MRR, atıf doğruluğu, ret doğruluğu (negatiflerde ret, pozitiflerde yanlış ret), faithfulness (LLM değerlendirici).
+- **Ret doğruluğunda ayrı sayılanlar:** `unverified` (API'de `refused=true`) ve `provider_refusal` (sağlayıcının cevap vermeyi reddetmesi; API'de 503) ret sayılmaz (ne doğru ne yanlış), paydada kalır ve ayrı yazılır; `provider_refusal` sayısı iki ret oranının hemen yanında yazılır.
 - **Faithfulness tanımı:** cevaptaki iddiaların getirilen parçalarda desteklenen payı. İddialara ayırmayı ve destek kararını değerlendirici model verir; atıf listesi değerlendiriciye gönderilmez (atıf doğruluğu ayrı metriktir).
 - **Değerlendirici model**, üretici modelden farklı sağlayıcı/modeldir (kendi çıktısını yüksek puanlama eğilimini azaltmak için).
 - **Dürüstlük notu:** n=50 küçük bir örneklem; küçük farklar istatistiksel olarak anlamlı olmayabilir ve raporda bu belirtilir.
