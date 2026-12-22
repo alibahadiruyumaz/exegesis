@@ -117,6 +117,7 @@ Lite'ta hepsi bir günlük kotaya sığar. 3.8-flash'a geçilirse (RPD 20) dev v
 - Değerlendirici geçme ölçütü: eklenen sahte iddiaların en az %80'i yakalanır (5'te 4) ve kör etiketlerle uyum en az 10'da 8. Geçmezse istem bir kez değişir, yeni sahte iddialarla tekrar; sonrası "Model ve yedek kuralı".
 - (a) Kör etiket cevap düzeyinde ikili: "bütün iddialar kaynakta var / yok". Değerlendirici karşılığı: desteklenen = toplam ise "var". Ali her cevabın yanında getirilen parçaları görür.
 - (b) Sahte iddialar zor türden: değiştirilmiş süre veya sayı, ters çevrilmiş koşul, yanlış maddeye bağlanan hüküm; her türden en az bir. "Yanlış maddeye bağlanan hüküm" sahte iddiası cevap **metnine** yazılır: değerlendiriciye atıf listesi gitmez (Ali, 22 Aralık: faithfulness = iddia getirilen parçalarda destekleniyor mu; atıf doğruluğu ayrı metrik).
+- **Açık (karar verilmedi):** `provider_refusal` (sağlayıcının cevap vermeyi reddetmesi) ret doğruluğunda nasıl sayılacak. Karar verilene kadar rapor durum sayılarını yazar, `provider_refusal` > 0 ise iki ret oranını boş bırakır.
 - Test sonucu varsayılan retriever'ı değiştirmez (B kalır); B geride kalırsa ADR-0002'ye not. Testten sonra eşik, istem, retriever ayarlanmaz.
 
 ### Adım 4b `docs:` dev ölçümü
@@ -149,5 +150,10 @@ Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n s�
 - TLS alt sınırı değerlendiricide 1.3, üreticide 1.2.
 - Adım 3'ün `spec.md` commit'inde faithfulness tanımı yazılacak: "cevaptaki iddiaların getirilen parçalarda desteklenen payı".
 
-## Sıradaki: Adım 3
-Adım 3 için Ali'nin onayı gerekir.
+## Adım 3 sonucu (22 Aralık)
+- Tamamlandı: `7fe35eea49f0bd65a8d5b636cd6cf68f621a48e4` `feat: add the answer eval and judge commands`. Gerçek model ve veritabanıyla **koşulmadı**.
+- Bilinen sınır: Gemini içerik engeli sağlayıcı hatası sayılır (üç ardışık hata sayacına da girer).
+- Gün kapanışı: `spec.md` FR-5 ve FR-7 satırlarındaki "gerçek LLM adaptörü yok" ifadeleri güncellenecek.
+
+## Sıradaki
+Tek gerçek Gemini isteği, sonra Adım 4a.
