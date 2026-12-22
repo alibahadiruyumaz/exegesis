@@ -39,6 +39,7 @@ Exegesis (çalışma adı), Türkçe mevzuat metinleri (4857 İş Kanunu, 6502 T
 ## Güvenlik kuralları
 - Gizli anahtar, parola veya `.env` içeriğini asla commit etme ve asla sohbete/prompta yapıştırma.
 - LLM anahtarı yalnızca `EXEGESIS_LLM_API_KEY` adıyla `.env` dosyasındadır. Sistem ortamına `ANTHROPIC_API_KEY` koyma (Claude Code abonelik yerine API ücreti keser).
+- Değerlendirici (Gemini) anahtarı yalnızca `EXEGESIS_JUDGE_API_KEY` adıyla `.env` dosyasındadır; `GEMINI_API_KEY` ve `GOOGLE_API_KEY` okunmaz.
 - Kullanıcı girdisi sistem talimatından ayrı tutulur, uzunluk sınırı ve rate limit uygulanır, çıktılar arayüzde kaçışlanır.
 - Loglarda kişisel veri ve anahtar maskelenir.
 - Ortam değişkenlerine yalnızca ad bakılır (`Get-ChildItem Env: | Select-Object -ExpandProperty Name`); değerler asla yazdırılmaz, `env`, `printenv` veya değer gösteren `grep` çalıştırılmaz.
