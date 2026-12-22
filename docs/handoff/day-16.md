@@ -1,0 +1,131 @@
+# Gün 16 devir notu (açık, 22 Aralık 2026)
+
+Gün kapanmadı. Adım 1 commit'lendi, gerçek çağrı 401 ile başarısız oldu, test seti kullanılmadı.
+
+Plan modunda yazılan eski plan dosyası (`~/.claude/plans/linked-wondering-salamander-of-0ff4df35-…md`) **geçersizdir**. Geçerli plan bu dosyadakidir.
+
+## 1. Adım 1: üretici adaptörü
+
+Commit'ler (taban `feff3ec`; 22 Aralık 12:49'da push edildi; CI koşusu 51026535409 bu not yazılırken sürüyordu):
+- `8248e29a465a6e44e880ecdb553dd275653b4cfc` `feat: add the Claude adapter behind the LLM port`
+- `582142491f807f8dcc33c878b0dbdd7d91a4ba08` `docs: record the retry and time limits in ADR-0003`
+
+İçerik: `infrastructure/anthropic_llm.py` (`claude-haiku-5-5`, `max_tokens` 4096, `effort` low, uyarlanabilir düşünme, JSON şemalı çıktı, zaman aşımı 30 sn / bağlantı 5 sn), `generation/ports.py` (`Usage`), `generation/parse.py` (`REPLY_SCHEMA`). Yeniden deneme: `/ask` 0, eval için `EVAL_MAX_RETRIES` = 2 (çağıran kod Adım 3'te). Anahtar yalnız `EXEGESIS_LLM_API_KEY`'den.
+
+### Kanıtlar
+- Maske kapısı (başlamadan önce): `2a0eda5` HEAD'de; `private_key`, `passphrase`, `şifre`, `sifre`, `password1`, `token2` → `[MASKED]`; `136 passed, 47 deselected`.
+- Paketler: `anthropic==2.21.0` (yayın 14 Aralık), `jiter` 0.19.0 (6 Kasım), `docstring-parser` 0.18.0 (14 Nisan), `sniffio` 1.3.1 (25 Şubat 2024). `httpx2>=2.17.0` çalışma bağımlılığı oldu; bu eklemede kilitte hiçbir paketin sürümü değişmedi.
+- `make check` çıkış 0: 1082 passed, 147 deselected, kapsama %92,80 (adaptör %100), import sözleşmeleri 2 kept.
+- `pip-audit`: No known vulnerabilities found. `gitleaks` geçmiş taraması: 234 commit, no leaks found.
+- `/ask` 503: `test_ask_answers_503_when_the_provider_fails` PASSED.
+- Başlık açığı: `ANTHROPIC_CUSTOM_HEADERS` içindeki `Authorization` / `x-api-key` proje anahtarının yerine geçiyor veya yanında gidiyordu. Testler önce kırmızı (3 failed), düzeltmeden sonra yeşil.
+- TLS (anahtarsız el sıkışma, adaptörün TLS ayarıyla): TLSv1.3, `TLS_AES_256_GCM_SHA384`, `CERT_REQUIRED`, `check_hostname` True, alt sınır TLSv1_2, sertifika `api.anthropic.com` (Google Trust Services WE1).
+- Mutasyon (yalnız özet; ham çıktı diskte yok): yönlendirme izleme, `base_url` sabitinin kaldırılması, sertifika denetimi, hata zinciri, boş anahtar denetimi, `stop_reason` denetimi, SDK log seviyesi, kimlik kancası, `x-api-key` silme, varsayılan deneme sayısı, deneme argümanı, TLS alt sınırını 1.0'a indirme → testler düştü. TLS alt sınırı satırını silen mutant yaşıyor: bu makinedeki Python varsayılanı zaten TLSv1_2.
+- `make test-integration` koşulmadı (veritabanı koduna dokunulmadı).
+
+### Bilinen sınırlar
+- 30 sn her ağ beklemesini sınırlar, çağrının toplamını değil; `/ask` için toplam süre sınırı yok (Gün 17).
+- Yeniden deneme açıkken SDK `retry-after`'ı üst sınırsız bekler (eval bunu kullanacak).
+- `ANTHROPIC_CUSTOM_HEADERS` ile kimlik dışı başlıklar (ör. `Cookie`, `Proxy-Authorization`) hâlâ eklenebilir.
+- TLS ayarı testi istemcinin özel alanlarını okur.
+- Adaptörü kuran bir giriş noktası yok.
+
+## 2. Adım (e): tek gerçek çağrı
+
+Betik repo dışında: `C:\dev\inceleme\day16_smoke.py` (SHA-256 `6bd3dea090498d17ad793361ec944990bc7aefab8efb62bcf5855d2dcbe21155`), uydurma soru ve parça. Komut: `uv run --no-sync --env-file .env python -P -B C:\dev\inceleme\day16_smoke.py`.
+
+| Koşu | status | stop_reason | token | error | parse |
+|---|---|---|---|---|---|
+| 1 (boş anahtar) | none | none | none | `LLMError` | failed |
+| 2 | 401 | none | none | `LLMError` | failed |
+
+- Koşu 1: `.env` yüklendiğinde değişken dolu değildi (yalnız True/False kontrolü). Adaptör istemci kurulmadan hata verir (`anthropic_llm.py:71-73`), istek gönderilmedi.
+- Ali `.env`'i düzeltti; kontrol: dolu True, `sk-ant-` ile başlıyor True.
+- Koşu 2: istek sunucuya ulaştı, kimlik reddedildi (401). Tekrar denenmedi.
+- Maliyet: token bildirilmedi, ölçülen maliyet 0 USD. Console kullanım sayfasından doğrulanmadı.
+- 401'in nedeni **belirlenmedi**. Başlık biçimi neden değil: SDK 2.21.0 anahtarı kendisi `Authorization: Bearer` ile gönderir (`anthropic/_client.py:338-342`) ve API belgesi bunu kabul eder (`manage-claude/api-keys`). Kalan adaylar (doğrulanmadı): eksik veya yanlış kopyalanmış, iptal edilmiş ya da süresi dolmuş anahtar; Developer API anahtarı olmayan bir kimlik (`sk-ant-` öneki türü ayırmaz).
+- API'nin `thinking`, `effort` ve JSON şeması ayarlarını kabul ettiği **hâlâ doğrulanmadı**.
+- Her yeni gerçek çağrı ayrı onay ister.
+
+## 3. Bütçe ve limitler
+- Bütçe (Ali, 22 Aralık): 5 USD kredi + 1 USD vergi, tek sefer; workspace sınırı 4 USD.
+- AI Studio (Ali, 22 Aralık): `gemini-3.5-flash-lite` RPM 15, TPM 250K, RPD 500. `gemini-3.8-flash` ve `gemini-3.6-flash` RPM 5, TPM 250K, RPD 20.
+
+## 4. Adım 2-7 planı
+
+Yön uygun (Ali); her adım ayrı commit ve ayrı onay. Sıra: **2 → 3 → 4a → 4b → 4c → 6 → 5 → 6b → 7**. Her commit öncesi tam diff, `git status --short`, `make check`; push öncesi `gitleaks`. CI'da gerçek LLM çağrısı yok.
+
+### Model ve yedek kuralı
+- Değerlendirici: `gemini-3.5-flash-lite` (ücretsiz katman), çağrılar arası en az 5 sn.
+- Lite, istem bir kez değiştirildikten sonra da geçme ölçütünü karşılamazsa `gemini-3.8-flash`'a geçilir (en az 12 sn ara): aynı ölçüt, yeni sahte iddialar, değiştirilmiş istem, ikinci istem değişikliği yok. Kör etiketler yeniden kullanılır.
+- 3.8-flash da geçemezse test onunla koşulur, faithfulness "doğrulanmamış" etiketlenir.
+- Model yalnız dondurmadan önce değişir. Değişirse dev değerlendirmesi baştan yapılır; iki modelin puanları aynı tabloda birleştirilmez.
+
+### Kota
+Dev değerlendirme üst sınırı **30** (model cevaplanamaz 6 soruya da cevap verebilir). Kodda henüz böyle bir sınır yok; Adım 3'te yazılacak.
+
+| İş | Çağrı | +%30 yeniden deneme |
+|---|---|---|
+| Dev değerlendirme | 30 | 39 |
+| Sahte iddialar | 5 | 7 |
+| İstem değişirse tekrar | 35 | 46 |
+| Test | 20 | 26 |
+| Toplam | 90 | 118 |
+
+Lite'ta hepsi bir günlük kotaya sığar. 3.8-flash'a geçilirse (RPD 20) dev ve yeni sahte iddialar 35-46 çağrıyla 2-3 gün, test 1-2 gün. %30 payı tahmindir. TPM için dakikada 12 çağrıda çağrı başına ortalama ~20.000 token'ın altı gerekir (ölçülmedi).
+
+### Adım 2 `feat:` değerlendirici adaptörü
+- `evaluation/judge.py` (port, istem, ayrıştırma), `infrastructure/gemini_judge.py`, `AGENTS.md`, `.env.example` (`EXEGESIS_JUDGE_API_KEY=`), çekirdek katmanlara `httpx2` yasağı (`pyproject.toml`).
+- Doğrudan HTTP (`httpx2`, bağımlılık eklendi). Sabit model kimliği; anahtar `x-goog-api-key` başlığında (URL'de değil); yönlendirme izlenmez; TLS ≥ 1.2; JSON şemalı çıktı; sabit zaman aşımı ve çıktı sınırı. Alan adları yazılırken güncel belgeden doğrulanır.
+- 429: sunucunun bekleme süresine uyulur, en çok 3 deneme; bekleme 60 sn'yi aşıyor veya günlük kota bitmişse sonuçlar kaydedilip durulur. 5xx: sınırlı deneme.
+- Girdi: soru, getirilen parçalar (`sanitize`), model cevabı; referans cevap yok. Çıktı: `{claim, supported}` listesi; faithfulness = desteklenen / toplam.
+- Testler: 429'un iki dalı, bozuk JSON, boş iddia listesi, anahtar sızmaması, TLS, parça metnindeki talimat sistem istemine girmiyor.
+
+### Adım 3 `feat:` cevap eval'i
+- `evaluation/answer_eval.py`, `answer_report.py`, `run_store.py`, `cli.py`. `eval --config article --answers` ve `judge --run <klasör>`.
+- `eval/runs/<id>/` (`manifest.json`, `answers.jsonl`, `judgements.jsonl`), **git'te izlenir**; commit öncesi `gitleaks`. Her soru biter bitmez yazılır.
+- (d) Getirilen parçaların metni değil kimliği ve hash'i tutulur. `judge --run` parçaları veritabanından okur; hash tutmazsa durur.
+- (c) `--resume` yalnız sağlayıcı hatası alan soruyu yeniden dener; deneme üst sınırı ön kayıtta yazılır. `UNVERIFIED` veya ret alan soru yeniden denenmez. Manifest uyuşmazsa veya `src/` değişmişse reddeder.
+- Kirli ağaç denetimi `eval/runs/` ve `eval/reports/` dışına bakar ve `--resume` ile `judge --run`'ı kilitlemez (testli).
+- Çağrı üst sınırı (dev değerlendirme 30); token, tahmini maliyet, çağrı sayısı, süre raporda. `EVAL_MAX_RETRIES` burada kullanılır (ADR-0003 cümlesi güncellenir).
+- `spec.md` FR-8 ve `AGENTS.md` aynı commit'te.
+
+### Adım 4a `docs:` ön kayıt (ölçümden ÖNCE, tek commit)
+- Eşik: 24 cevaplanabilir dev sorusunun en yüksek B skorlarının en küçüğü, 0,01'e aşağı yuvarlanır. Sonradan değişmez.
+- Cevaplanamaz soruda `UNVERIFIED` doğru ret sayılmaz, ayrı yazılır; cevaplanabilirde yanlış retten ayrı sayılır.
+- (f) `UNVERIFIED` spec'te `refused=true`'dur; ret doğruluğunda ayrı sayıldığı `spec.md` bölüm 8'e yazılır.
+- Boş iddia listesi ortalamaya girmez, sayısı yazılır. Faithfulness asıl ölçü soru bazında ortalama; iddia bazındaki oran ek bilgi.
+- `error` olan soru paydada kalır ve başarısız sayılır. Değerlendirilemeyen cevap varsa rapor "eksik".
+- Atıf doğruluğu: `ANSWERED` cevaplanabilir sorularda atıfların beklenen maddelerde olan payı.
+- `--resume` üst sınırı: soru başına en çok 2 deneme (ilk koşu hariç); sonra soru `error` kalır ve paydada başarısız sayılır.
+- Değerlendirici geçme ölçütü: eklenen sahte iddiaların en az %80'i yakalanır (5'te 4) ve kör etiketlerle uyum en az 10'da 8. Geçmezse istem bir kez değişir, yeni sahte iddialarla tekrar; sonrası "Model ve yedek kuralı".
+- (a) Kör etiket cevap düzeyinde ikili: "bütün iddialar kaynakta var / yok". Değerlendirici karşılığı: desteklenen = toplam ise "var". Ali her cevabın yanında getirilen parçaları görür.
+- (b) Sahte iddialar zor türden: değiştirilmiş süre veya sayı, ters çevrilmiş koşul, yanlış maddeye bağlanan hüküm; her türden en az bir.
+- Test sonucu varsayılan retriever'ı değiştirmez (B kalır); B geride kalırsa ADR-0002'ye not. Testten sonra eşik, istem, retriever ayarlanmaz.
+
+### Adım 4b `docs:` dev ölçümü
+Skorlar (LLM'siz) → eşik → üretim → değerlendirici. `LOW_RETRIEVAL`, `NO_SOURCE`, `UNVERIFIED`, sağlayıcı reddi ayrı; yeniden üretim faydası; yanlış ret (düşürülen etiketler listelenir, Ali onaylar); tepe bellek (`PeakWorkingSet64`, tek model süreci). İstem değişikliği yalnız burada, ayrı commit ve yeniden ölçüm.
+
+### Adım 4c `docs:` değerlendirici kontrolü (dondurmadan önce)
+En az 5 dev cevabının kopyasına sahte iddia; yakalama sayısı. En az 10 dev cevabını Ali kör etiketler; uyum 2×2 tabloyla.
+
+### Adım 6 `feat:` test split koruması
+`--split test --confirm-test`; mevcut test raporu, kirli ağaç, eksik veya uyuşmayan `eval/frozen.json` → ret; yarım koşu yalnız `--resume`. FR-8 aynı commit'te. Testler uydurma altın setle.
+
+### Adım 5 `chore:` dondurma
+`eval/frozen.json`: eşik, k, iki istemin SHA-256'sı, model kimlikleri, üretim ayarları, test yapılandırmaları, `gold_set_sha256`, embedding model revizyonu, madde ve sabit parça kümesi özetleri. Birim test kodla eşleşmeyi denetler.
+
+### Adım 6b `docs:` test koşusu
+Yalnız Ali'nin "koş" demesiyle, tek sefer. Retrieval A/B/C; üretim ve faithfulness yalnız B (test 16 cevaplanabilir + 4 cevaplanamaz). Değerlendirme bitmeden ham test cevapları okunup hiçbir şey ayarlanmaz. Raporlar `docs:` ile commit'lenir.
+
+### Adım 7 `docs:` ADR-0004 ve kapanış
+ADR-0004 (`Proposed`): sağlayıcı ayrımı ve değerlendirici yanlılığı; veri kullanımı (ücretsiz katmanda girdiler ürün geliştirmede kullanılır ve insanlar okuyabilir; gönderilen: kamuya açık kanun metni, altın set soruları, model cevapları, kişisel veri yok); n sınırı (tek soru 16'da 6,25, 4'te 25 puan); eşiğin dev'e göre seçilmesi; **üretim deterministik değil, test tek koşudur; koşular arası değişkenlik ölçülmedi**; model seçim gerekçesi kota, sınırı daha küçük model olması; bütçe. `spec.md`, `STATUS.md`, bu devir notu. Kabul 28 ve 57; kabul 12 Kısmi kalır (gelen HTTPS).
+
+Gün kapanışı anlat testi: "Faithfulness, değerlendirici yanlılığı, n sınırı" (Ali kendi cümleleriyle).
+
+## Gerçek koşulardan önce (Ali)
+- Geçerli `EXEGESIS_LLM_API_KEY` (401 çözülmeli); Adım 2 sonrası `EXEGESIS_JUDGE_API_KEY`.
+- Gemini koşullarının (18+, profesyonel kullanım) uygunluğunu teyit.
+
+## Sıradaki: Adım 2
+Adım 2 için Ali'nin onayı gerekir. Adım (e) açık: 401 çözülmeden üretici tarafında gerçek koşu yapılamaz.
