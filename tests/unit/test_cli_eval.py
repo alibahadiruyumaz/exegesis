@@ -21,7 +21,12 @@ from git_repo import init_repository
 from search_contract import SeedChunk
 
 from exegesis import cli
-from exegesis.ingestion.ports import EMBEDDING_DIMENSION, Embedder, EmbeddingIdentity
+from exegesis.ingestion.ports import (
+    EMBEDDING_DIMENSION,
+    Embedder,
+    EmbeddingError,
+    EmbeddingIdentity,
+)
 
 FAKE_PASSWORD = "FakePass-4f1c9e"
 MALFORMED_URL = f"postgresql://exegesis:{FAKE_PASSWORD}@[::1/exegesis"
@@ -251,7 +256,7 @@ def test_report_records_the_commit_of_a_clean_repository(
     [
         [],
         ["--config", "fts"],
-        ["--config", "fixed", "--split", "test"],
+        ["--config", "fixed", "--split", "train"],
         ["--config", "fixed", "--k", "10"],
     ],
     ids=["no-config", "unknown-config", "split", "k"],
@@ -372,4 +377,23 @@ def test_hybrid_config_exits_5_on_an_index_the_vector_side_cannot_search(
 
     assert code == cli.EXIT_RETRIEVAL_ERROR
     assert message in caplog.text
+    assert reports(out_dir) == []
+
+
+def test_embedder_that_cannot_be_built_exits_4_without_a_report(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    caplog: pytest.LogCaptureFixture,
+    gold_set: Path,
+    search: FakeChunkSearch,
+) -> None:
+    def broken() -> Embedder:
+        raise EmbeddingError("cannot build the embedder")
+
+    monkeypatch.setattr(cli, "_local_embedder", broken)
+    out_dir = tmp_path / "reports"
+    argv = ["eval", "--config", "fixed", "--gold-set", str(gold_set), "--out-dir", str(out_dir)]
+
+    assert cli.main(argv, search=search) == cli.EXIT_EMBEDDING_ERROR
+    assert "cannot build the embedder" in caplog.text
     assert reports(out_dir) == []

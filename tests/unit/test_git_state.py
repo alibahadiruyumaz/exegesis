@@ -7,9 +7,11 @@ import pytest
 from git_repo import git, init_repository
 
 from exegesis.infrastructure.git_state import (
+    UNKNOWN_COMMIT,
     GitState,
     RunState,
     read_git_state,
+    read_object_id,
     read_run_state,
 )
 
@@ -103,3 +105,13 @@ def test_run_outputs_do_not_make_the_tree_unclean(source_repository: Path, path:
 
 def test_run_state_without_a_source_folder_is_unclean(repository: Path) -> None:
     assert read_run_state(repository).clean is False
+
+
+def test_object_id_of_a_committed_path(source_repository: Path) -> None:
+    expected = git(source_repository, "rev-parse", "HEAD:tracked.txt")
+
+    assert read_object_id("HEAD:tracked.txt", source_repository) == expected
+
+
+def test_object_id_is_unknown_for_a_path_git_does_not_hold(source_repository: Path) -> None:
+    assert read_object_id("HEAD:uv.lock", source_repository) == UNKNOWN_COMMIT

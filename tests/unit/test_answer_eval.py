@@ -1,7 +1,7 @@
 """The answer and judgement loops with fake providers: no network, model or database."""
 
 import json
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from dataclasses import replace
 from datetime import date
 from pathlib import Path
@@ -111,7 +111,7 @@ def judgements(run: Path, items: list[GoldItem], judge: LLMProvider) -> RunOutco
     return run_judgements(run, items, PASSAGES, judge, IDENTITY, UsageMeter(), lambda: 0.0)
 
 
-def test_asks_only_the_verified_dev_questions(run: Path) -> None:
+def test_a_dev_run_asks_only_the_verified_dev_questions(run: Path) -> None:
     items = [item("q001"), item("q002", Split.TEST), item("q003", status=Status.DRAFT)]
 
     outcome = answers(run, items, FakeLLMProvider([ANSWER] * 3))
@@ -291,12 +291,39 @@ def test_stops_before_any_call_when_a_passage_is_not_the_one_answered(
     assert load_judgements(run) == []
 
 
-def test_refuses_to_judge_a_run_that_is_not_a_dev_run(tmp_path: Path) -> None:
+def test_a_test_run_asks_only_the_test_questions(tmp_path: Path) -> None:
     folder = tmp_path / "test-run"
     create_run(folder, manifest(split="test"))
+    items = [item("q001"), item("q002", Split.TEST), item("q003", Split.TEST, Status.DRAFT)]
 
-    with pytest.raises(RunError, match="dev"):
-        judgements(folder, [item("q001")], FakeLLMProvider([VERDICT]))
+    outcome = answers(folder, items, FakeLLMProvider([ANSWER] * 3))
+
+    assert outcome == RunOutcome((), None)
+    assert [record.id for record in load_answers(folder)] == ["q002"]
+
+
+def test_a_test_run_is_judged_over_the_test_questions(tmp_path: Path) -> None:
+    folder = tmp_path / "test-run"
+    create_run(folder, manifest(split="test"))
+    answered(folder, "q001", "q002")
+
+    outcome = judgements(
+        folder, [item("q001"), item("q002", Split.TEST)], FakeLLMProvider([VERDICT])
+    )
+
+    assert outcome == RunOutcome((), None)
+    assert [j.id for j in load_judgements(folder)] == ["q002"]
+
+
+@pytest.mark.parametrize("step", [answers, judgements])
+def test_an_unknown_split_in_the_manifest_is_refused(
+    tmp_path: Path, step: Callable[[Path, list[GoldItem], LLMProvider], RunOutcome]
+) -> None:
+    folder = tmp_path / "other-run"
+    create_run(folder, manifest(split="train"))
+
+    with pytest.raises(RunError, match="split"):
+        step(folder, [item("q001")], FakeLLMProvider([ANSWER]))
 
 
 class Script:

@@ -1,6 +1,7 @@
 """The counting rules of the answer report, on records written by hand."""
 
 import json
+from dataclasses import replace
 from datetime import UTC, date, datetime
 from pathlib import Path
 from typing import Any
@@ -215,3 +216,18 @@ def test_carries_no_answer_or_claim_text(tmp_path: Path) -> None:
         assert "CEVAP-METNI" not in text and "IDDIA-METNI" not in text
     with pytest.raises(ReportError):
         write_answer_report(result, tmp_path)
+
+
+def test_a_test_run_is_reported_over_the_test_questions() -> None:
+    result = build_answer_report(
+        manifest(split="test"),
+        [item("q001"), replace(item("q002"), split=Split.TEST)],
+        [answer_record("q001"), answer_record("q002")],
+        [judgement_record("q002")],
+        Price(0.10, 0.50),
+        commit="a" * 40,
+        created_at=NOW,
+    )
+
+    assert [row["id"] for row in result["questions"]] == ["q002"]
+    assert (result["status"], result["run"]["split"]) == ("tam", "test")

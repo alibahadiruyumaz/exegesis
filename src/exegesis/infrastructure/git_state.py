@@ -82,3 +82,12 @@ def read_run_state(directory: Path | None = None) -> RunState:
         logger.warning("cannot read the git state (%s)", type(error).__name__)
         return RunState(UNKNOWN_COMMIT, False, UNKNOWN_COMMIT)
     return RunState(commit, not changes, src_tree)
+
+
+def read_object_id(revision: str, directory: Path | None = None) -> str:
+    """The git object id of ``revision`` (``HEAD:uv.lock``); unknown when git cannot tell."""
+    try:
+        return _git(directory, "rev-parse", "--verify", revision)
+    except (OSError, subprocess.SubprocessError) as error:
+        logger.warning("cannot read the git state (%s)", type(error).__name__)
+        return UNKNOWN_COMMIT

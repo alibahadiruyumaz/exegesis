@@ -18,12 +18,20 @@ again only those that hit a provider fault. ``exegesis judge --run <folder>`` ha
 second model judge the answers and writes the report. Both refuse a tree with
 changes outside ``eval/runs/`` and ``eval/reports/``.
 
+The test split is measured once. ``exegesis freeze --min-top-score X`` writes
+``eval/frozen.json``; after it is committed, ``--split test --confirm-test`` on
+``eval`` (``--confirm-test`` alone on ``judge``, whose run names the split) runs
+only if the tree is clean, nothing differs from that file, the default folders are
+used and there is no earlier test result. These guards stop accidents: deleting
+the result and committing that gets past them.
+
 Only this module builds the concrete stores, the searches and the embedder and
 hands them to the inner layers.
 
 Output goes through ``logging`` to stderr. Exit codes:
 0 success; 1 manifest, text or parse error (``eval``: gold set, nothing to
-measure or report not written, or a run that is refused); 2 usage error, missing
+measure or report not written, or a run that is refused, including a refused test
+run or freeze); 2 usage error, missing
 ``EXEGESIS_DATABASE_URL`` or missing model key; 3 database error; 4 embedding
 error; 5 the index cannot be searched (``eval``); 6 the answer run or its judging
 is incomplete (model fault, quota, call or cost limit). An error that none of these
@@ -33,6 +41,7 @@ code 1 above.
 """
 
 import argparse
+import json
 import logging
 import math
 import os
@@ -53,6 +62,7 @@ from exegesis.evaluation.answer_eval import (
     text_sha256,
 )
 from exegesis.evaluation.answer_report import build_answer_report, write_answer_report
+from exegesis.evaluation.frozen import Frozen, check_frozen, load_frozen, write_frozen
 from exegesis.evaluation.gold_set import GoldItem, GoldSetError, Split, load_gold_set
 from exegesis.evaluation.report import ReportError, build_report, file_sha256, write_report
 from exegesis.evaluation.retrieval_eval import EvalError, RetrievalReport, run_retrieval_eval
@@ -69,7 +79,13 @@ from exegesis.evaluation.run_store import (
 from exegesis.generation import prompt as answer_prompt
 from exegesis.generation.ports import LLMError, LLMProvider, PassageSource
 from exegesis.infrastructure import anthropic_llm, gemini_judge
-from exegesis.infrastructure.git_state import RunState, read_git_state, read_run_state
+from exegesis.infrastructure.git_state import (
+    UNKNOWN_COMMIT,
+    RunState,
+    read_git_state,
+    read_object_id,
+    read_run_state,
+)
 from exegesis.infrastructure.postgres import (
     ChunkIndex,
     PgVectorSearch,
@@ -80,6 +96,7 @@ from exegesis.infrastructure.postgres import (
     PostgresTextSearch,
     apply_schema,
     connect,
+    read_chunk_sets,
 )
 from exegesis.ingestion.parser import ParseError
 from exegesis.ingestion.ports import Embedder, EmbeddingError, StorageError
@@ -113,6 +130,11 @@ EXIT_RETRIEVAL_ERROR = 5
 EXIT_INCOMPLETE = 6
 
 EVAL_K = 5
+REPORTS_DIR = Path("eval/reports")
+RUNS_DIR = Path("eval/runs")
+FROZEN_PATH = Path("eval/frozen.json")
+# kanun_no -> chunk set hash, of the article and of the fixed chunks.
+ChunkSets = tuple[dict[str, str], dict[str, str]]
 # --config value -> the index searched and the retriever name in the report.
 EVAL_CONFIGS = {
     CHUNKING_FIXED: (ChunkIndex.FIXED, "vector/chunks_fixed"),
@@ -132,6 +154,7 @@ def main(
     llm: LLMProvider | None = None,
     judge: LLMProvider | None = None,
     passages: PassageSource | None = None,
+    chunk_sets: ChunkSets | None = None,
 ) -> int:
     """Run the command named in ``argv`` and return the process exit code.
 
@@ -140,20 +163,136 @@ def main(
     ``search`` replaces the PostgreSQL vector search of ``eval``, which then needs
     no database; ``hybrid`` then needs ``text_search`` as well. ``llm``, ``judge``
     and ``passages`` replace the two models and the passage reads of the answer run.
+    ``chunk_sets`` replaces the database read of ``freeze`` and of a test run.
     """
     logging.basicConfig(level=logging.INFO, format="%(message)s", stream=sys.stderr)
     install_excepthook()
     args = _parser().parse_args(argv)
     if args.command == "judge":
-        return _judge_command(args, judge, passages)
+        return _judge_command(args, embedder, judge, passages, chunk_sets)
+    if args.command == "freeze":
+        return _freeze_command(args, embedder, chunk_sets)
+    if args.command == "eval":
+        folders = [(args.out_dir, REPORTS_DIR), (args.runs_dir, RUNS_DIR)]
+        if not _test_options_ok(args.split, args.confirm_test, folders):
+            return EXIT_USAGE_ERROR
     if args.command == "eval" and args.answers:
-        return _answers_command(args, embedder, search, llm, passages)
+        return _answers_command(args, embedder, search, llm, passages, chunk_sets)
     if args.command == "eval":
         if args.min_top_score is not None or args.resume is not None:
             logger.error("error: --min-top-score and --resume need --answers")
             return EXIT_USAGE_ERROR
-        return _eval_command(args, embedder, search, text_search)
+        return _eval_command(args, embedder, search, text_search, chunk_sets)
     return _ingest_command(args, embedder)
+
+
+def _test_options_ok(split: str, confirmed: bool, folders: Sequence[tuple[Path, Path]]) -> bool:
+    """``--confirm-test`` goes with the test split only, which writes to the default folders."""
+    if (split == Split.TEST) != confirmed:
+        logger.error("error: the test split and --confirm-test need each other")
+        return False
+    if split == Split.TEST and any(given != default for given, default in folders):
+        logger.error("error: a test run writes to %s and %s only", REPORTS_DIR, RUNS_DIR)
+        return False
+    return True
+
+
+def _check_frozen_settings(
+    url: str,
+    state: RunState,
+    min_top_score: float | None,
+    gold_set: Path,
+    embedder: Embedder,
+    chunk_sets: ChunkSets | None,
+) -> None:
+    """Refuse a test run whose settings differ from ``eval/frozen.json``.
+
+    ``min_top_score`` is ``None`` for a retrieval run, which applies no threshold.
+    Neither the model is loaded nor a question asked here.
+    """
+    stored = load_frozen(FROZEN_PATH)
+    current = _current_settings(
+        url,
+        state,
+        stored.min_top_score if min_top_score is None else min_top_score,
+        gold_set,
+        embedder,
+        chunk_sets,
+    )
+    check_frozen(stored, current)
+
+
+def _current_settings(
+    url: str,
+    state: RunState,
+    min_top_score: float,
+    gold_set: Path,
+    embedder: Embedder,
+    chunk_sets: ChunkSets | None,
+) -> Frozen:
+    if chunk_sets is None:
+        with connect(url, read_only=True) as conn:
+            chunk_sets = read_chunk_sets(conn)
+    lock_blob = read_object_id("HEAD:uv.lock")
+    if lock_blob == UNKNOWN_COMMIT:
+        raise RunError("uv.lock is not committed")
+    return Frozen(
+        min_top_score=min_top_score,
+        k=EVAL_K,
+        retrieval_configs=tuple(EVAL_CONFIGS),
+        answer_config=CHUNKING_ARTICLE,
+        gold_set_sha256=file_sha256(gold_set),
+        embedding_model=embedder.identity.model,
+        embedding_revision=embedder.identity.revision,
+        llm_model=anthropic_llm.MODEL,
+        llm_settings=_llm_settings(),
+        llm_prompt_sha256=text_sha256(answer_prompt.SYSTEM_INSTRUCTION),
+        judge=_judge_identity(),
+        article_chunk_sets=dict(chunk_sets[0]),
+        fixed_chunk_sets=dict(chunk_sets[1]),
+        src_tree=state.src_tree,
+        uv_lock_blob=lock_blob,
+        created_at=_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
+    )
+
+
+def _refuse_a_complete_test_report() -> None:
+    """An incomplete report may be followed by another; a complete one may not."""
+    for path in REPORTS_DIR.glob(f"answers-{CHUNKING_ARTICLE}-test-*.json"):
+        try:
+            complete = json.loads(path.read_text(encoding="utf-8"))["status"] == "tam"
+        except (ValueError, KeyError, TypeError) as error:
+            raise RunError(f"cannot read the earlier test report {path}") from error
+        if complete:
+            raise RunError(f"the test answers were already judged and reported: {path}")
+
+
+def _freeze_command(
+    args: argparse.Namespace, embedder: Embedder | None, chunk_sets: ChunkSets | None
+) -> int:
+    if not math.isfinite(args.min_top_score):
+        logger.error("error: --min-top-score must be a finite number")
+        return EXIT_USAGE_ERROR
+    url = os.environ.get(DATABASE_URL_VARIABLE, "")
+    if not url and chunk_sets is None:
+        logger.error("error: %s is not set", DATABASE_URL_VARIABLE)
+        return EXIT_USAGE_ERROR
+
+    def run() -> int:
+        load_gold_set(args.gold_set)
+        frozen = _current_settings(
+            url,
+            _clean_state(),
+            args.min_top_score,
+            args.gold_set,
+            _local_embedder() if embedder is None else embedder,
+            chunk_sets,
+        )
+        write_frozen(FROZEN_PATH, frozen)
+        logger.info("frozen: %s (commit it before the test run)", FROZEN_PATH)
+        return EXIT_OK
+
+    return _exit_code(run)
 
 
 def _ingest_command(args: argparse.Namespace, embedder: Embedder | None) -> int:
@@ -192,6 +331,7 @@ def _eval_command(
     embedder: Embedder | None,
     search: ChunkSearch | None,
     text_search: TextSearch | None,
+    chunk_sets: ChunkSets | None,
 ) -> int:
     url = ""
     if search is None:
@@ -203,9 +343,19 @@ def _eval_command(
         logger.error("error: the hybrid config needs a text search")
         return EXIT_USAGE_ERROR
 
+    split = Split(args.split)
     try:
-        _evaluate(url, args.config, args.gold_set, args.out_dir, embedder, search, text_search)
-    except (GoldSetError, OSError, EvalError, ReportError) as error:
+        used_embedder = _local_embedder() if embedder is None else embedder
+        if split is Split.TEST:
+            state = _clean_state()
+            _check_frozen_settings(url, state, None, args.gold_set, used_embedder, chunk_sets)
+            earlier = sorted(REPORTS_DIR.glob(f"{args.config}-test-*.json"))
+            if earlier:
+                raise RunError(f"the test split was already measured: {earlier[0]}")
+        _evaluate(
+            url, args.config, split, args.gold_set, args.out_dir, used_embedder, search, text_search
+        )
+    except (GoldSetError, OSError, EvalError, ReportError, RunError) as error:
         logger.error("error: %s", error)
         return EXIT_DATA_ERROR
     except StorageError as error:
@@ -223,9 +373,10 @@ def _eval_command(
 def _evaluate(
     url: str,
     config: str,
+    split: Split,
     gold_set: Path,
     out_dir: Path,
-    embedder: Embedder | None,
+    embedder: Embedder,
     search: ChunkSearch | None,
     text_search: TextSearch | None,
 ) -> None:
@@ -233,23 +384,23 @@ def _evaluate(
     index, retriever_name = EVAL_CONFIGS[config]
     items = load_gold_set(gold_set)
     gold_set_sha256 = file_sha256(gold_set)
-    used_embedder = _local_embedder() if embedder is None else embedder
     if search is None:
         with connect(url, read_only=True) as conn:
             result = _measure(
                 items,
                 config,
+                split,
                 PgVectorSearch(conn, index),
                 PostgresTextSearch(conn),
-                used_embedder,
+                embedder,
             )
     else:
-        result = _measure(items, config, search, text_search, used_embedder)
+        result = _measure(items, config, split, search, text_search, embedder)
 
     state = read_git_state()
     report = build_report(
         result,
-        used_embedder,
+        embedder,
         config=config,
         retriever=retriever_name,
         gold_set_sha256=gold_set_sha256,
@@ -273,6 +424,7 @@ def _evaluate(
 def _measure(
     items: list[GoldItem],
     config: str,
+    split: Split,
     search: ChunkSearch,
     text_search: TextSearch | None,
     embedder: Embedder,
@@ -282,7 +434,7 @@ def _measure(
         if text_search is None:
             raise ValueError("the hybrid config needs a text search")
         retriever = HybridRetriever(retriever, text_search)
-    return run_retrieval_eval(items, retriever, k=EVAL_K, splits={Split.DEV})
+    return run_retrieval_eval(items, retriever, k=EVAL_K, splits={split})
 
 
 def _answers_command(
@@ -291,6 +443,7 @@ def _answers_command(
     search: ChunkSearch | None,
     llm: LLMProvider | None,
     passages: PassageSource | None,
+    chunk_sets: ChunkSets | None,
 ) -> int:
     if args.config != CHUNKING_ARTICLE:
         logger.error("error: --answers runs with --config article only")
@@ -317,10 +470,16 @@ def _answers_command(
         state = _clean_state()
         used_embedder = _local_embedder() if embedder is None else embedder
         current = _manifest(args, used_embedder, gold_set_sha256, state)
+        if args.split == Split.TEST:
+            _check_frozen_settings(
+                url, state, args.min_top_score, args.gold_set, used_embedder, chunk_sets
+            )
+            if args.resume is None and any(args.runs_dir.glob(f"{args.config}-test-*")):
+                raise RunError("a test run exists; continue it with --resume")
         with _search_and_passages(url, search, passages) as (used_search, used_passages):
             if args.resume is None:
                 stamp = _now().strftime("%Y%m%dT%H%M%SZ")
-                folder = args.runs_dir / f"article-dev-{stamp}-{state.commit[:7]}"
+                folder = args.runs_dir / f"article-{args.split}-{stamp}-{state.commit[:7]}"
                 create_run(folder, current)
             else:
                 folder = args.resume
@@ -342,7 +501,11 @@ def _answers_command(
 
 
 def _judge_command(
-    args: argparse.Namespace, judge: LLMProvider | None, passages: PassageSource | None
+    args: argparse.Namespace,
+    embedder: Embedder | None,
+    judge: LLMProvider | None,
+    passages: PassageSource | None,
+    chunk_sets: ChunkSets | None,
 ) -> int:
     url = os.environ.get(DATABASE_URL_VARIABLE, "")
     if not url and passages is None:
@@ -357,10 +520,23 @@ def _judge_command(
 
     def run() -> int:
         manifest = load_run_manifest(args.run)
+        folders = [(args.out_dir, REPORTS_DIR)]
+        if not _test_options_ok(manifest.split, args.confirm_test, folders):
+            return EXIT_USAGE_ERROR
         items = load_gold_set(args.gold_set)
         if file_sha256(args.gold_set) != manifest.gold_set_sha256:
             raise RunError("the gold set differs from the one of the run")
         state = _clean_state()
+        if manifest.split == Split.TEST:
+            _check_frozen_settings(
+                url,
+                state,
+                manifest.min_top_score,
+                args.gold_set,
+                _local_embedder() if embedder is None else embedder,
+                chunk_sets,
+            )
+            _refuse_a_complete_test_report()
         with _passage_source(url, passages) as used_passages:
             outcome = run_judgements(
                 args.run,
@@ -443,7 +619,7 @@ def _manifest(
     args: argparse.Namespace, embedder: Embedder, gold_set_sha256: str, state: RunState
 ) -> Manifest:
     return Manifest(
-        split=Split.DEV.value,
+        split=args.split,
         config=args.config,
         k=EVAL_K,
         min_top_score=args.min_top_score,
@@ -453,14 +629,18 @@ def _manifest(
         embedding_model=embedder.identity.model,
         embedding_revision=embedder.identity.revision,
         llm_model=anthropic_llm.MODEL,
-        llm_settings={
-            "max_tokens": anthropic_llm.MAX_TOKENS,
-            "effort": anthropic_llm.OUTPUT_CONFIG["effort"],
-            "thinking": "adaptive",
-        },
+        llm_settings=_llm_settings(),
         llm_prompt_sha256=text_sha256(answer_prompt.SYSTEM_INSTRUCTION),
         created_at=_now().strftime("%Y-%m-%dT%H:%M:%SZ"),
     )
+
+
+def _llm_settings() -> dict[str, object]:
+    return {
+        "max_tokens": anthropic_llm.MAX_TOKENS,
+        "effort": anthropic_llm.OUTPUT_CONFIG["effort"],
+        "thinking": "adaptive",
+    }
 
 
 def _judge_identity() -> JudgeIdentity:
@@ -524,9 +704,9 @@ def _parser() -> argparse.ArgumentParser:
     )
     evaluate = commands.add_parser(
         "eval",
-        help="measure retrieval on the dev questions of the gold set",
-        description="Measure Recall@5 and MRR@5 on the dev questions of the gold set "
-        f"({DATABASE_URL_VARIABLE}).",
+        help="measure retrieval on the questions of one split of the gold set",
+        description="Measure Recall@5 and MRR@5 on the dev questions of the gold set, or "
+        f"once on the test questions ({DATABASE_URL_VARIABLE}).",
     )
     evaluate.add_argument(
         "--config",
@@ -542,15 +722,22 @@ def _parser() -> argparse.ArgumentParser:
         help="gold set, relative to the working directory (default: %(default)s)",
     )
     evaluate.add_argument(
+        "--split",
+        choices=[split.value for split in Split],
+        default=Split.DEV.value,
+        help="test needs --confirm-test and a committed eval/frozen.json (default: %(default)s)",
+    )
+    evaluate.add_argument("--confirm-test", action="store_true", help="measure the test split")
+    evaluate.add_argument(
         "--out-dir",
         type=Path,
-        default=Path("eval/reports"),
+        default=REPORTS_DIR,
         help="folder for the reports, relative to the working directory (default: %(default)s)",
     )
     evaluate.add_argument(
         "--answers",
         action="store_true",
-        help="also ask the model the dev questions (article only)",
+        help="also ask the model the questions (article only)",
     )
     evaluate.add_argument(
         "--min-top-score",
@@ -561,17 +748,25 @@ def _parser() -> argparse.ArgumentParser:
     evaluate.add_argument(
         "--runs-dir",
         type=Path,
-        default=Path("eval/runs"),
+        default=RUNS_DIR,
         help="folder for answer runs (default: %(default)s)",
     )
     judging = commands.add_parser(
         "judge",
         help="judge the answers of a run and write its report",
-        description=f"Judge the answers of a dev run ({DATABASE_URL_VARIABLE}).",
+        description=f"Judge the answers of a run ({DATABASE_URL_VARIABLE}).",
     )
     judging.add_argument("--run", type=Path, required=True, help="run folder")
     judging.add_argument("--gold-set", type=Path, default=Path("eval/gold_set.jsonl"))
-    judging.add_argument("--out-dir", type=Path, default=Path("eval/reports"))
+    judging.add_argument("--out-dir", type=Path, default=REPORTS_DIR)
+    judging.add_argument("--confirm-test", action="store_true", help="the run is the test run")
+    freeze = commands.add_parser(
+        "freeze",
+        help="write eval/frozen.json, the settings of the test run",
+        description=f"Write {FROZEN_PATH.as_posix()} once ({DATABASE_URL_VARIABLE}).",
+    )
+    freeze.add_argument("--min-top-score", type=float, required=True, help="refusal threshold")
+    freeze.add_argument("--gold-set", type=Path, default=Path("eval/gold_set.jsonl"))
     return parser
 
 

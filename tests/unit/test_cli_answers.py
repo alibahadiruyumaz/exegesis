@@ -7,6 +7,7 @@ repository, which is what the clean tree check reads.
 import json
 import logging
 import shutil
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any
 
@@ -15,6 +16,7 @@ from fake_chunk_search import FakeChunkSearch
 from fake_embedder import FakeEmbedder
 from fake_llm_provider import FakeLLMProvider
 from fake_passage_source import FakePassageSource
+from fake_text_search import FakeTextSearch
 from git_repo import git, init_repository
 from search_contract import SeedChunk
 
@@ -23,6 +25,8 @@ from exegesis.evaluation import judge as judge_prompt
 from exegesis.generation.ports import LLMProvider
 
 QUESTION = "mor kitaplar hangi gün sayılır"
+TEST_QUESTION = "turuncu defterler hangi ay ciltlenir"
+SETS = ({"4857": "1" * 64}, {"4857": "2" * 64})
 TEXT = "Mor kitaplar salı günü sayılır."
 ANSWER = json.dumps(
     {"answer": "Salı.", "citations": [{"kanun_no": 4857, "madde_no": "1"}], "no_source": False}
@@ -30,11 +34,11 @@ ANSWER = json.dumps(
 VERDICT = json.dumps({"claims": [{"claim": "Salı günü sayılır.", "supported": True}]})
 
 
-def gold_line(item_id: str, split: str) -> str:
+def gold_line(item_id: str, split: str, question: str = QUESTION) -> str:
     return json.dumps(
         {
             "id": item_id,
-            "question": QUESTION,
+            "question": question,
             "split": split,
             "answerable": True,
             "expected": [{"kanun_no": 4857, "madde_no": "1", "fikra_no": None}],
@@ -57,9 +61,10 @@ def repository(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
     (directory / "src").mkdir()
     (directory / "src" / "module.py").write_text("x = 1\n", encoding="utf-8")
     (directory / "eval").mkdir()
-    gold = gold_line("q001", "dev") + "\n" + gold_line("q002", "test") + "\n"
+    gold = gold_line("q001", "dev") + "\n" + gold_line("q002", "test", TEST_QUESTION) + "\n"
     (directory / "eval" / "gold_set.jsonl").write_text(gold, encoding="utf-8")
-    git(directory, "add", "src", "eval")
+    (directory / "uv.lock").write_text("version = 1\n", encoding="utf-8")
+    git(directory, "add", "src", "eval", "uv.lock")
     git(directory, "commit", "--quiet", "-m", "content")
     monkeypatch.chdir(directory)
     monkeypatch.delenv(cli.DATABASE_URL_VARIABLE, raising=False)
@@ -73,12 +78,13 @@ def _log_info(caplog: pytest.LogCaptureFixture) -> None:
 
 def search() -> FakeChunkSearch:
     index = FakeChunkSearch()
-    vector = FakeEmbedder().embed([QUESTION])[0]
-    index.add_law(4857, [SeedChunk(("1",), vector)], FakeEmbedder().identity)
+    vectors = FakeEmbedder().embed([QUESTION, TEST_QUESTION])
+    chunks = [SeedChunk(("1",), vector) for vector in vectors]
+    index.add_law(4857, chunks, FakeEmbedder().identity)
     return index
 
 
-PASSAGES = FakePassageSource({(4857, 0): TEXT})
+PASSAGES = FakePassageSource({(4857, 0): TEXT, (4857, 1): TEXT})
 
 
 def answer(*options: str, llm: LLMProvider | None = None, threshold: str | None = "0.5") -> int:
@@ -91,14 +97,17 @@ def answer(*options: str, llm: LLMProvider | None = None, threshold: str | None 
         search=search(),
         llm=llm or FakeLLMProvider([ANSWER]),
         passages=PASSAGES,
+        chunk_sets=SETS,
     )
 
 
-def judge(run: Path, verdicts: int = 1) -> int:
+def judge(run: Path, verdicts: int = 1, *options: str) -> int:
     return cli.main(
-        ["judge", "--run", str(run)],
+        ["judge", "--run", str(run), *options],
+        embedder=FakeEmbedder(),
         judge=FakeLLMProvider([VERDICT] * verdicts),
         passages=PASSAGES,
+        chunk_sets=SETS,
     )
 
 
@@ -206,15 +215,16 @@ def test_judge_refuses_a_tree_with_changes(repository: Path) -> None:
     assert not (only_run(repository) / "judgements.jsonl").exists()
 
 
-def test_judge_refuses_a_run_that_is_not_a_dev_run(
+def test_judging_a_test_run_needs_confirm_test(
     repository: Path, caplog: pytest.LogCaptureFixture
 ) -> None:
     assert answer() == cli.EXIT_OK
     path = only_run(repository) / "manifest.json"
     path.write_text(path.read_text(encoding="utf-8").replace('"dev"', '"test"'), encoding="utf-8")
 
-    assert judge(only_run(repository)) == cli.EXIT_DATA_ERROR
-    assert "only a dev run" in caplog.text
+    assert judge(only_run(repository)) == cli.EXIT_USAGE_ERROR
+    assert "--confirm-test" in caplog.text
+    assert not (only_run(repository) / "judgements.jsonl").exists()
     assert not (repository / "eval" / "reports").exists()
 
 
@@ -304,3 +314,271 @@ def test_reads_go_to_postgres_read_only_when_nothing_is_injected(
 
     assert code == cli.EXIT_STORAGE_ERROR
     assert not (repository / "eval" / "runs").exists()
+
+
+# The test split. Everything below runs on the invented gold set of a temporary
+# repository; the real test questions are never read.
+
+TEST = ("--split", "test", "--confirm-test")
+
+
+def freeze(threshold: str = "0.5") -> int:
+    return cli.main(
+        ["freeze", "--min-top-score", threshold], embedder=FakeEmbedder(), chunk_sets=SETS
+    )
+
+
+def commit_all(repository: Path) -> None:
+    git(repository, "add", "--all")
+    git(repository, "commit", "--quiet", "-m", "more")
+
+
+@pytest.fixture
+def frozen(repository: Path) -> Path:
+    assert freeze() == cli.EXIT_OK
+    commit_all(repository)
+    return repository
+
+
+def retrieval(*options: str, config: str = "article", sets: Any = SETS) -> int:
+    return cli.main(
+        ["eval", "--config", config, *options],
+        embedder=FakeEmbedder(),
+        search=search(),
+        text_search=FakeTextSearch(),
+        chunk_sets=sets,
+    )
+
+
+def ticking_clock(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Give every report its own second, so two of them never share a name."""
+    seconds = iter(range(60))
+    monkeypatch.setattr(
+        cli, "_now", lambda: cli.datetime(2027, 1, 1, 0, 0, next(seconds), tzinfo=cli.UTC)
+    )
+
+
+def nothing_was_written(repository: Path) -> bool:
+    return (
+        not (repository / "eval" / "runs").exists()
+        and not (repository / "eval" / "reports").exists()
+    )
+
+
+def test_freeze_writes_the_current_settings_and_never_overwrites(repository: Path) -> None:
+    assert freeze() == cli.EXIT_OK
+    path = repository / "eval" / "frozen.json"
+    document = json.loads(path.read_text(encoding="utf-8"))
+    assert (document["min_top_score"], document["k"]) == (0.5, 5)
+    assert document["article_chunk_sets"] == SETS[0]
+    assert document["fixed_chunk_sets"] == SETS[1]
+    assert document["src_tree"] == git(repository, "rev-parse", "HEAD:src")
+    assert document["uv_lock_blob"] == git(repository, "rev-parse", "HEAD:uv.lock")
+    commit_all(repository)
+    before = path.read_bytes()
+
+    assert freeze("0.4") == cli.EXIT_DATA_ERROR
+    assert path.read_bytes() == before
+
+
+@pytest.mark.parametrize("reason", ["dirty-tree", "no-lock-file", "nan"])
+def test_freeze_refuses(repository: Path, reason: str) -> None:
+    if reason == "dirty-tree":
+        (repository / "new.txt").write_text("x", encoding="utf-8")
+    if reason == "no-lock-file":
+        git(repository, "rm", "--quiet", "uv.lock")
+        commit_all(repository)
+
+    code = freeze("nan" if reason == "nan" else "0.5")
+
+    assert code == (cli.EXIT_USAGE_ERROR if reason == "nan" else cli.EXIT_DATA_ERROR)
+    assert not (repository / "eval" / "frozen.json").exists()
+
+
+@pytest.mark.parametrize("config", ["fixed", "article", "hybrid"])
+def test_a_second_test_retrieval_report_is_refused(
+    frozen: Path, config: str, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert retrieval(*TEST, config=config) == cli.EXIT_OK
+    (report,) = (frozen / "eval" / "reports").glob(f"{config}-test-*.json")
+    assert json.loads(report.read_text(encoding="utf-8"))["questions"] == []
+
+    assert retrieval(*TEST, config=config) == cli.EXIT_DATA_ERROR
+    assert "already" in caplog.text
+    assert len(list((frozen / "eval" / "reports").glob("*.json"))) == 1
+
+
+@pytest.mark.parametrize("run", [retrieval, answer])
+def test_test_split_needs_confirm_test(frozen: Path, run: Callable[..., int]) -> None:
+    assert run("--split", "test") == cli.EXIT_USAGE_ERROR
+    assert nothing_was_written(frozen)
+
+
+@pytest.mark.parametrize("run", [retrieval, answer])
+def test_confirm_test_with_the_dev_split_is_a_usage_error(
+    frozen: Path, run: Callable[..., int]
+) -> None:
+    assert run("--confirm-test") == cli.EXIT_USAGE_ERROR
+    assert nothing_was_written(frozen)
+
+
+@pytest.mark.parametrize(
+    ("run", "option"),
+    [(retrieval, "--out-dir"), (answer, "--runs-dir"), (answer, "--out-dir")],
+)
+def test_test_split_refuses_a_custom_folder(
+    frozen: Path, run: Callable[..., int], option: str
+) -> None:
+    assert run(*TEST, option, "eval/reports/other") == cli.EXIT_USAGE_ERROR
+    assert nothing_was_written(frozen)
+
+
+@pytest.mark.parametrize("run", [retrieval, answer])
+def test_test_split_refuses_without_a_frozen_file(
+    repository: Path, run: Callable[..., int], caplog: pytest.LogCaptureFixture
+) -> None:
+    assert run(*TEST) == cli.EXIT_DATA_ERROR
+    assert "frozen.json" in caplog.text
+    assert nothing_was_written(repository)
+
+
+@pytest.mark.parametrize("run", [retrieval, answer])
+def test_test_split_refuses_an_uncommitted_frozen_file(
+    repository: Path, run: Callable[..., int], caplog: pytest.LogCaptureFixture
+) -> None:
+    assert freeze() == cli.EXIT_OK
+
+    assert run(*TEST) == cli.EXIT_DATA_ERROR
+    assert "tree has changes" in caplog.text
+    assert nothing_was_written(repository)
+
+
+def test_test_split_refuses_another_index(frozen: Path, caplog: pytest.LogCaptureFixture) -> None:
+    changed = ({"4857": "0" * 64}, SETS[1])
+
+    assert retrieval(*TEST, sets=changed) == cli.EXIT_DATA_ERROR
+    assert "article_chunk_sets differs" in caplog.text
+    assert nothing_was_written(frozen)
+
+
+def test_test_split_refuses_changed_source(frozen: Path, caplog: pytest.LogCaptureFixture) -> None:
+    (frozen / "src" / "module.py").write_text("x = 2\n", encoding="utf-8")
+    commit_all(frozen)
+
+    assert answer(*TEST) == cli.EXIT_DATA_ERROR
+    assert "src_tree differs" in caplog.text
+    assert nothing_was_written(frozen)
+
+
+def test_test_split_refuses_another_threshold(
+    frozen: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert answer(*TEST, threshold="0.4") == cli.EXIT_DATA_ERROR
+    assert "min_top_score differs" in caplog.text
+    assert nothing_was_written(frozen)
+
+
+def test_a_test_run_asks_and_judges_the_test_question_only(frozen: Path) -> None:
+    assert answer(*TEST) == cli.EXIT_OK
+    run = only_run(frozen)
+
+    assert judge(run, 1, "--confirm-test") == cli.EXIT_OK
+
+    assert run.name.startswith("article-test-")
+    assert [line["id"] for line in lines(run / "answers.jsonl")] == ["q002"]
+    (report,) = reports(frozen)
+    assert report.name.startswith("answers-article-test-")
+
+
+def test_a_second_test_answer_run_is_refused(
+    frozen: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert answer(*TEST) == cli.EXIT_OK
+
+    assert answer(*TEST, llm=FakeLLMProvider([])) == cli.EXIT_DATA_ERROR
+    assert "--resume" in caplog.text
+    only_run(frozen)
+
+
+def test_a_test_run_can_be_resumed(frozen: Path) -> None:
+    assert answer(*TEST, llm=FakeLLMProvider([])) == cli.EXIT_INCOMPLETE
+    run = only_run(frozen)
+
+    assert answer(*TEST, "--resume", str(run)) == cli.EXIT_OK
+
+    assert [line["status"] for line in lines(run / "answers.jsonl")] == ["error", "answered"]
+
+
+def test_a_dev_run_cannot_be_resumed_as_a_test_run(
+    frozen: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert answer(llm=FakeLLMProvider([])) == cli.EXIT_INCOMPLETE
+    run = only_run(frozen)
+    before = (run / "answers.jsonl").read_bytes()
+
+    assert answer(*TEST, "--resume", str(run)) == cli.EXIT_DATA_ERROR
+    assert "split differs" in caplog.text
+    assert (run / "answers.jsonl").read_bytes() == before
+
+
+def test_an_incomplete_test_judging_can_be_repeated_until_a_report_is_complete(
+    frozen: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    ticking_clock(monkeypatch)
+    assert answer(*TEST) == cli.EXIT_OK
+    run = only_run(frozen)
+
+    assert judge(run, 0, "--confirm-test") == cli.EXIT_INCOMPLETE
+    assert judge(run, 1, "--confirm-test") == cli.EXIT_OK
+    assert judge(run, 0, "--confirm-test") == cli.EXIT_DATA_ERROR
+
+    assert "already" in caplog.text
+    assert len(reports(frozen)) == 2
+
+
+def test_judging_a_test_run_refuses_a_custom_out_dir(frozen: Path) -> None:
+    assert answer(*TEST) == cli.EXIT_OK
+
+    code = judge(only_run(frozen), 1, "--confirm-test", "--out-dir", "eval/reports/other")
+
+    assert code == cli.EXIT_USAGE_ERROR
+    assert not (only_run(frozen) / "judgements.jsonl").exists()
+
+
+def test_judging_a_test_run_refuses_another_judge_prompt(
+    frozen: Path, monkeypatch: pytest.MonkeyPatch, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert answer(*TEST) == cli.EXIT_OK
+    monkeypatch.setattr(judge_prompt, "SYSTEM_INSTRUCTION", "yeni istem")
+
+    assert judge(only_run(frozen), 1, "--confirm-test") == cli.EXIT_DATA_ERROR
+    assert "judge differs" in caplog.text
+    assert not (only_run(frozen) / "judgements.jsonl").exists()
+
+
+def test_confirm_test_when_judging_a_dev_run_is_a_usage_error(repository: Path) -> None:
+    assert answer() == cli.EXIT_OK
+
+    assert judge(only_run(repository), 1, "--confirm-test") == cli.EXIT_USAGE_ERROR
+    assert not (only_run(repository) / "judgements.jsonl").exists()
+
+
+def test_test_questions_reach_no_log(frozen: Path, caplog: pytest.LogCaptureFixture) -> None:
+    assert retrieval(*TEST) == cli.EXIT_OK
+    assert answer(*TEST) == cli.EXIT_OK
+    assert judge(only_run(frozen), 1, "--confirm-test") == cli.EXIT_OK
+
+    assert TEST_QUESTION not in caplog.text
+
+
+def test_an_unreadable_earlier_test_report_blocks_judging(
+    frozen: Path, caplog: pytest.LogCaptureFixture
+) -> None:
+    assert answer(*TEST) == cli.EXIT_OK
+    (frozen / "eval" / "reports").mkdir()
+    (frozen / "eval" / "reports" / "answers-article-test-x.json").write_text("{", encoding="utf-8")
+
+    assert judge(only_run(frozen), 1, "--confirm-test") == cli.EXIT_DATA_ERROR
+
+    assert "cannot read the earlier test report" in caplog.text
+    assert not (only_run(frozen) / "judgements.jsonl").exists()

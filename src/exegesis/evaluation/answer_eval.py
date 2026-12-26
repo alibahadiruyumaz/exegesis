@@ -1,9 +1,10 @@
-"""Runs the dev questions through ``AnswerService`` and judges the answers (FR-8).
+"""Runs the questions of a run's split through ``AnswerService`` and judges the answers (FR-8).
 
 Both loops write one record per question as they go and skip what is already
 done, so running them again only does what failed. An answer is asked for again
 only after a provider fault: a refusal, ``unverified`` and a provider refusal are
-results. Test questions are never selected.
+results. The manifest's split selects the questions; the command line guards the
+test split.
 """
 
 from collections.abc import Callable, Sequence
@@ -105,11 +106,14 @@ class RunOutcome:
         return not self.failed and self.stopped is None
 
 
-def dev_questions(items: Sequence[GoldItem]) -> list[GoldItem]:
+def split_questions(items: Sequence[GoldItem], split: str) -> list[GoldItem]:
+    """The verified questions of a manifest's split; ``RunError`` for an unknown one."""
+    if split not in list(Split):
+        raise RunError(f"unknown split in the manifest: {split!r}")
     return [
         item
         for item in items
-        if item.split is Split.DEV and item.verification.status is Status.VERIFIED
+        if item.split == split and item.verification.status is Status.VERIFIED
     ]
 
 
@@ -154,18 +158,21 @@ def run_answers(
     price: Price,
     clock: Callable[[], float],
 ) -> RunOutcome:
-    """Ask every dev question that has no result yet; the manifest sets k and threshold.
+    """Ask every question of the split that has no result yet.
+
+    The manifest sets the split, k and the threshold.
 
     ``meter`` must be the one ``llm`` reports its usage to. Only ``LLMError`` is
     recorded per question; a retrieval or database fault ends the run.
     """
     manifest = load_run_manifest(folder)
+    questions = split_questions(items, manifest.split)
     records = load_answers(folder)
     spent = sum(price.cost(r.input_tokens, r.output_tokens) for r in records)
     latest = {record.id: record for record in records}
     stopped = None
     streak = _FaultStreak()
-    for item in dev_questions(items):
+    for item in questions:
         previous = latest.get(item.id)
         if previous and (previous.status != ERROR or previous.attempt >= MAX_ANSWER_ATTEMPTS):
             continue
@@ -187,9 +194,7 @@ def run_answers(
             stopped = "provider_fault"
             break
     failed = tuple(
-        item.id
-        for item in dev_questions(items)
-        if item.id not in latest or latest[item.id].status == ERROR
+        item.id for item in questions if item.id not in latest or latest[item.id].status == ERROR
     )
     return RunOutcome(failed, stopped)
 
@@ -263,13 +268,12 @@ def run_judgements(
     meter: UsageMeter,
     clock: Callable[[], float],
 ) -> RunOutcome:
-    """Judge every answered question of a dev run that has no verdict yet.
+    """Judge every answered question of a run that has no verdict yet.
 
-    Raises ``RunError``, before the first call, for a run that is not a dev run,
+    Raises ``RunError``, before the first call, for an unknown split,
     judgements of another judge identity, or a passage whose text has changed.
     """
-    if load_run_manifest(folder).split != Split.DEV:
-        raise RunError("only a dev run can be judged")
+    questions = split_questions(items, load_run_manifest(folder).split)
     judgements = load_judgements(folder)
     if any(judgement.identity != identity for judgement in judgements):
         raise RunError(
@@ -279,7 +283,7 @@ def run_judgements(
     latest = {record.id: record for record in load_answers(folder)}
     pending = [
         (item, latest[item.id], _stored_passages(latest[item.id], passages))
-        for item in dev_questions(items)
+        for item in questions
         if item.id in latest and latest[item.id].status == ANSWERED
     ]
     done = {j.id for j in judgements if j.error_kind is None}

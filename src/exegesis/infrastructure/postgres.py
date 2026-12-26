@@ -415,6 +415,44 @@ LIMIT %s
 """
 
 
+_SELECT_ARTICLE_SET_HASHES = """
+SELECT l.kanun_no, l.chunk_set_hash, s.chunk_set_hash
+FROM laws l LEFT JOIN chunks_sets s ON s.kanun_no = l.kanun_no
+ORDER BY l.kanun_no
+"""
+
+_SELECT_FIXED_SET_HASHES = """
+SELECT l.kanun_no, s.chunk_set_hash
+FROM laws l LEFT JOIN chunks_fixed_sets s ON s.kanun_no = l.kanun_no
+ORDER BY l.kanun_no
+"""
+
+
+def read_chunk_sets(
+    conn: psycopg.Connection[tuple[object, ...]],
+) -> tuple[dict[str, str], dict[str, str]]:
+    """The stored article and fixed chunk set hash of every law, by ``kanun_no``.
+
+    Raises ``StorageError`` for a law whose article embeddings are missing or
+    belong to other chunks, or that has no fixed chunk set.
+    """
+    try:
+        articles = conn.execute(_SELECT_ARTICLE_SET_HASHES).fetchall()
+        fixed = conn.execute(_SELECT_FIXED_SET_HASHES).fetchall()
+    except psycopg.Error as error:
+        raise StorageError(f"cannot read the chunk set hashes ({_failure(error)})") from None
+    for kanun_no, chunk_hash, embedded_hash in articles:
+        if chunk_hash != embedded_hash:
+            raise StorageError(f"article embeddings of law {kanun_no} are missing or stale")
+    for kanun_no, fixed_hash in fixed:
+        if fixed_hash is None:
+            raise StorageError(f"law {kanun_no} has no fixed chunk set")
+    return (
+        {str(kanun_no): str(chunk_hash) for kanun_no, chunk_hash, _ in articles},
+        {str(kanun_no): str(fixed_hash) for kanun_no, fixed_hash in fixed},
+    )
+
+
 class ChunkIndex(Enum):
     """Which chunk table is searched: fixed-size (baseline A) or article (baseline B)."""
 

@@ -18,7 +18,7 @@ from exegesis.evaluation.answer_eval import (
     REFUSED,
     UNVERIFIED,
     Price,
-    dev_questions,
+    split_questions,
 )
 from exegesis.evaluation.gold_set import GoldItem
 from exegesis.evaluation.report import write_pair
@@ -53,7 +53,7 @@ def build_answer_report(
     the denominators and is no refusal. A judged answer without a claim is left out
     of faithfulness.
     """
-    questions = dev_questions(items)
+    questions = split_questions(items, manifest.split)
     latest = {record.id: record for record in answers}
     verdicts = {j.id: j for j in judgements if j.error_kind is None}
     rows = [_row(item, latest.get(item.id), verdicts.get(item.id)) for item in questions]

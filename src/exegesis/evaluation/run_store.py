@@ -114,7 +114,7 @@ def create_run(folder: Path, manifest: Manifest) -> None:
 def load_run_manifest(folder: Path) -> Manifest:
     path = folder / MANIFEST_FILE
     try:
-        manifest: Manifest = _decode(
+        manifest: Manifest = decode_record(
             json.loads(path.read_text(encoding="utf-8")), Manifest, "manifest"
         )
         return manifest
@@ -172,25 +172,25 @@ def _load[T](path: Path, kind: type[T]) -> list[T]:
         if not line.strip():
             continue
         try:
-            records.append(_decode(json.loads(line), kind, "record"))
+            records.append(decode_record(json.loads(line), kind, "record"))
         except ValueError as error:
             raise RunError(f"{path}, line {number}: {error}") from error
     return records
 
 
-def _decode(value: Any, hint: Any, name: str) -> Any:
+def decode_record(value: Any, hint: Any, name: str) -> Any:
     """Turn parsed JSON into ``hint``, checking every type; ``ValueError`` if it differs."""
     if is_dataclass(hint):
         return _decode_object(value, hint, name)
     origin = get_origin(hint)
     if origin is tuple and isinstance(value, list):
         item_hint = get_args(hint)[0]
-        return tuple(_decode(item, item_hint, name) for item in value)
+        return tuple(decode_record(item, item_hint, name) for item in value)
     if origin is UnionType:  # only "X | None" is used
         if value is None:
             return None
         inner = next(arg for arg in get_args(hint) if arg is not NoneType)
-        return _decode(value, inner, name)
+        return decode_record(value, inner, name)
     if hint is float and type(value) is int:
         return float(value)
     # Exact type: bool is a subclass of int and must not pass as a number.
@@ -203,4 +203,4 @@ def _decode_object(value: Any, kind: Any, name: str) -> Any:
     hints = get_type_hints(kind)
     if not isinstance(value, dict) or set(value) != set(hints):
         raise ValueError(f"{name}: expected an object with exactly {sorted(hints)}")
-    return kind(**{key: _decode(value[key], hint, key) for key, hint in hints.items()})
+    return kind(**{key: decode_record(value[key], hint, key) for key, hint in hints.items()})
