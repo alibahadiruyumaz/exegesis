@@ -1,0 +1,248 @@
+{
+  "status": "tam",
+  "created_at": "2026-12-26T17:42:54Z",
+  "commit": "45ebd5ee42d84fbcf0a8052d3d77fc80c1492e80",
+  "run": {
+    "split": "test",
+    "config": "article",
+    "k": 5,
+    "min_top_score": 0.46,
+    "gold_set_sha256": "2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3",
+    "commit": "45ebd5ee42d84fbcf0a8052d3d77fc80c1492e80",
+    "src_tree": "30f2cea31ea45b9494cbc501db0092ed9f13b7e9",
+    "embedding_model": "BAAI/bge-m3",
+    "embedding_revision": "5617a9f61b028005a4858fdac845db406aefb181",
+    "llm_model": "claude-haiku-5-5",
+    "llm_settings": {
+      "max_tokens": 4096,
+      "effort": "low",
+      "thinking": "adaptive"
+    },
+    "llm_prompt_sha256": "0c0b8dcb49194121e03c085cb5ed51b9d662e9f9ddafe07b15772d083f176336",
+    "created_at": "2026-12-26T17:38:14Z"
+  },
+  "judge": {
+    "model": "gemini-3.5-flash-lite",
+    "settings": {
+      "thinking_level": "LOW",
+      "max_output_tokens": 8192
+    },
+    "prompt_sha256": "036e689404767d668719365a30d478c91b17bb552637b2e1950c4bfeda115e38"
+  },
+  "answerable_count": 16,
+  "unanswerable_count": 4,
+  "outcomes": {
+    "answerable": {
+      "answered": 16,
+      "low_retrieval": 0,
+      "no_source": 0,
+      "unverified": 0,
+      "provider_refusal": 0,
+      "error": 0,
+      "not_run": 0
+    },
+    "unanswerable": {
+      "answered": 0,
+      "low_retrieval": 0,
+      "no_source": 4,
+      "unverified": 0,
+      "provider_refusal": 0,
+      "error": 0,
+      "not_run": 0
+    }
+  },
+  "correct_refusal_rate": 1.0,
+  "false_refusal_rate": 0.0,
+  "citation_accuracy_mean": 0.6770833333333334,
+  "citation_accuracy_pooled": 0.5909090909090909,
+  "citations_expected": 13,
+  "citations_total": 22,
+  "faithfulness_mean": 0.9458333333333333,
+  "faithfulness_pooled": 0.92,
+  "judged_answers": 16,
+  "empty_claim_lists": 0,
+  "claims": 75,
+  "supported_claims": 69,
+  "unjudged": [],
+  "regeneration": {
+    "asked_twice": 0,
+    "recovered": 0,
+    "dropped_labels": {}
+  },
+  "generation": {
+    "calls": 20,
+    "input_tokens": 49560,
+    "output_tokens": 15985,
+    "estimated_cost_usd": 0.0129485,
+    "seconds": 96.76700000000164
+  },
+  "judging": {
+    "calls": 16,
+    "input_tokens": 22752,
+    "output_tokens": 2849,
+    "seconds": 111.375
+  },
+  "questions": [
+    {
+      "id": "q002",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q003",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.5,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q007",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q010",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q012",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.5,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q015",
+      "answerable": false,
+      "outcome": "no_source",
+      "attempts": 1,
+      "citation_accuracy": null,
+      "faithfulness": null
+    },
+    {
+      "id": "q022",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q023",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.0,
+      "faithfulness": 0.6666666666666666
+    },
+    {
+      "id": "q024",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q025",
+      "answerable": false,
+      "outcome": "no_source",
+      "attempts": 1,
+      "citation_accuracy": null,
+      "faithfulness": null
+    },
+    {
+      "id": "q032",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q033",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q034",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q035",
+      "answerable": false,
+      "outcome": "no_source",
+      "attempts": 1,
+      "citation_accuracy": null,
+      "faithfulness": null
+    },
+    {
+      "id": "q042",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q043",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 1.0,
+      "faithfulness": 1.0
+    },
+    {
+      "id": "q044",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.5,
+      "faithfulness": 0.6666666666666666
+    },
+    {
+      "id": "q045",
+      "answerable": false,
+      "outcome": "no_source",
+      "attempts": 1,
+      "citation_accuracy": null,
+      "faithfulness": null
+    },
+    {
+      "id": "q049",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.3333333333333333,
+      "faithfulness": 0.8
+    },
+    {
+      "id": "q050",
+      "answerable": true,
+      "outcome": "answered",
+      "attempts": 1,
+      "citation_accuracy": 0.0,
+      "faithfulness": 1.0
+    }
+  ],
+  "note": "n=20 (cevaplanabilir 16, cevaplanamaz 4) küçük bir örneklemdir. Üretim deterministik değildir ve bu tek koşudur. Faithfulness bir LLM değerlendiricinin kararıdır. Maliyet yalnız bildirilen token sayısından tahmin edilir."
+}
