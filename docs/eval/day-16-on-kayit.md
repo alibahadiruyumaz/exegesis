@@ -45,3 +45,10 @@ Model değişirse dev değerlendirmesi baştan yapılır; iki modelin puanları 
 ## Ek (26 Aralık, hakem koşusundan önce)
 - Yakalandı: yanlış unsuru taşıyan en az bir iddia var ve bunların HEPSİ `supported: false`.
 - Unsur iddia listesinde yoksa veya onu taşıyan iddialardan biri `supported: true` ise yakalanmadı. Asıl cümlelerin `false` işaretlenmesi yakalama sayılmaz.
+
+## Ek 2 (26 Aralık, 1. hakem turundan sonra)
+- 1. tur kaldı: sahte iddia 5/5, kör etiket uyumu 6/10 (eşik 8/10). Bölüm 4 adım 1 uygulanıyor.
+- Yeni iddia tanımı: Yalnız hukuk hakkındaki önermeler iddiadır; uzmana başvurma önerisi, kullanıcıdan kendi durumunu değerlendirmesini isteyen cümleler ve cevabın kendi sınırını veya atıf yöntemini anlatan cümleler iddia değildir.
+- Etiketler ve ölçütler aynı kalır.
+- İlk 10 cevaptaki 2. tur uyumu bağımsız doğrulama değildir: tanım o cevaplar görüldükten sonra yazıldı.
+- Ek örnek: `answered` cevapların kimlik sırasıyla 11-20'si, hakem koşulmadan etiketlenip commit'lenir. Faithfulness'ın "doğrulanmış" sayılması için sahte iddia >= 4/5, ilk 10 >= 8/10 VE ek 10 >= 8/10 gerekir. Yalnız ek 10 kalırsa model değiştirilmez, faithfulness "doğrulanmamış" raporlanır.

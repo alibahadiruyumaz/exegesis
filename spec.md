@@ -71,7 +71,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - **Yapılandırmalar:** A: sabit boy parçalama + vektör (baseline), B: madde bazlı + vektör, C: madde bazlı + hibrit (FTS + vektör + RRF).
 - **Metrikler:** Recall@5, MRR, atıf doğruluğu, ret doğruluğu (negatiflerde ret, pozitiflerde yanlış ret), faithfulness (LLM değerlendirici).
 - **Ret doğruluğunda ayrı sayılanlar:** `unverified` (API'de `refused=true`) ve `provider_refusal` (sağlayıcının cevap vermeyi reddetmesi; API'de 503) ret sayılmaz (ne doğru ne yanlış), paydada kalır ve ayrı yazılır; `provider_refusal` sayısı iki ret oranının hemen yanında yazılır.
-- **Faithfulness tanımı:** cevaptaki iddiaların getirilen parçalarda desteklenen payı. İddialara ayırmayı ve destek kararını değerlendirici model verir; atıf listesi değerlendiriciye gönderilmez (atıf doğruluğu ayrı metriktir).
+- **Faithfulness tanımı:** cevaptaki iddiaların getirilen parçalarda desteklenen payı. İddialara ayırmayı ve destek kararını değerlendirici model verir; atıf listesi değerlendiriciye gönderilmez (atıf doğruluğu ayrı metriktir). Yalnız hukuk hakkındaki önermeler iddiadır; uzmana başvurma önerisi, kullanıcıdan kendi durumunu değerlendirmesini isteyen cümleler ve cevabın kendi sınırını veya atıf yöntemini anlatan cümleler iddia değildir.
 - **Değerlendirici model**, üretici modelden farklı sağlayıcı/modeldir (kendi çıktısını yüksek puanlama eğilimini azaltmak için).
 - **Dürüstlük notu:** n=50 küçük bir örneklem; küçük farklar istatistiksel olarak anlamlı olmayabilir ve raporda bu belirtilir.
 
