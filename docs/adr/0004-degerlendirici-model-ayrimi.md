@@ -18,7 +18,7 @@ Tarih: 26 Aralık 2026
 - `gemini-3.8-flash`: ön kayıtta yedekti (hakem kontrolü istem değişikliğinden sonra da kalırsa). Kontrol 2. turda geçtiği için kullanılmadı.
 
 ## Veri kullanımı
-Ücretsiz katmanda girdiler ürün geliştirmede kullanılır ve insanlar okuyabilir. Bu bilgi Gemini API Ek Koşulları'nın 7 Ekim 2025 arşiv sürümüne dayanır (https://ai.google.dev/gemini-api/terms-archive/terms_10_07_25); sonraki sürümler kontrol edilmedi. Gönderilen: kamuya açık kanun metni, altın set soruları ve model cevapları. Kişisel veri yoktur. Kullanıcı verisi işleyen bir ortamda bu katman kullanılmamalıdır.
+Ücretsiz katmanda girdiler ürün geliştirmede kullanılır ve insanlar okuyabilir. Bu bilgi Gemini API Ek Koşulları'nın 7 Ekim 2025 arşiv sürümüne dayanır (https://ai.google.dev/gemini-api/terms-archive/terms_10_07_25); sonraki sürümler kontrol edilmedi. Aynı koşullara göre AEA, İsviçre ve Birleşik Krallık'taki kullanıcılar için ücretli katmanın veri hükümleri geçerlidir. Gönderilen: kamuya açık kanun metni, altın set soruları ve model cevapları. Kişisel veri yoktur. Kullanıcı verisi işleyen bir ortamda bu katman kullanılmamalıdır.
 
 ## Sonuçlar
 Kaynak: `eval/reports/`. Test tek sefer ölçüldü (commit `45ebd5e`; 16 cevaplanabilir, 4 cevaplanamaz). Dev sütunu son hakem istemiyledir (24 cevaplanabilir, 6 cevaplanamaz).

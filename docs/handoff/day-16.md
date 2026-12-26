@@ -1,6 +1,6 @@
-# Gün 16 devir notu (açık, 22 Aralık 2026)
+# Gün 16 devir notu (kapandı, 26 Aralık 2026)
 
-Gün kapanmadı. Adım 1 commit'lendi, tek gerçek mesaj isteği dördüncü koşuda başarılı oldu (adım (e) kapandı), test seti kullanılmadı.
+Sonuçlar ve kapanış "5. Kapanış (26 Aralık)" bölümündedir. Aradaki bölümler yazıldıkları günün kaydıdır.
 
 Plan modunda yazılan eski plan dosyası (`~/.claude/plans/linked-wondering-salamander-of-0ff4df35-…md`) **geçersizdir**. Geçerli plan bu dosyadakidir.
 
@@ -124,7 +124,9 @@ Lite'ta hepsi bir günlük kotaya sığar. 3.8-flash'a geçilirse (RPD 20) dev v
 Skorlar (LLM'siz) → eşik → üretim → değerlendirici. `LOW_RETRIEVAL`, `NO_SOURCE`, `UNVERIFIED`, sağlayıcı reddi ayrı; yeniden üretim faydası; yanlış ret (düşürülen etiketler listelenir, Ali onaylar); tepe bellek (`PeakWorkingSet64`, tek model süreci). İstem değişikliği yalnız burada, ayrı commit ve yeniden ölçüm.
 
 ### Adım 4c `docs:` değerlendirici kontrolü (dondurmadan önce)
-En az 5 dev cevabının kopyasına sahte iddia; yakalama sayısı. En az 10 dev cevabını Ali kör etiketler; uyum 2×2 tabloyla.
+Bağlayıcı metin `docs/eval/day-16-on-kayit.md`'dir. Tam 5 dev cevabının kopyasına birer sahte iddia (en az 4'ü yakalanmalı; yakalanma tanımı "Ek"). Tam 10 dev cevabını Ali kör etiketler (en az 8 uyuşmalı), 2×2 tabloyla. 1. tur sonrası "Ek 2": kimlik sırasıyla 11-20'lik ek örnek (en az 8).
+
+(Düzeltme, 26 Aralık: bu paragraf önceden "en az 5" sahte iddia ve "en az 10" etiket diyordu; ön kayıtla çelişiyordu.)
 
 ### Adım 6 `feat:` test split koruması
 `--split test --confirm-test`; mevcut test raporu, kirli ağaç, eksik veya uyuşmayan `eval/frozen.json` → ret; yarım koşu yalnız `--resume`. FR-8 aynı commit'te. Testler uydurma altın setle.
@@ -180,9 +182,48 @@ Adım 4b dev ölçümü; test setine dokunulmaz.
 - 0,46 ret eşiği dev koşusunda hiç tetiklenmedi (`low_retrieval` 0).
 - Sahte iddia testi, atlanan cümleyi ölçmez.
 
-### Açık
-- `gitleaks dir tests` bulgusu (`tests/unit/test_api_logs.py:80`, `generic-api-key`) gün kapanışında bakılacak; geçmiş taraması temiz.
+## 5. Kapanış (26 Aralık)
+
+### Test koruması, dondurma, koşu
+- `12e757f` `feat: guard the test split behind a frozen configuration`
+- `45ebd5e` `chore: freeze the eval configuration` (`eval/frozen.json`)
+- `bf5ee64` `docs: add the test split results`; CI koşusu 51984574785 success.
+
+Test seti tek sefer ölçüldü (commit `45ebd5e`; 16 cevaplanabilir, 4 cevaplanamaz).
+
+| Retrieval | Recall@5 | MRR@5 | Rapor (`eval/reports/`) |
+| --- | --- | --- | --- |
+| A (sabit parça, vektör) | 0.8750 | 0.6687 | `fixed-test-20261226T173447Z-45ebd5e` |
+| B (madde, vektör) | 0.9375 | 0.7656 | `article-test-20261226T173604Z-45ebd5e` |
+| C (madde, hibrit) | 0.6250 | 0.5469 | `hybrid-test-20261226T173720Z-45ebd5e` |
+
+Cevap (B), `answers-article-test-20261226T174254Z-45ebd5e` (`tam`): doğru ret 4/4, yanlış ret 0/16, atıf 13/22 (soru ortalaması 0.6771), faithfulness soru ortalaması 0.9458 ve iddia 69/75; üretim 20 çağrı, tahmini 0.0129 USD; hakem 16 çağrı.
+
+B testte geride değil: varsayılan retriever B kalır, ADR-0002'ye not gerekmez (ön kayıt bölüm 6). Sınırlar: ADR-0004 "Bilinen sınırlar" (1-10).
+
+### Ölçümler
+- Yeniden üretim dev ve testte hiç tetiklenmedi (`asked_twice` 0), `unverified` 0: faydası ve katı eşleşmenin yanlış reddi bu veriyle ölçülemedi.
+- Tepe bellek (test koşusu, süreç `PeakWorkingSetSize`, `day16_mem.py`; loglar `C:\dev\inceleme\day16-test-*.log`): retrieval A, B, C 1,91 GiB; cevap 1,92 GiB; hakem 0,10 GiB. Sınır: tek ölçüm, db konteyneri dahil değil. Gün 17 kaynak limitine (kabul 47) girdi.
+
+### Kabul eşlemesi
+| Kabul | Sonuç | Kanıt |
+| --- | --- | --- |
+| 28 | Geçti | `docs/adr/` 0001, 0002, 0003, 0004, 0006, 0007, 0008; her birinde `Durum:` satırı (`grep -n "^Durum" docs/adr/*.md`); 0004 `fc1197a` |
+| 57 | Geçti (ADR-0004 sınırlarıyla) | `eval/reports/answers-article-test-20261226T174254Z-45ebd5e.{json,md}` (`tam`, 16 cevap, 69/75), dev cevap raporları, `docs/eval/day-16-on-kayit.md` hakem kontrolü, `bf5ee64`, CI 51984574785 |
+
+### ROADMAP Gün 16 hedefi (`ROADMAP.md:44`)
+| Hedef | Kanıt |
+| --- | --- |
+| Test setinde tek seferlik sonuç tablosu | yukarıdaki tablo, `bf5ee64` |
+| Farklı sağlayıcılı değerlendirici | `gemini-3.5-flash-lite` (üretici `claude-haiku-5-5`) |
+| ADR-0004 | `docs/adr/0004-degerlendirici-model-ayrimi.md`, `Accepted` |
+
+### Kapanan küçük işler
+- `gitleaks dir tests` bulgusu (maskeleme testinin uydurma değeri): satıra `gitleaks:allow` (`bb1dce6`); `dir` ve geçmiş taraması temiz.
+- `AGENTS.md`: retrieval raporunun yalnız cevaplanabilir dev sorularını listelediği yazıldı. `spec.md` FR-3..FR-8 satırları güncellendi.
+
+### Anlat testi
+"Faithfulness, değerlendirici yanlılığı, n sınırı": geçti (26 Aralık; ikinci turda depo dosyalarına bakarak).
 
 ### Sıradaki
-- Test split koruması ve `eval/frozen.json` planı. `judge` ve rapor kodu şu an yalnız dev kabul ediyor.
-- Test koşusunda tepe bellek ölçülecek.
+Gün 17: prod Docker (`ROADMAP.md`).
