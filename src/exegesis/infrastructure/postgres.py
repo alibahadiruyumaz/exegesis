@@ -31,6 +31,9 @@ from exegesis.ingestion.ports import (
 from exegesis.retrieval.ports import RetrievedChunk
 
 _READ_ONLY_OPTIONS = "-c default_transaction_read_only=on"
+# For a connection that serves one question while a client waits (ADR-0007).
+_QUESTION_OPTIONS = f"{_READ_ONLY_OPTIONS} -c statement_timeout=5s"
+_QUESTION_CONNECT_SECONDS = 5
 
 _SELECT_HASHES = "SELECT text_sha256, chunk_set_hash FROM laws WHERE kanun_no = %s"
 
@@ -88,6 +91,22 @@ def connect(url: str, *, read_only: bool = False) -> psycopg.Connection[tuple[ob
         if read_only:
             return psycopg.connect(url, autocommit=True, options=_READ_ONLY_OPTIONS)
         return psycopg.connect(url, autocommit=True)
+    except psycopg.Error as error:
+        raise StorageError(f"cannot connect to the database ({_failure(error)})") from None
+
+
+def connect_for_question(url: str) -> psycopg.Connection[tuple[object, ...]]:
+    """Open a read-only connection that gives up soon: 5 s to connect, 5 s per statement.
+
+    Raises StorageError on failure, as ``connect`` does and for the same reason.
+    """
+    try:
+        return psycopg.connect(
+            url,
+            autocommit=True,
+            options=_QUESTION_OPTIONS,
+            connect_timeout=_QUESTION_CONNECT_SECONDS,
+        )
     except psycopg.Error as error:
         raise StorageError(f"cannot connect to the database ({_failure(error)})") from None
 

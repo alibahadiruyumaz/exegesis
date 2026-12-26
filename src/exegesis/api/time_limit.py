@@ -12,9 +12,10 @@ import time
 from collections.abc import Callable
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
+from typing import Protocol
 
 from exegesis.generation.models import Answer
-from exegesis.generation.service import AnswerService, AnswerTimeoutError
+from exegesis.generation.service import AnswerTimeoutError
 
 
 @dataclass(frozen=True, slots=True)
@@ -26,16 +27,22 @@ class AnswerLimits:
     slots: int = 4
 
 
+class QuestionAnswerer(Protocol):
+    """``AnswerService``, or something that builds one for each question."""
+
+    def answer(self, question: str, may_call_model: Callable[[], bool] | None = None) -> Answer: ...
+
+
 class AnswerSlotsBusyError(RuntimeError):
     """Every slot is taken; the question was not started."""
 
 
 class TimeLimitedAnswers:
-    """Runs ``AnswerService`` in worker threads within ``AnswerLimits``."""
+    """Runs a ``QuestionAnswerer`` in worker threads within ``AnswerLimits``."""
 
     def __init__(
         self,
-        service: AnswerService,
+        service: QuestionAnswerer,
         limits: AnswerLimits,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:

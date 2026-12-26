@@ -16,8 +16,7 @@ from exegesis.api.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
 from exegesis.api.request_id import RequestIdMiddleware
 from exegesis.api.schemas import AskRequest, AskResponse
 from exegesis.api.security_headers import UI_PATH, SecurityHeadersMiddleware
-from exegesis.api.time_limit import AnswerLimits, TimeLimitedAnswers
-from exegesis.generation.service import AnswerService
+from exegesis.api.time_limit import AnswerLimits, QuestionAnswerer, TimeLimitedAnswers
 
 # POST /ask, per client address.
 ASK_LIMIT = 10
@@ -39,7 +38,7 @@ class HealthResponse(BaseModel):
 
 
 def create_app(
-    answer_service: AnswerService | None = None,
+    answer_service: QuestionAnswerer | None = None,
     clock: Callable[[], float] = time.monotonic,
     limits: AnswerLimits = DEFAULT_LIMITS,
 ) -> FastAPI:

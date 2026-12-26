@@ -53,3 +53,13 @@ def test_hides_connection_details_when_connect_fails(read_only: bool) -> None:
     assert str(error) == "cannot connect to the database (ProgrammingError)"
     assert error.__cause__ is None
     assert error.__suppress_context__
+
+
+def test_hides_connection_details_when_connect_for_question_fails() -> None:
+    with pytest.raises(Exception) as excinfo:
+        postgres.connect_for_question(MALFORMED_URL)
+    error = excinfo.value
+
+    assert FAKE_PASSWORD not in "".join(traceback.format_exception(error))
+    assert type(error).__name__ == "StorageError"
+    assert str(error) == "cannot connect to the database (ProgrammingError)"

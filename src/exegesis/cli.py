@@ -25,8 +25,8 @@ only if the tree is clean, nothing differs from that file, the default folders a
 used and there is no earlier test result. These guards stop accidents: deleting
 the result and committing that gets past them.
 
-Only this module builds the concrete stores, the searches and the embedder and
-hands them to the inner layers.
+This module builds the concrete stores, the searches and the embedder of these commands
+and hands them to the inner layers; ``exegesis.api.main`` does so for the HTTP API.
 
 Output goes through ``logging`` to stderr. Exit codes:
 0 success; 1 manifest, text or parse error (``eval``: gold set, nothing to
