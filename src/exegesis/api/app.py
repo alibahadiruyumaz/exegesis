@@ -16,6 +16,7 @@ from exegesis.api.rate_limit import RateLimitMiddleware, SlidingWindowLimiter
 from exegesis.api.request_id import RequestIdMiddleware
 from exegesis.api.schemas import AskRequest, AskResponse
 from exegesis.api.security_headers import UI_PATH, SecurityHeadersMiddleware
+from exegesis.api.time_limit import AnswerLimits, TimeLimitedAnswers
 from exegesis.generation.service import AnswerService
 
 # POST /ask, per client address.
@@ -30,6 +31,8 @@ MAX_BODY_BYTES = 16 * 1024
 # The single-page UI (FR-9), served under /ui/.
 UI_DIRECTORY = Path(__file__).parent / "static"
 
+DEFAULT_LIMITS = AnswerLimits()
+
 
 class HealthResponse(BaseModel):
     status: Literal["ok"]
@@ -38,6 +41,7 @@ class HealthResponse(BaseModel):
 def create_app(
     answer_service: AnswerService | None = None,
     clock: Callable[[], float] = time.monotonic,
+    limits: AnswerLimits = DEFAULT_LIMITS,
 ) -> FastAPI:
     """Build the application. A factory keeps tests free of import-time state.
 
@@ -62,7 +66,7 @@ def create_app(
         return HealthResponse(status="ok")
 
     if answer_service is not None:
-        _add_ask_route(app, answer_service)
+        _add_ask_route(app, TimeLimitedAnswers(answer_service, limits, clock))
         _add_ui(app)
 
     return app
@@ -75,12 +79,10 @@ def _add_ui(app: FastAPI) -> None:
     app.mount(UI_PATH, static_files, name="ui")
 
 
-def _add_ask_route(app: FastAPI, answer_service: AnswerService) -> None:
-    # A plain def: FastAPI runs it in a worker thread, so a slow model call does not block
-    # the event loop. The thread gets a copy of the context, the request id included.
+def _add_ask_route(app: FastAPI, answers: TimeLimitedAnswers) -> None:
     @app.post("/ask")
-    def ask(body: AskRequest) -> AskResponse:
-        answer = answer_service.answer(body.question)
+    async def ask(body: AskRequest) -> AskResponse:
+        answer = await answers.answer(body.question)
         # RequestIdMiddleware has set it; pydantic would reject None.
         request_id = cast(str, request_id_var.get())
         return AskResponse.from_answer(answer, request_id)

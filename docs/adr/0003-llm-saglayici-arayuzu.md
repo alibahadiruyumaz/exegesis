@@ -33,7 +33,8 @@ Tarih: 16 Aralık 2026
 - Claude adaptöründe SDK yeniden deneme sayısı varsayılan 0'dır (`POST /ask`); cevap eval'i 2 verir (`EVAL_MAX_RETRIES`, `exegesis eval --answers`, Gün 16 Adım 3). Claude adaptörü `kind` ile sağlayıcı reddini (`refusal`) arızadan ayırır. Fark bilinçlidir: `/ask`'te bir istemci bekler, eval'de geçici bir sağlayıcı hatası ölçümü eksik bırakmamalıdır.
 - Gerekçe: `anthropic` 2.21.0, yeniden deneme hakkı varken sunucunun `retry-after` değerini üst sınır olmadan bekler. 2 denemeyle soru başına en çok 6 HTTP isteği olur (FR-5 yeniden üretimi dahil) ve bekleme süresi sınırlanamaz; `retry-after` yoksa yaklaşık 183 sn.
 - 0 ile soru başına en çok 2 HTTP isteği olur. 30 sn zaman aşımı her ağ beklemesini sınırlar, çağrının toplam süresini sınırlamaz.
-- `/ask` için toplam süre sınırı yoktur; prod giriş noktasıyla birlikte Gün 17'ye kaldı.
+- `/ask` için toplam süre sınırı Gün 17'de eklendi (26 Aralık 2026; ADR-0007 madde 7). `AnswerService.answer` isteğe bağlı `may_call_model` alır: her model çağrısından önce sorulur, hayır derse çağrı yapılmaz ve `AnswerTimeoutError` çıkar. Verilmezse (eval) süre sınırı yoktur, davranış değişmez.
+- `AnthropicLLM` `timeout_seconds` alır (varsayılan 30 sn). `LLMProvider` portu değişmedi: kalan süreyi her çağrıya geçirmek, eval sarmalayıcısını ve değerlendirici adaptörünü de değiştirirdi.
 
 ## Alternatif
 - SDK'yı servisten doğrudan çağırmak: testler ağa ve anahtara bağlanır, bağımlılık yönü kuralı bozulur.

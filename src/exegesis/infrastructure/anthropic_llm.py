@@ -4,7 +4,7 @@ The client is pinned to one host and one key: ``ANTHROPIC_*`` variables do not c
 where a request goes or how it authenticates, and redirects are not followed, so the key
 is never sent elsewhere. ``ANTHROPIC_CUSTOM_HEADERS`` can add other headers, not a credential.
 
-Time limits: ``TIMEOUT_SECONDS`` bounds each network wait, not a whole call, and the SDK
+Time limits: ``timeout_seconds`` bounds each network wait, not a whole call, and the SDK
 obeys a ``retry-after`` header without an upper bound while it has retries left. Retries are
 therefore off unless the caller asks for them (ADR-0003).
 """
@@ -69,6 +69,7 @@ class AnthropicLLM:
         on_usage: Callable[[Usage], None] | None = None,
         transport: httpx2.BaseTransport | None = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        timeout_seconds: float = TIMEOUT_SECONDS,
     ) -> None:
         """``transport`` replaces the network in tests; TLS settings apply without it."""
         if not api_key.strip():
@@ -86,7 +87,7 @@ class AnthropicLLM:
         self._client = anthropic.Anthropic(
             api_key=api_key,
             base_url=BASE_URL,
-            timeout=httpx2.Timeout(TIMEOUT_SECONDS, connect=CONNECT_TIMEOUT_SECONDS),
+            timeout=httpx2.Timeout(timeout_seconds, connect=CONNECT_TIMEOUT_SECONDS),
             max_retries=max_retries,
             open_telemetry=False,
             http_client=anthropic.DefaultHttpxClient(**options),  # type: ignore[arg-type]
@@ -100,10 +101,11 @@ class AnthropicLLM:
         on_usage: Callable[[Usage], None] | None = None,
         transport: httpx2.BaseTransport | None = None,
         max_retries: int = DEFAULT_MAX_RETRIES,
+        timeout_seconds: float = TIMEOUT_SECONDS,
     ) -> "AnthropicLLM":
         """Read the key from ``EXEGESIS_LLM_API_KEY`` and nothing else."""
         key = environment.get(API_KEY_VARIABLE, "")
-        return cls(key, on_usage, transport, max_retries)
+        return cls(key, on_usage, transport, max_retries, timeout_seconds)
 
     def complete(self, request: LLMRequest) -> str:
         try:

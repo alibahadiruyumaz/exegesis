@@ -10,7 +10,7 @@ Tarih: 16 Aralık 2026
 
 ### 1. Merkezi hata yönetimi (`api/errors.py`)
 - Hata gövdesi `{error, request_id}`; `error` sabit koddur. İstisna mesajı ve istek girdisi yanıta konmaz.
-- `LLMError`, `RetrievalError`, `StorageError`, `EmbeddingError` → 503; doğrulama hatası → 422; HTTP hataları (400, 404, 405) kendi koduyla; diğer `Exception` → 500. 503 ve 500 loglanır.
+- `LLMError`, `RetrievalError`, `StorageError`, `EmbeddingError`, `AnswerSlotsBusyError` → 503; `AnswerTimeoutError` → 504; doğrulama hatası → 422; HTTP hataları (400, 404, 405) kendi koduyla; diğer `Exception` → 500. 503, 504 ve 500 loglanır.
 - 500'ü `exception_handler(Exception)` değil, saf ASGI `UnhandledErrorMiddleware` üretir; `RequestIdMiddleware`'in içinde durur.
 - **Plandan sapma** (Ali onayladı, 16 Aralık). Starlette 1.10.0 `Exception` handler'ını en dıştaki `ServerErrorMiddleware`'e verir (`applications.py`) ve o istisnayı yeniden fırlatır (`errors.py`). Orada request id sıfırlanmıştır.
 - Alternatifler: `exception_handler(Exception)` (500'de header ve log id'si olmaz); hata durumunda contextvar'ı sıfırlamamak (id sonraki göreve sızabilir); id'yi istisna nesnesine iliştirmek (gizli kanal, access satırı id'siz kalır).
@@ -67,6 +67,18 @@ uvicorn 0.55.0'da `proxy_headers` varsayılan olarak açıktır; güvenilen adre
 - **Proxy arkasında yeniden karar verilir.** Bayrak korunursa herkes tek sınırı paylaşır. Kaldırılırsa `FORWARDED_ALLOW_IPS` yalnızca proxy'nin adreslerini içermelidir; `*` değeri listedeki ilk, yani istemcinin yazabildiği adresi kabul eder (uvicorn 0.55.0 kaynağından okundu, çalıştırılmadı). Proxy'li kurulum denenmedi.
 - Alternatifler: uygulamanın `X-Forwarded-For`'u kendisinin okuması (güven listesi ikinci bir yerde tutulur); varsayılanı bırakmak (yerel istemci header değiştirerek sınırı aşar).
 - Bugün bu şartı zorlayan bir şey yok: `serve` komutu, Docker veya deploy ayarı yazılmadı; bayrak yalnızca `tests/smoke_app.py`'nin çalıştırma notunda ve elle yapılan koşuda var.
+
+### 7. Toplam süre ve eşzamanlılık sınırı (`api/time_limit.py`; 26 Aralık 2026, Gün 17)
+- İstemci en geç 30 sn'de yanıt alır; cevap bitmediyse 504 (`gateway_timeout`). Aynı anda en çok 4 soru işlenir; dolu iken gelen soru başlatılmadan 503 alır.
+- Python thread'i dışarıdan durdurulamaz. Bu yüzden iki katman vardır: istek süresi dolunca yanıt döner; işçi de yalnızca bir model çağrısının tamamına (20 sn) yetecek süre varsa çağrı başlatır. Slot, istek değil işçi bitince boşalır.
+- 20 sn = 5 sn bağlantı + 15 sn okuma. 15 sn'yi prod giriş noktası `AnthropicLLM`'e verecektir (sıradaki commit); adaptörün varsayılanı 30 sn'dir. Kayıtlı eval koşularında model yüklemeli ilk soru hariç en uzun cevap 8,3 sn sürdü (Windows, istekler tek tek).
+- Alternatifler: yalnızca `asyncio.wait_for` (işçiler birikir, ücretli çağrılar sürer); yalnızca işçide denetim (asılı arama istemciyi bekletir); kalan süreyi çağrıya geçirmek (ADR-0003).
+
+Bilinen sınırlar:
+- 504 anında süren model çağrısı durdurulmaz ve faturalanabilir (en çok 4). İşçinin geç gelen hatası yazılmaz; model hatasını adaptör kendisi loglar.
+- Zaman aşımı ağ beklemesi başınadır: sunucu yanıtı parça parça geciktirirse çağrı 20 sn'yi aşabilir.
+- İlk 10 sn'den sonra gelen geçersiz cevap yeniden sorulmaz, 504 döner.
+- Slotlar süreç başınadır.
 
 ## Sonuçlar
 - API davranışı ağsız ve anahtarsız test edilir.

@@ -1,6 +1,6 @@
 """Answers a question from retrieved passages, or says why it cannot (FR-5, FR-6, FR-7)."""
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 
 from exegesis.generation.citations import CitationValidator
 from exegesis.generation.disclaimer import DISCLAIMER
@@ -19,6 +19,10 @@ from exegesis.generation.refusal import RefusalPolicy
 from exegesis.retrieval.ports import Retriever
 
 SNIPPET_LIMIT = 300
+
+
+class AnswerTimeoutError(RuntimeError):
+    """There was no time left to ask the model, or to wait for the answer."""
 
 
 class AnswerService:
@@ -50,13 +54,20 @@ class AnswerService:
         self._k = k
         self._validator = CitationValidator()
 
-    def answer(self, question: str) -> Answer:
+    def answer(self, question: str, may_call_model: Callable[[], bool] | None = None) -> Answer:
+        """Answer the question.
+
+        ``may_call_model`` is asked before every model call; if it says no, the call is not
+        made and ``AnswerTimeoutError`` is raised. Without it there is no time limit.
+        """
         chunks = self._retriever.retrieve(question, self._k)
         if self._policy.should_refuse(chunks):
             return _answer(Outcome.REFUSED, refusal_reason=RefusalReason.LOW_RETRIEVAL)
         passages = self._passages.passages(chunks)
         request = build_request(question, passages)
         for _ in range(2):
+            if may_call_model is not None and not may_call_model():
+                raise AnswerTimeoutError("no time left for a model call")
             raw = self._llm.complete(request)
             try:
                 reply = parse_model_reply(raw)

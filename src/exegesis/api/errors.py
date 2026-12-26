@@ -11,7 +11,9 @@ from starlette.exceptions import HTTPException
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from exegesis.api.logs import request_id_var
+from exegesis.api.time_limit import AnswerSlotsBusyError
 from exegesis.generation.ports import LLMError
+from exegesis.generation.service import AnswerTimeoutError
 from exegesis.ingestion.ports import EmbeddingError, StorageError
 from exegesis.retrieval.ports import RetrievalError
 
@@ -32,6 +34,11 @@ def error_response(
 async def _unavailable(request: Request, error: Exception) -> JSONResponse:
     logger.error("a dependency is unavailable", exc_info=error)
     return error_response(503, "service_unavailable")
+
+
+async def _timed_out(request: Request, error: Exception) -> JSONResponse:
+    logger.error("the answer took too long", exc_info=error)
+    return error_response(504, "gateway_timeout")
 
 
 async def _invalid_request(request: Request, error: Exception) -> JSONResponse:
@@ -81,8 +88,10 @@ class UnhandledErrorMiddleware:
 
 def install_error_handling(app: FastAPI) -> None:
     """Register the handlers. Call it before adding the request id middleware."""
-    for error_type in (LLMError, RetrievalError, StorageError, EmbeddingError):
+    unavailable = (LLMError, RetrievalError, StorageError, EmbeddingError, AnswerSlotsBusyError)
+    for error_type in unavailable:
         app.add_exception_handler(error_type, _unavailable)
+    app.add_exception_handler(AnswerTimeoutError, _timed_out)
     app.add_exception_handler(RequestValidationError, _invalid_request)
     app.add_exception_handler(HTTPException, _http_error)  # type: ignore[arg-type]
     app.add_middleware(UnhandledErrorMiddleware)
