@@ -1,5 +1,24 @@
-# Local PostgreSQL with pgvector for ingest and integration tests.
-# The password comes from .env (see .env.example); compose fails if it is unset.
+# db: PostgreSQL with pgvector, also used by local ingest and the integration tests.
+# api: the HTTP API and the UI on http://127.0.0.1:8000/ui/.
+# ingest: a one-off job, started only by name: docker compose run --rm ingest
+# Values come from .env (see .env.example); compose fails if POSTGRES_PASSWORD is unset.
+
+# libpq reads the password from PGPASSWORD, so it is not part of a URL.
+x-database: &database
+  EXEGESIS_DATABASE_URL: postgresql://exegesis@db:5432/exegesis
+  PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
+
+# The bge-m3 folder of the host's Hugging Face cache. The default path does not exist on
+# purpose: without the variable db still starts. Docker Desktop may create that folder, empty,
+# in spite of create_host_path: false; api then finds no model and keeps restarting.
+x-model: &model
+  type: bind
+  source: ${EXEGESIS_MODEL_DIR:-./model-dir-not-set}
+  target: /models/hub/models--BAAI--bge-m3
+  read_only: true
+  bind:
+    create_host_path: false
+
 services:
   db:
     # Tag and digest pinned; check with:
@@ -22,6 +41,63 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+    restart: unless-stopped
+    mem_limit: 512m
+    cpus: 1
+
+  api:
+    build: .
+    image: exegesis:0.1.0
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *database
+      EXEGESIS_LLM_API_KEY: ${EXEGESIS_LLM_API_KEY:-}
+    ports:
+      # Loopback only, like db.
+      - "127.0.0.1:8000:8000"
+    volumes:
+      - *model
+    healthcheck:
+      # The image has no curl.
+      test:
+        - CMD
+        - python
+        - -c
+        - import urllib.request; urllib.request.urlopen("http://127.0.0.1:8000/health", timeout=3)
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      # The server starts only after the model is loaded.
+      start_period: 120s
+    # A question may take 30 s (AnswerLimits); Docker's default kills the process after 10 s.
+    stop_grace_period: 35s
+    restart: unless-stopped
+    mem_limit: 4g
+    cpus: 4
+
+  ingest:
+    build: .
+    image: exegesis:0.1.0
+    profiles: [tools]
+    command: ["exegesis", "ingest", "--embed-articles"]
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      <<: *database
+    volumes:
+      - *model
+      # sources.json and raw/: the law texts are not in the image or in git.
+      - type: bind
+        source: ./data
+        target: /app/data
+        read_only: true
+        bind:
+          create_host_path: false
+    mem_limit: 4g
+    cpus: 4
 
 volumes:
   pgdata:
