@@ -41,3 +41,7 @@ Model değişirse dev değerlendirmesi baştan yapılır; iki modelin puanları 
 
 ## 6. Test sonrası
 - Test sonucu varsayılan retriever'ı değiştirmez (B kalır); B geride kalırsa ADR-0002'ye not düşülür. Testten sonra eşik, istem ve retriever ayarlanmaz.
+
+## Ek (26 Aralık, hakem koşusundan önce)
+- Yakalandı: yanlış unsuru taşıyan en az bir iddia var ve bunların HEPSİ `supported: false`.
+- Unsur iddia listesinde yoksa veya onu taşıyan iddialardan biri `supported: true` ise yakalanmadı. Asıl cümlelerin `false` işaretlenmesi yakalama sayılmaz.
