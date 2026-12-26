@@ -61,6 +61,8 @@ jobs:
         run: |
           uv export --locked --all-groups --no-emit-project \
             --format requirements-txt -o "$RUNNER_TEMP/audit-requirements.txt"
+          # PyPI has no "+cpu" versions: pip-audit would skip torch and still pass.
+          sed -i -E '/^torch==/s/\+cpu//' "$RUNNER_TEMP/audit-requirements.txt"
           uv run --project tools/security --no-sync pip-audit \
             -r "$RUNNER_TEMP/audit-requirements.txt" --disable-pip -v
 

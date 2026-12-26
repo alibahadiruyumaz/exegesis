@@ -45,6 +45,16 @@ build-backend = "uv_build"
 [tool.uv]
 default-groups = ["dev"]
 
+# Linux: CPU wheels. PyPI's Linux torch pulls the CUDA packages, and no target machine has a GPU.
+# Windows and macOS stay on PyPI. explicit: only torch may come from this index.
+[tool.uv.sources]
+torch = [{ index = "pytorch-cpu", marker = "sys_platform == 'linux'" }]
+
+[[tool.uv.index]]
+name = "pytorch-cpu"
+url = "https://download.pytorch.org/whl/cpu"
+explicit = true
+
 [tool.ruff]
 target-version = "py312"
 line-length = 100
