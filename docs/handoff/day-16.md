@@ -167,3 +167,22 @@ Adım 4b dev ölçümü; test setine dokunulmaz.
 - Sıradaki: Docker'ı açıp db'yi başlat, sonra dev üretimi (ayrı onayla):
   `uv run --no-sync --env-file .env exegesis eval --config article --answers --min-top-score 0.46`
 - Sonra: getirilen parçaları hash'ten gösteren repo dışı betik (hakem kararlarını göstermez), sahte iddialar ve kör etiketler, commit, ardından hakem. Ön kayıttaki sıra geçerli.
+
+## Adım 4b-4c sonucu: hakem kontrolü (26 Aralık)
+- 1. tur: sahte iddia 5/5, kör etiket uyumu 6/10 (eşik 8/10), kaldı. İddia tanımı değiştirildi (ön kayıt Ek 2; `10d1f21`).
+- 2. tur: sahte iddia 5/5, ilk 10 uyumu 10/10, ek 10 uyumu 8/10 (tam eşik). Üç ölçüt karşılandı; ön kayda göre faithfulness "doğrulanmış".
+- Rapor: `eval/reports/answers-article-dev-20261226T165513Z-2189989.{json,md}` (soru ortalaması 0,9621, iddia oranı 82/87).
+
+### Sınırlar
+- İlk 10 bağımsız doğrulama değil: tanım o cevaplar görüldükten sonra yazıldı.
+- 20 kör etiketin hepsi "var": uyum yalnız hakemin yanlış yere "yok" demesini ölçer.
+- Bu 20 cevapta 12 hukuk cümlesi (veya cümle parçası) iddia listesine hiç girmedi; faithfulness yalnız listelenen iddiaları kapsar. "Hukuk hakkında / değil" ayrımını ajan yaptı.
+- 0,46 ret eşiği dev koşusunda hiç tetiklenmedi (`low_retrieval` 0).
+- Sahte iddia testi, atlanan cümleyi ölçmez.
+
+### Açık
+- `gitleaks dir tests` bulgusu (`tests/unit/test_api_logs.py:80`, `generic-api-key`) gün kapanışında bakılacak; geçmiş taraması temiz.
+
+### Sıradaki
+- Test split koruması ve `eval/frozen.json` planı. `judge` ve rapor kodu şu an yalnız dev kabul ediyor.
+- Test koşusunda tepe bellek ölçülecek.
