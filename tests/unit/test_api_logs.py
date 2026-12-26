@@ -77,7 +77,7 @@ def test_writes_one_json_object_per_log_line(stream: io.StringIO) -> None:
         # Names with a prefix or suffix around the secret word.
         ("PGPASSWORD=hunter2", "hunter2"),
         ("SECRET_KEY=hunter2", "hunter2"),
-        ("AWS_SECRET_ACCESS_KEY=abcd1234wxyz", "abcd1234wxyz"),
+        ("AWS_SECRET_ACCESS_KEY=abcd1234wxyz", "abcd1234wxyz"),  # gitleaks:allow
         ("clientSecret: hunter2", "hunter2"),
         ('{"accessToken": "hunter2"}', "hunter2"),
         # Credential headers, whatever the scheme is called.
