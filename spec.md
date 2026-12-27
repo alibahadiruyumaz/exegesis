@@ -43,19 +43,38 @@ Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
 ## 6. Mimari
 
 ```mermaid
-flowchart LR
-  CLI[CLI: ingest] --> P[Parser + Chunker]
-  P --> E[Embedding: bge-m3]
-  E --> DB[(PostgreSQL + pgvector + FTS)]
-  UI[Web UI] --> API[FastAPI /ask]
-  API --> R[Hybrid Retrieval: FTS + vector + RRF]
-  R --> DB
-  R --> G[LLM Provider Interface]
-  G --> V[Citation Validator]
-  V --> API
-  EV[CLI: eval] --> R
-  EV --> G
+flowchart TD
+  subgraph INGEST["Ingestion (CLI: ingest)"]
+    RAW[Law texts, data/raw] --> PARSE[Parser and chunker]
+    PARSE --> EMBED[Embeddings, bge-m3]
+  end
+  EMBED --> DB[(PostgreSQL + pgvector)]
+
+  subgraph ASK["Question answering (POST /ask)"]
+    UI[Web UI] --> API[FastAPI]
+    API --> SEARCH[Vector search on article chunks, bge-m3]
+    SEARCH --> THRESHOLD{Best score reaches the threshold?}
+    THRESHOLD -- no --> REFUSE["Refusal: refused=true, reason=low_retrieval or no_source"]
+    THRESHOLD -- yes --> LLM[LLM provider interface, Claude]
+    LLM -- no source --> REFUSE
+    LLM --> CHECK{Every citation among the retrieved articles?}
+    CHECK -- yes --> ANSWER[Answer with citations]
+    CHECK -- "no, first time: ask again if time allows" --> LLM
+    CHECK -- "no, first time: no time left" --> TIMEOUT[HTTP 504]
+    CHECK -- "no, second time" --> UNVERIFIED["Refusal: refused=true, reason=unverified, no answer text"]
+  end
+  DB --> SEARCH
+
+  subgraph EVAL["Evaluation (CLI: eval, judge)"]
+    RETRIEVAL[Retrieval eval: fixed, article, hybrid with full-text and RRF]
+    ANSWERS[Answer eval: same answering steps as POST /ask]
+    ANSWERS --> JUDGE[Judge model, Gemini]
+  end
+  DB --> RETRIEVAL
+  DB --> ANSWERS
 ```
+
+`/ask` yalnızca madde parçalarında vektör araması yapar (B, ADR-0002). Hibrit arama (tam metin + vektör + RRF) eval yapılandırmasıdır (C). Okunamayan veya boş model cevabı da geçersiz atıfla aynı tekrar yolunu izler. `/ask`'te yeni bir model çağrısı (ilki dahil) yalnız 30 sn'lik toplam süreden en az 20 sn kalmışsa başlar; kalmamışsa 504 döner. Cevap 30 sn'de bitmezse de 504 döner (FR-4, FR-5; diyagram yalnız yeniden sormadaki 504'ü çizer). Cevap eval'inde süre sınırı yoktur. Cevap eval'i `/ask` ile aynı cevaplama servisini kullanır; hakem yalnız eval'de çalışır (ADR-0004).
 
 Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure` (PostgreSQL adaptörü), `cli` ve `api`. Bağımlılık yönü içe doğrudur; LLM sağlayıcısı arayüzün arkasındadır (varsayılan Claude API, değiştirilebilir). `cli` ve `api` composition root'tur; somut depoları komutlar için `cli`, HTTP API için `api/main.py` kurar. Ayrıntı ve import-linter sözleşmeleri: ADR-0006.
 
