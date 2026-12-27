@@ -134,6 +134,10 @@ jobs:
           docker export "$(docker create exegesis:ci)" | tar -t > "$RUNNER_TEMP/image-files.txt"
           # Positive control: the list is complete enough to contain the application.
           grep -q 'site-packages/exegesis/api/static/index\.html$' "$RUNNER_TEMP/image-files.txt"
+          # The UI needs its fonts, and the font license must ship with them.
+          for file in besley-latin.woff2 OFL-archivo.txt OFL-besley.txt; do
+            grep -q "site-packages/exegesis/api/static/fonts/$file\$" "$RUNNER_TEMP/image-files.txt"
+          done
           if grep -E '(^|/)(\.env(\..*)?|BASLANGIC\.md)$|(^|/)(data/raw|docs/context)/' "$RUNNER_TEMP/image-files.txt"; then
             echo "private files found in the image" >&2
             exit 1

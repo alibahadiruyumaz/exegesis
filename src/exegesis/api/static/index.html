@@ -3,20 +3,63 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="dark light">
   <title>Exegesis</title>
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main>
-    <h1>Exegesis</h1>
-    <p class="notice">4857, 6502 ve 6698 sayılı kanunlar üzerinde madde atıflı soru-cevap.</p>
-    <form id="ask-form" method="post">
-      <label for="question">Sorunuz</label>
-      <textarea id="question" name="question" rows="4" maxlength="1000" required></textarea>
-      <button id="send" type="submit">Sor</button>
-    </form>
-    <div id="result" aria-live="polite"></div>
-  </main>
+  <div class="page" id="page" data-state="idle">
+    <header class="top">
+      <svg class="mark" viewBox="0 0 40 40" aria-hidden="true"><path class="spine" d="M3 3h9v34H3z"/><path class="law-a" d="M14 3h17l6 6v3.4H14z"/><path class="law-b" d="M14 15.3h10l6 6v3.4H14z"/><path class="law-c" d="M14 27.6h17l6 6V37H14z"/></svg>
+      <span class="name">Exegesis</span>
+      <button class="link" id="past" type="button" popovertarget="past-list" hidden>Geçmiş</button>
+      <ol class="glass" id="past-list" popover aria-label="Bu sayfada sorulan sorular"></ol>
+      <button class="link" id="again" type="button" hidden>Yeni soru</button>
+    </header>
+    <main>
+      <form id="ask-form" method="post">
+        <div class="fold intro-fold">
+          <div class="intro">
+            <h1><label for="question">Kanuna sorun, <br>maddesiyle cevap alın.</label></h1>
+            <p>İş, tüketici ve kişisel veri hukuku. Dayanak madde bulunamazsa cevap verilmez.</p>
+          </div>
+        </div>
+        <div class="field" id="field">
+          <textarea id="question" name="question" rows="1" maxlength="1000" required placeholder="Sorunuzu yazın" enterkeyhint="send" spellcheck="false"></textarea>
+          <button id="send" type="submit"><span>Sor</span></button>
+        </div>
+      </form>
+      <div class="result" id="result" aria-live="polite"></div>
+      <p class="hint">Örnek sorular</p>
+      <section class="book" id="book" aria-label="Kanunlar">
+        <article class="tab a" data-law="4857" data-name="İş Kanunu">
+          <div class="fold row-fold"><button class="row" type="button"><span class="law-no">4857</span><span class="law-name">İş Kanunu</span><span class="example">Yıllık ücretli iznim kaç gün?</span><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M22 22 7 7M7 18V7h11"/></svg></button></div>
+          <div class="fold record-fold"><div class="record">
+            <div class="plate"><p class="plate-law"><b>4857</b><span class="law-name">İş Kanunu</span></p><div class="which"></div></div>
+            <div class="sheet"><div class="quotes"></div><p class="sheet-tools"><button class="copy" type="button">Künyeyi kopyala</button><a href="https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=4857&amp;MevzuatTur=1&amp;MevzuatTertip=5" target="_blank" rel="noreferrer">Resmî metni aç</a></p></div>
+          </div></div>
+          <div class="number"></div>
+        </article>
+        <article class="tab b" data-law="6502" data-name="Tüketicinin Korunması Hakkında Kanun">
+          <div class="fold row-fold"><button class="row" type="button"><span class="law-no">6502</span><span class="law-name">Tüketicinin Korunması Hakkında Kanun</span><span class="example">İnternetten aldığım ürünü kaç gün içinde iade edebilirim?</span><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M22 22 7 7M7 18V7h11"/></svg></button></div>
+          <div class="fold record-fold"><div class="record">
+            <div class="plate"><p class="plate-law"><b>6502</b><span class="law-name">Tüketicinin Korunması Hakkında Kanun</span></p><div class="which"></div></div>
+            <div class="sheet"><div class="quotes"></div><p class="sheet-tools"><button class="copy" type="button">Künyeyi kopyala</button><a href="https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=6502&amp;MevzuatTur=1&amp;MevzuatTertip=5" target="_blank" rel="noreferrer">Resmî metni aç</a></p></div>
+          </div></div>
+          <div class="number"></div>
+        </article>
+        <article class="tab c" data-law="6698" data-name="Kişisel Verilerin Korunması Kanunu">
+          <div class="fold row-fold"><button class="row" type="button"><span class="law-no">6698</span><span class="law-name">Kişisel Verilerin Korunması Kanunu</span><span class="example">Verilerim açık rızam olmadan işlenebilir mi?</span><svg viewBox="0 0 28 28" aria-hidden="true"><path d="M22 22 7 7M7 18V7h11"/></svg></button></div>
+          <div class="fold record-fold"><div class="record">
+            <div class="plate"><p class="plate-law"><b>6698</b><span class="law-name">Kişisel Verilerin Korunması Kanunu</span></p><div class="which"></div></div>
+            <div class="sheet"><div class="quotes"></div><p class="sheet-tools"><button class="copy" type="button">Künyeyi kopyala</button><a href="https://www.mevzuat.gov.tr/mevzuat?MevzuatNo=6698&amp;MevzuatTur=1&amp;MevzuatTertip=5" target="_blank" rel="noreferrer">Resmî metni aç</a></p></div>
+          </div></div>
+          <div class="number"></div>
+        </article>
+      </section>
+    </main>
+  </div>
   <script src="app.js"></script>
 </body>
 </html>

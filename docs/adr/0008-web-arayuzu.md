@@ -1,16 +1,16 @@
 # ADR-0008: Web arayüzü ve güvenlik başlıkları
 
 Durum: Accepted
-Tarih: 18 Aralık 2026
+Tarih: 18 Aralık 2026 (yeni arayüzle güncellendi: 27 Aralık 2026)
 
 ## Bağlam
 `spec.md` FR-9 tek sayfalık bir arayüz ve kaçışlanmış çıktı ister; kabul 34 XSS'e açık ham HTML ekleme yöntemlerinin kullanılmamasını ister. Cevap, madde numarası ve alıntı güvenilmeyen metindir (model ve kaynak metni).
 
 ## Karar
 1. Arayüz API uygulamasından `/ui/` altında `StaticFiles` ile sunulur; yalnızca `AnswerService` verildiğinde eklenir.
-2. Derleme adımı ve dış bağımlılık olmayan düz HTML/CSS/JS: bir betik, bir stil dosyası, aynı kökenden.
-3. Sunucu metni DOM'a yalnızca `textContent` ile, tek yerde (`el()`) yazılır.
-4. `/ui` altındaki her yanıt CSP taşır: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. `/docs` CSP almaz, çünkü betiğini ve stilini CDN'den (`cdn.jsdelivr.net`, FastAPI varsayılanı) yükler.
+2. Derleme adımı ve dış bağımlılık olmayan düz HTML/CSS/JS: bir betik, bir stil dosyası, bir simge ve dört font dosyası (Besley, Archivo; OFL 1.1, lisans metinleri `fonts/` altında), hepsi aynı kökenden.
+3. Sunucu metni sayfaya yalnızca metin olarak yazılır: görünen metin `textContent` ile, tek yerde (`el()`). Tek istisna madde numarasıdır; ekran okuyucu için `ariaLabel`'a da yazılır. Bu bir öznitelik değeridir, HTML olarak yorumlanmaz.
+4. `/ui` altındaki her yanıt CSP taşır: `default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`. `/docs` CSP almaz, çünkü betiğini ve stilini CDN'den (`cdn.jsdelivr.net`, FastAPI varsayılanı) yükler.
 5. Uygulamanın ürettiği her HTTP yanıtı `X-Content-Type-Options: nosniff` taşır. İki başlığı kullanıcı ara katmanlarının en dışındaki saf ASGI `SecurityHeadersMiddleware` yazar; 413, 429 ve ara katmanlarda üretilen 500 de taşır.
 
 ## Reddedilen alternatifler
@@ -28,11 +28,11 @@ Tarih: 18 Aralık 2026
 - Arayüzdeki üç denetim pytest ile korunmuyor: `reason` için `hasOwn`, `Retry-After` sınırı, uyarı (disclaimer) denetimi.
 - Windows'ta `StaticFiles`, `<>"|?*:` içeren yola 500, `%00` içeren yola 404 verir (Windows 11'de gözlendi, Linux gözlenmedi). 500 yükü log'a maskesiz düşer.
 - Starlette'in en dıştaki `ServerErrorMiddleware`'inin ürettiği 500 (kullanıcı ara katmanlarından biri hata verirse) bu iki başlığı taşımaz.
-- Yükleme göstergesi yok; istek sürerken yalnızca düğme devre dışı kalır.
-- Yeni soru gönderilirken eski cevap ekranda kalır, metin kutusu yazılabilir ve `fetch` için zaman aşımı yoktur.
 - Panel madde metninin tamamını değil, getirilen parçanın ilk 300 karakterini gösterir (`SNIPPET_LIMIT`).
-- Safari denenmedi.
+- `.woff2` türünü Python tanımaz; fontlar `application/octet-stream` olarak sunulur (image'da ölçüldü). `nosniff`'e rağmen Chromium tabanlı tarayıcıda yüklendiler (27 Aralık, image'dan sunularak da).
+- "Resmî metni aç" bağlantıları `mevzuat.gov.tr` adreslerine sabittir (27 Aralık'ta üçü de doğru kanunu açtı); site adresini değiştirirse bağlantı bozulur, otomatik denetim yok.
+- Firefox ve Safari denenmedi.
 
 ## Sonuçlar
 - Arayüz için ayrı sunucu, CORS ve derleme adımı yok.
-- Satır içi betik, stil veya görsel eklemek CSP değişikliği ve bu kararın güncellenmesini gerektirir.
+- Satır içi betik veya stil ya da dış kökenden font veya görsel eklemek CSP değişikliği ve bu kararın güncellenmesini gerektirir.

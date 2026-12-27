@@ -35,7 +35,6 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Test atıflarının 13/22'si beklenen maddelerde; diğer 9 incelenmedi. Hakem kontrolünün sınırları: ADR-0004.
 - Gün 14 sınırları: panel getirilen metnin ilk 300 karakterini gösterir; arayüzdeki üç denetim pytest korumasız; `/ui` yönlendirmesi proxy arkasında denenmedi (Gün 17-18); Windows `StaticFiles` 500 (ADR-0008).
 - Gün 14 inceleme O3: smoke aracı `<body>\n` arıyor; CRLF'li checkout'ta `/ui/` hata verir (okuma, çalıştırılmadı).
-- Gün 14 inceleme D2: yeni soru gönderilirken eski cevap ekranda kalır; `fetch` zaman aşımı yok.
 - Gün 14 inceleme D3: statik yol testi 500'ü her platformda kabul ediyor.
 - Gün 14 inceleme D4: JS davranışını (`hasOwn`, `Retry-After` sınırı, disclaimer) test korumuyor.
 - Gün 14 inceleme D5: HTML satır içi kod testi dar (`<style>`, büyük harf, `<img/onerror=`).
@@ -43,16 +42,16 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Gün 14 inceleme D7: `app.py:57` yorumu "every response" diyor; en dıştaki 500 hariç.
 - Gün 15 devirleri: kabul 25'te ~500 test adı okunmadı; mutation skoru yalnız seçilen 31 mutantı kapsar.
 - Gün 17 devirleri kapandı (`docs/handoff/day-17.md`). Kaynak limiti (kabul 48) girdisi: test koşusu tepe belleği retrieval 1,91 GiB, cevap 1,92 GiB, hakem 0,10 GiB (süreç `PeakWorkingSetSize`; tek ölçüm, db konteyneri dahil değil).
-- Görsel iyileştirme: yalnızca `style.css`, tek commit.
 - Gün 18 devirleri:
   - Kapandı: yayın plan B (canlı deploy yok) `spec.md`'ye işlendi; kabul 12 Kısmi (v1.0'da kabul edilen sınır), 36 ve 40 Uygulanamaz (27 Aralık, Ali).
   - Compose için model indirme servisi (temiz makinede model bugün elle indirilir).
-  - Arayüz işi: demo videosundan önce, 2-3 saat sınırıyla.
+  - Kapandı: yeni arayüz (`src/exegesis/api/static/`, ADR-0008; Gün 14 inceleme D2 de kapandı). Firefox ve Safari denenmedi.
   - Demo videosu.
   - Hız sınırında tutulan IP sayısının sınırı (ADR-0007 açık soru 2).
 - Gün 19 devri: README kurulum adımında `EXEGESIS_MODEL_DIR` zorunlu olarak anlatılacak.
 - Gün 17 açık işleri: `Loading weights` ilerleme satırı JSON değil; cevap "Parçalara göre" diye başlıyor (istem dondurulduğu için v1.0'da değişmeyecek).
 - Bilinen sınırlar (kabul edildi): Kiril homoglif, U+3164 ve U+2800 başlıkları `sanitize()` ile etkisizleştirilmiyor (ADR-0003 açık soru 8); sonekli başlık adları (`authorization_header`, `authorizationHeader`, `cookiejar`) maskelenmiyor (ADR-0007 §3); yığın yollarındaki kullanıcı adı loga giriyor (ADR-0007 §3); sanitasyon `Mn` karakterleriyle atlatılabilir (ADR-0003 açık soru 8); cevap metnindeki madde numaraları denetlenmiyor (ADR-0003 açık soru 7).
+- Bilinen sınırlar (yeni arayüz, 27 Aralık): ilk ekran görüntüsü koşusunda konsolda bir kez `Uncaught (in promise)` görüldü, sonraki koşularda tekrarlanmadı, kaynağı belirlenemedi. "Künyeyi kopyala" düğmesi henüz denenmedi.
 - Araç kilidindeki OSV kayıtları (`mcp 1.29.0`, `opentelemetry-api 1.37.0`, `wcmatch 8.5.2`; uygulamaya girmez) incelenmedi, karar bekliyor (`docs/audit/week-03.md` (d)).
 - `make check` 17 Aralık geliştirme sırasında bir kez çıkış 2 verdi, çıktısı kaydedilmedi, nedeni bilinmiyor; sonraki 14 koşuda tekrarlanmadı. Tekrarlanırsa çıktı dosyaya yazılır.
 - Karpathy kuralları gözlemi (Gün 5–9) bitti, çakışma görülmedi, kurallar kalıyor (Ali, 15 Aralık).

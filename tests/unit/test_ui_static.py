@@ -93,7 +93,15 @@ def test_the_page_loads_one_script_from_a_file_and_has_no_inline_code() -> None:
     assert re.search(r'<form\b[^>]*\smethod="post"', html)
 
 
-def test_the_stylesheet_has_no_import_and_no_url_reference() -> None:
+def test_the_stylesheet_has_no_import_and_loads_only_its_own_font_files() -> None:
     css = _read("style.css")
     assert "@import" not in css
-    assert "url(" not in css
+
+    targets = re.findall(r"url\(([^)]*)\)", css, re.IGNORECASE)
+
+    # Every "url(" was read as a whole target, and there is at least one to check.
+    assert len(targets) == len(re.findall(r"url\(", css, re.IGNORECASE)) > 0
+    for target in targets:
+        font = re.fullmatch(r'"fonts/([a-z-]+)\.woff2"', target)
+        assert font, target
+        assert (STATIC / "fonts" / f"{font[1]}.woff2").is_file(), target

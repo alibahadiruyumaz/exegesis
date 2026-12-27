@@ -6,12 +6,12 @@ from starlette.types import ASGIApp, Message, Receive, Scope, Send
 # Where the UI is mounted (api/app.py mounts it here) and where the CSP applies.
 UI_PATH = "/ui"
 
-# The page loads one script and one stylesheet from its own origin and asks only its own
-# origin: no inline code, no eval, no images, no forms, no framing. The docs page is outside
-# /ui and gets no CSP, because it loads its script from a CDN.
+# The page loads its script, stylesheet, fonts and icon from its own origin and asks only its own
+# origin: no inline code, no eval, no forms, no framing. The docs page is outside /ui and gets no
+# CSP, because it loads its script from a CDN.
 CONTENT_SECURITY_POLICY = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-    "img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 
 

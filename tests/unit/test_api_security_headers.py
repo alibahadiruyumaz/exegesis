@@ -24,7 +24,7 @@ NOSNIFF = "x-content-type-options"
 CSP = "content-security-policy"
 EXPECTED_CSP = (
     "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
-    "img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    "font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
 )
 CHUNK = RetrievedChunk(kanun_no=4857, sira=0, articles=((4857, "17"),), score=0.9)
 REPLY = json.dumps(
@@ -120,7 +120,18 @@ def test_the_rate_limit_answer_carries_nosniff() -> None:
     assert response.headers[NOSNIFF] == "nosniff"
 
 
-@pytest.mark.parametrize("path", ["/ui/", "/ui/app.js", "/ui/style.css", "/ui/yok.js", "/ui"])
+@pytest.mark.parametrize(
+    "path",
+    [
+        "/ui/",
+        "/ui/app.js",
+        "/ui/style.css",
+        "/ui/icon.svg",
+        "/ui/fonts/besley-tr.woff2",
+        "/ui/yok.js",
+        "/ui",
+    ],
+)
 def test_the_ui_gets_the_csp(path: str) -> None:
     response = client().get(path, follow_redirects=False)
 

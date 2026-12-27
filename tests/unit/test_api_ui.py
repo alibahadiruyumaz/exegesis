@@ -21,6 +21,7 @@ STATIC = Path(__file__).parents[2] / "src" / "exegesis" / "api" / "static"
 # Stands for a request body: it has no shape the log masking would catch.
 MARKER = "MARKER-7f3a"
 CHUNK = RetrievedChunk(kanun_no=4857, sira=0, articles=((4857, "17"),), score=0.9)
+FONTS = ("archivo-latin", "archivo-tr", "besley-latin", "besley-tr")
 REPLY = json.dumps(
     {"answer": "Cevap.", "citations": [{"kanun_no": 4857, "madde_no": "17"}], "no_source": False}
 )
@@ -192,5 +193,23 @@ def test_dot_dot_is_resolved_but_not_beyond_the_folder() -> None:
     assert asgi_get(app, "/ui/../static/app.js")[0] == 200
 
 
-def test_the_static_folder_holds_only_the_three_files() -> None:
-    assert sorted(item.name for item in STATIC.iterdir()) == ["app.js", "index.html", "style.css"]
+@pytest.mark.parametrize("name", ["icon.svg", *(f"fonts/{font}.woff2" for font in FONTS)])
+def test_the_icon_and_the_fonts_are_served(name: str) -> None:
+    response = client().get(f"/ui/{name}")
+
+    assert response.status_code == 200
+    assert response.content == (STATIC / name).read_bytes()
+
+
+def test_the_static_folder_holds_only_the_ui_files() -> None:
+    files = (item for item in STATIC.rglob("*") if item.is_file())
+
+    assert sorted(item.relative_to(STATIC).as_posix() for item in files) == [
+        "app.js",
+        "fonts/OFL-archivo.txt",
+        "fonts/OFL-besley.txt",
+        *(f"fonts/{font}.woff2" for font in FONTS),
+        "icon.svg",
+        "index.html",
+        "style.css",
+    ]
