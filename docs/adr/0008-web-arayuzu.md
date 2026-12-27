@@ -31,7 +31,7 @@ Tarih: 18 Aralık 2026 (yeni arayüzle güncellendi: 27 Aralık 2026)
 - Panel madde metninin tamamını değil, getirilen parçanın ilk 300 karakterini gösterir (`SNIPPET_LIMIT`).
 - `.woff2` türünü Python tanımaz; fontlar `application/octet-stream` olarak sunulur (image'da ölçüldü). `nosniff`'e rağmen Chromium tabanlı tarayıcıda yüklendiler (27 Aralık, image'dan sunularak da).
 - "Resmî metni aç" bağlantıları `mevzuat.gov.tr` adreslerine sabittir (27 Aralık'ta üçü de doğru kanunu açtı); site adresini değiştirirse bağlantı bozulur, otomatik denetim yok.
-- Firefox ve Safari denenmedi.
+- Firefox'ta 27 Aralık'ta sahte modelle elle denendi; Safari, gerçek telefon ve gerçek model denenmedi.
 
 ## Sonuçlar
 - Arayüz için ayrı sunucu, CORS ve derleme adımı yok.
