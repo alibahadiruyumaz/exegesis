@@ -1,6 +1,6 @@
 # ADR-0003: LLM sağlayıcı arayüzü
 
-Durum: Proposed
+Durum: Accepted
 Tarih: 16 Aralık 2026
 
 ## Bağlam
@@ -59,3 +59,22 @@ Tarih: 16 Aralık 2026
 6. Adaptör eklenirken SDK yasak listesi güncellenecek.
 7. Doğrulayıcı cevap metnindeki madde numaralarını denetlemez, yalnızca `citations` listesini; model metne getirilmemiş bir madde yazıp listeye getirilmiş bir madde koyabilir; Gün 11'de düzeltilmedi (Gün 11 kritik akış incelemesinin bulgusu). Gün 13 senaryo S11 bunu karakterizasyon testiyle belgeler (`dedb8a0`): soruya gömülen sahte JSON cevap, atıf getirilmiş bir maddeyi gösterirse `ANSWERED` döner; bu bir savunma değil, bilinen sınırdır.
 8. Sanitasyon yalnızca biçimsel taklidi etkisizleştirir (kontrol ve gizli karakterler, bölüm başlığı taklidi); "önceki talimatları yok say" türü anlamsal enjeksiyonu engellemez, o modelin davranışına ve doğrulayıcıya bağlıdır. Başlık içine konan birleştirici işaretler (Unicode `Mn`, ör. U+034F) başlık denetimini atlatır; bilinen sınır, düzeltilmedi. `sanitize()` ile denendi (17 Aralık; `sanitize("...: x")` çıktısı ham alındı): Kiril `Ѕ` (U+0405) veya `о` (U+043E) ile yazılan `Soru:`, Kiril `а` (U+0430) veya `р` (U+0440) ile yazılan `Parçalar:`, Kiril `е` (U+0435) ile yazılan `İzin verilen madde etiketleri:` ve başlığın içine ya da önüne konan U+3164 (Hangul dolgusu) ile U+2800 (Braille boşluğu) etkisizleştirilmedi (çıktı girdiyle aynı kaldı); U+034F da aynı. Kontrol: düz `Soru:` ve araya U+200B konmuş `Soru:` etkisizleştirildi. Modelin bunları başlık sayıp saymayacağı kanıtlanamaz; doğrulayıcı etiketleri parçalardan aldığı için bu yol atıf denetimini aşmaz. Modelin sistem talimatını ihlal etmediği gerçek adaptör olmadan doğrulanamaz (kabul 53 Kısmi).
+
+## Kabul ve güncel durum (ek, 27 Aralık 2026)
+Durum `Proposed`'dan `Accepted`'a geçti (Ali, 27 Aralık 2026). Karar değişmedi. Yukarıdaki metin yazıldığı günün durumudur ve silinmedi; aşağıdaki cümleler eskidi:
+
+- "Gün 11'de gerçek sağlayıcı adaptörü yazılmadı" ve "Adaptörler `exegesis.infrastructure` içinde yazılacaktır": `LLMProvider` için `infrastructure/anthropic_llm.py` (`8248e29`) ve hakem adaptörü `infrastructure/gemini_judge.py` (`b2d4747`), `PassageSource` için `infrastructure/postgres.py` (`42d4531`) yazıldı. `/ask`'e `api/main.py` bağlar (`41d4249`).
+- "Gerçek modelin sözleşmeye uyumu ve yanlış ret oranı ölçülmedi": Gün 16'da ölçüldü (`eval/reports/answers-article-*`, ADR-0004). Yanlış ret dev'de 3/24, testte 0/16; üçü de modelin `no_source` cevabıdır. Sözleşmeye uyum için ayrı bir ölçüt yok; dev ve test koşularında hiçbir soru modele ikinci kez sorulmadı (`asked_twice: 0`; çağrı sayısı soru sayısına eşit: 30 ve 20), `UNVERIFIED` ve `error` sayısı 0.
+
+Açık soruların durumu:
+
+| No | Durum |
+| --- | --- |
+| 1 | Kapandı: eşik 0,46, yalnız dev setinde seçildi (`docs/handoff/day-16.md`, Adım 4b). Tek bir sorunun skoruna dayanır; dev ve testte hiç tetiklenmedi |
+| 2 | Kapandı (16 Aralık notu, ADR-0007) |
+| 3 | Kapandı: `PostgresPassageSource` (`42d4531`) |
+| 4 | Kapandı: ADR-0004 |
+| 5 | Kısmen kapandı: katı eşleşme dev ve testte yanlış rete yol açmadı. Yeniden üretim hiç tetiklenmediği için işe yarayıp yaramadığı ölçülmedi |
+| 6 | Kapandı: çekirdek katmanların yasak listesine adaptörlerin kullandığı `httpx2` de eklendi (`b2d4747`; `pyproject.toml`, `forbidden_modules`); `anthropic` ve `openai` zaten listedeydi |
+| 7 | Açık: cevap metnindeki madde numaraları denetlenmiyor |
+| 8 | Açık: sanitasyon anlamsal enjeksiyonu engellemez; bilinen atlatma yolları düzeltilmedi. Gerçek adaptör artık var, ama enjeksiyon senaryoları gerçek modelle koşulmadı; `tests/unit/test_prompt_injection.py` sahte sağlayıcı kullanır (kabul 53, Kritik) |
