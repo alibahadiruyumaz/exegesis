@@ -1,6 +1,6 @@
-# Gecikme ölçümü: retrieval (B yapılandırması)
+# Gecikme ölçümü (B yapılandırması)
 
-Ölçüm tarihi 27 Aralık 2026. Ölçülen commit `af21aa1bb498adcfcf14013f44cc6dc3442a8cc0` (çalışma ağacı temiz). Yalnız retrieval ölçüldü: LLM çağrısı yok, `/ask` süresi ölçülmedi.
+Ölçüm tarihi 27 Aralık 2026. Ölçülen commit `af21aa1bb498adcfcf14013f44cc6dc3442a8cc0` (çalışma ağacı temiz). Bu bölümler yalnız retrieval ölçümüdür (LLM çağrısı yok); `/ask` süresi en sondaki bölümdedir.
 
 ## Sonuç
 
@@ -148,4 +148,45 @@ metric,p50_ms,p95_ms,max_ms
 embed,158.0,210.4,260.3
 db,9.5,11.2,17.2
 total,167.6,220.5,268.7
+```
+
+## Uçtan uca `/ask`
+
+27 Aralık 2026, `HEAD` `0447a90`. Beş dev sorusu, soru başına tek istek, yeniden deneme yok; gerçek model (`claude-haiku-5-5`).
+
+| Soru | Süre (sn) | Sonuç |
+| --- | --- | --- |
+| q036 | 6.996 | cevap, atıf 4857/15 |
+| q037 | 6.834 | cevap, atıf 4857/18 |
+| q008 | 6.173 | cevap, atıf 6502/48 |
+| q030 | 3.435 | cevap, atıf 6698/4 |
+| q014 | 1.543 | ret (no_source) |
+
+n=5: medyan 6.173 sn, en düşük 1.543 sn, en yüksek 6.996 sn. p95 verilmez.
+
+- Süre istemciden ölçülür: HTTP, bağlantı açma, soru gömme, arama ve LLM çağrısı dahil. Container 4 CPU ile çalışır, retrieval ölçümü ise host'taydı; iki ölçümün sayıları birbirinden çıkarılmaz.
+- Tek koşudur; model çıktısı ve sağlayıcı süresi koşudan koşuya değişir. Cevapların doğruluğu bu ölçümün konusu değildir.
+- Sunucu logunda her istek için bir `api.anthropic.com` isteği görünür (200), yani bu koşuda yeniden üretim olmadı. Log repoda değildir.
+- API token sayısı vermez; gerçek maliyet bu koşudan ölçülmedi. Koşu öncesi tahmin yaklaşık 0,003 USD idi.
+
+Koşudan önce çalışan image'ın `HEAD` ile aynı kodu ve `uv.lock`'taki paketleri içerdiği denetlendi (`day19_4b_verify.py`, SHA-256 `a398b420d5e9f0bf1070bc2ff3fefdab2a761e6c2f2250b81ca9cfc4c45904ad`):
+
+```text
+head=0447a9038ca088d5333088b02309ed2b84d80010
+running_image=sha256:377b7940284eb4953f340895e9d4854f3bac566c083f9f77c5d74ce77d2f5908
+tagged_image=sha256:377b7940284eb4953f340895e9d4854f3bac566c083f9f77c5d74ce77d2f5908
+installed_at=/app/.venv/lib/python3.12/site-packages/exegesis
+head_files=66 image_files=66 different=[]
+packages=58 not_in_uv_lock=[]
+```
+
+Ölçüm betiği `day19_4b_ask.py`, SHA-256 `20f7059d7d64a5f717617d3753bc9a53a168691e1fc00d4eb4cdb648e7bf2bf8`. Cevap metinlerini de içeren ham dosya repo dışındadır (`day19-4b-raw.jsonl`, SHA-256 `2ff20b2b847faa967bdd1a1760bda2922cec4cdfb7aa230b43717edddea03bad`). Betiğin çıktı satırları:
+
+```text
+q036 status=200 seconds=6.996 refused=False reason=None citations=4857/15 request_id=045be970-6cf4-4698-8770-53b8d91e8317
+q037 status=200 seconds=6.834 refused=False reason=None citations=4857/18 request_id=eb9b281e-5dfc-457e-9604-19ae69a46ce6
+q008 status=200 seconds=6.173 refused=False reason=None citations=6502/48 request_id=a0f9804c-0ee2-462f-938d-253fba1cd0f0
+q030 status=200 seconds=3.435 refused=False reason=None citations=6698/4 request_id=100c2907-377d-49d5-b39e-6d90036c1891
+q014 status=200 seconds=1.543 refused=True reason=no_source citations=- request_id=05bc50fc-e94f-489d-a5ee-49a4df6cb5a3
+n=5 median_s=6.173 min_s=1.543 max_s=6.996
 ```
