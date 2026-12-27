@@ -57,7 +57,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - Chunker boş paragraflı maddede boş metinli parça üretebilir; gerçek veride 0 (`btrim(metin) = ''` sorgusu)
 - ruff isort `integration`'ı birinci taraf saymıyor (import sırası); `known-first-party` önerisi, karar yok
 - Gün 13: CI güvenlik kapılarının kırmızı yolu (semgrep dahil) denenecek
-- Gün 18 öncesi, ayrı commit (Ali kararı, 21 Aralık: canlı deploy yok, `spec.md` plan B = demo videosu + `docker compose up`): `spec.md` kapsamı ve kabul 12, 36, 40 güncellenecek; henüz yapılmadı
+- Kapandı (Gün 18): yayın plan B (canlı deploy yok, demo videosu + `docker compose up`) `spec.md`'ye işlendi; kabul 12 Kısmi, 36 ve 40 Uygulanamaz (`spec.md` bölüm 11)
 - Kapandı (Gün 17): ham kanun metni repoya ve image'a girmez; `ingest` servisi `data/` klasörünü salt okunur bağlar (`compose.yaml`)
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
 - Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)

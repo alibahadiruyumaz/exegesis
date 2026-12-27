@@ -43,7 +43,7 @@ Altın set doğrulama yükü: Gün 6'da 15, Gün 7-9'da 10'ar, Gün 10'da 5 soru
 | --- | --- | --- | --- | --- |
 | 16 | Tam eval (LLM dahil) | Test seti üzerinde tek seferlik sonuç tablosu, farklı sağlayıcılı değerlendirici, ADR-0004 | 28, 57 | Faithfulness, değerlendirici yanlılığı, n sınırı |
 | 17 | Prod Docker | Multi-stage, non-root, sabit etiket, kaynak limiti, image taraması | 45, 46, 47, 48, 49 | Multi-stage build neden |
-| 18 | Deploy ve demo; Ay 2 proje seçimi sohbeti | Canlı demo (HTTPS), smoke test, deploy onay kapısı | 12, 40 | Deploy hattı ve onay kapısı |
+| 18 | Yayın (plan B) ve demo; Ay 2 proje seçimi sohbeti | Demo videosu ve `docker compose up`; canlı deploy yok (`spec.md` bölüm 11) | 12 | Deploy hattı ve onay kapısı |
 | 19 | Dokümantasyon | İngilizce README, mimari diyagram, izlenebilirlik tablosu, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, About/topics; stop-slop kontrolü | 10, 19, 27, 28, 29, 30, 31, 32 | ADR neden yazılır |
 | 20 | Final denetim | `AUDIT.md`, bağımsız inceleme (yeni oturum), v1.0 etiketi, CV maddesi, mülakat kiti | tüm uygulanabilir | Projeyi 2 dakikada anlat, 5 zor soru |
 

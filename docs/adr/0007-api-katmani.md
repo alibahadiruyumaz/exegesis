@@ -93,6 +93,6 @@ Bilinen sınırlar:
 - HTTPS/TLS (kabul 12) ve supervisor (kabul 41) bu kararın dışındadır.
 
 ## Açık sorular
-1. Deploy platformu ve proxy (Gün 17–18): madde 6 yeniden karar.
+1. Deploy platformu ve proxy: kapandı (27 Aralık 2026). Canlı deploy ve proxy yok, port yalnızca `127.0.0.1`'e açılır (`compose.yaml`); madde 6 olduğu gibi kalır. Deploy kararı alınırsa yeniden açılır.
 2. Hız sınırında tutulan adres sayısının sınırı (Gün 18). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
 3. İstek dışı yakalanmayan hatalar: `sys.excepthook` kancası API sürecinde de kurulur (madde 8). Supervisor Gün 17'de kapandı: `compose.yaml` `restart: unless-stopped` (kabul 41).

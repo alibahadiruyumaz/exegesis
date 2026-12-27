@@ -12,7 +12,7 @@ Birincil kullanıcı: mevzuat hakkında hızlı, kaynaklı bilgi arayan sıradan
 Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
 
 ## 3. Kapsam
-**Kapsam içi:** 3 kanun (4857, 6502, 6698); Türkçe; REST API; tek sayfa web arayüzü; CLI (`ingest`, `eval`); Docker Compose; canlı demo.
+**Kapsam içi:** 3 kanun (4857, 6502, 6698); Türkçe; REST API; tek sayfa web arayüzü; CLI (`ingest`, `eval`); Docker Compose; demo videosu (canlı deploy yok, plan B).
 
 **Kapsam dışı (non-goals):**
 - Agent, MCP, araç çağırma (Ay 2 projesi)
@@ -36,7 +36,7 @@ Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
 
 ## 5. Fonksiyonel olmayan gereksinimler
 - Gecikme: retrieval ve uçtan uca süreler ölçülür ve README'de raporlanır (sayısal hedef, ölçümden sonra konur).
-- Yeniden üretilebilirlik: `docker compose up` ile sıfırdan çalışır; bağımlılıklar lockfile ile sabit.
+- Yeniden üretilebilirlik: bağımlılıklar lockfile ile sabit; `docker compose up` veritabanını ve API'yi başlatır. Temiz makinede bu tek başına yetmez, önce üç ayrı adım gerekir: kanun metinleri `data/raw/` altına elle konur, embedding modeli (~2,2 GB) elle indirilip `EXEGESIS_MODEL_DIR` ile gösterilir, `docker compose run --rm ingest` çalıştırılır.
 - Gözlemlenebilirlik: JSON log, `request_id`, kişisel veri maskeleme.
 - Maliyet: LLM çağrı sayısı ve tahmini maliyet eval raporunda yer alır.
 
@@ -88,15 +88,15 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - SAST, bağımlılık ve image taraması CI/yayın hattındadır.
 - Prompt injection: 10 senaryoluk test seti; kullanıcı girdisi sistem talimatından ayrı tutulur.
 - XSS: arayüz (`/ui/`) sunucu metnini yalnızca `textContent` ile yazar; `/ui` altındaki yanıtlar `Content-Security-Policy` taşır (`default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'none'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`), uygulamanın ürettiği her yanıt `X-Content-Type-Options: nosniff` taşır. `/docs` CSP almaz (ADR-0008).
-- Girdi uzunluk sınırı ve rate limit; HTTPS (deploy platformu); hata yanıtlarında stack trace yok; loglarda maskeleme.
+- Girdi uzunluk sınırı ve rate limit; dış servis çağrıları HTTPS ile, gelen trafik yalnızca `127.0.0.1` üzerinde HTTP (kabul 12 Kısmi, bölüm 11); hata yanıtlarında stack trace yok; loglarda maskeleme.
 - Yeni paketler eklenmeden önce var olduğu doğrulanır (slop squatting).
 
 ## 11. Kabul kriterleri eşlemesi
 `docs/kabul-kriterleri.md` (58 madde) için bu projedeki durum:
-- **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 36 (secret yönetimi: platform secret'ları), 37 (X-Request-ID), 38 (JSON log), 40 (deploy onay kapısı), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-43 (mimari bağımlılık yönü, DIP), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
-- **Uygulanamaz:** 35 (hesap/rol yok), 39 (yazma işlemi yok), 50-52 (JVM), 54-55 (agent yok), 58 (MCP yok).
+- **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 37 (X-Request-ID), 38 (JSON log), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-43 (mimari bağımlılık yönü, DIP), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
+- **Uygulanamaz:** 35 (hesap/rol yok), 36 (secret kasası) ve 40 (deploy onay kapısı): ikisinin kapsamı "Deploy edilen backend", canlı deploy yok; sırlar yerelde `.env` ile taşınır, CI hiçbir yere yayın yapmaz; deploy kararı alınırsa ikisi yeniden açılır (27 Aralık, Ali); 39 (yazma işlemi yok), 50-52 (JVM), 54-55 (agent yok), 58 (MCP yok).
 - **ADR ile karara bağlanacak:** 44 (zengin domain modeli).
-- **Ertelenen Önemli maddeler (16–17 Aralık):** 36 (secret yönetimi): bugün sırlar ortam değişkeniyle taşınır (`.env`; `cli.py` `EXEGESIS_DATABASE_URL`'i okur, LLM anahtarını okuyan kod henüz yok); platform secret'larından dinamik çekme deploy ile Gün 18'dedir. 12 (HTTPS/TLS): yayında bir sunucu ve dış servis çağrısı henüz yok; gelen HTTPS Gün 18'deki deploy ile, giden TLS gerçek LLM adaptörüyle doğrulanır. Güncelleme (26 Aralık): LLM anahtarını okuyan kod artık var (`infrastructure/anthropic_llm.py`) ve giden TLS doğrulandı (`docs/handoff/day-16.md`); gelen HTTPS yok, 12 Kısmi.
+- **Kısmi kalan Önemli madde (27 Aralık, Ali):** 12 (HTTPS/TLS). Giden TLS doğrulandı (`docs/handoff/day-16.md`). Gelen trafik HTTP'dir ve yalnızca `127.0.0.1`'e açıktır (`compose.yaml`); canlı deploy olmadığı için gelen HTTPS yoktur. v1.0'da kabul edilen sınırdır; deploy kararı alınırsa gelen HTTPS zorunlu olur.
 - **Ertelenmişken Gün 17'de kapananlar (27 Aralık, `docs/handoff/day-17.md`):** 41: `sys.excepthook` kancası API sürecinde de kurulu (`api/main.py`), hata tek satır loglanır, süreç 1 ile çıkar, Docker yeniden başlatır (`compose.yaml` `restart: unless-stopped`; boş model klasörüyle denendi); thread hataları ve `main()` öncesi hatalar kapsanmaz. 49: CI `image` işi prod image'ını Trivy ile tarar; düzeltmesi olan CRITICAL veya HIGH/CRITICAL gizli anahtar CI'yı kırmızı yapar. İlk koşu (52093789992): CRITICAL 0, HIGH 53 (hepsi taban image'ın Debian paketlerinde, düzeltmesi yok).
 
 ## 12. İzlenebilirlik tablosu (gün gün doldurulur)
@@ -127,7 +127,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 1. Kanun metinlerinin resmî kaynağı ve kullanım koşulları (repoya ham metin konabilir mi?).
 2. PostgreSQL Türkçe tam metin araması kalitesi: yetersizse hibritin kazancı küçük çıkar, raporda dürüstçe yazılır.
 3. LLM API anahtarı ve aylık bütçe: API faturalandırması abonelikten ayrıdır.
-4. Dağıtım yeri ve maliyeti (plan B: demo videosu + `docker compose up`).
+4. Dağıtım yeri ve maliyeti: kapandı (21 Aralık, Ali). Canlı deploy yok; yayın plan B'dir: demo videosu + `docker compose up`.
 5. Altın set doğrulaması için ayrılacak süre (yaklaşık 8 saat).
 6. Embedding modelinin (bge-m3) yerel çalıştırma hızı ve boyutu.
 

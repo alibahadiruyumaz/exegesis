@@ -45,7 +45,7 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Gün 17 devirleri kapandı (`docs/handoff/day-17.md`). Kaynak limiti (kabul 48) girdisi: test koşusu tepe belleği retrieval 1,91 GiB, cevap 1,92 GiB, hakem 0,10 GiB (süreç `PeakWorkingSetSize`; tek ölçüm, db konteyneri dahil değil).
 - Görsel iyileştirme: yalnızca `style.css`, tek commit.
 - Gün 18 devirleri:
-  - Yayın plan B (demo videosu + `docker compose up`, canlı deploy yok): `spec.md` kapsamı ve kabul 12, 36, 40, ayrı commit; henüz yapılmadı.
+  - Kapandı: yayın plan B (canlı deploy yok) `spec.md`'ye işlendi; kabul 12 Kısmi (v1.0'da kabul edilen sınır), 36 ve 40 Uygulanamaz (27 Aralık, Ali).
   - Compose için model indirme servisi (temiz makinede model bugün elle indirilir).
   - Arayüz işi: demo videosundan önce, 2-3 saat sınırıyla.
   - Demo videosu.
@@ -75,7 +75,7 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- CI (27 Aralık): `73e2448` koşu 52093789992 success, dört iş (`check`, `security`, `integration`, `image`). Gün 17'nin önceki koşuları: `docs/handoff/day-17.md` bölüm 1. Kapanış commit'inin CI'ı push'tan sonra.
+- CI (27 Aralık): `73e2448` koşu 52093789992 success, dört iş (`check`, `security`, `integration`, `image`). Gün 17'nin önceki koşuları: `docs/handoff/day-17.md` bölüm 1. Kapanış commit'i `d1c41a8` koşu 52095309526 success (`gh run list`).
 - CI (26 Aralık): `45ebd5e` koşu 51983015797, `bf5ee64` koşu 51984574785, `e4d0b8e` koşu 51988508456 success.
 - Son yerel `make check` (27 Aralık, `73e2448` içeriği): 1318 passed, 153 deselected (kapsama %93,95), çıkış 0. Son yerel `make test-integration` (26 Aralık, `41d4249` içeriği): 141 passed.
 - Kabul (Gün 17): 41, 45, 46, 47, 48, 49 geçti (`docs/handoff/day-17.md` bölüm 2).
@@ -108,4 +108,4 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Gün 8: 56 geçti (yukarıdaki A ve B raporları); 13 geçti (bağımsız `reviewer`, `63fbb6f..ebdccad`; bloklayıcı yok, bulgular işlendi, `docs/handoff/day-08.md`). Gün 9: 28 geçti (üç ADR de `Accepted`); 56 geçti (yukarıdaki A, B, C raporları). Gün 10: 56 geçti (yukarıdaki Gün 10 A, B, C raporları; `f844e42`, `59225d7`, `5cabf48`; ortak 22 kaydı `docs/handoff/day-10.md`); 11 Geçti (CI #55: semgrep ve pip-audit success; yerel K7 Windows'ta çıkış 2, açık iş); 13: Gün 10 turu geçti (taze oturum, `ebdccad..17f304c`; Gün 5 ve Gün 8'de de geçti). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-02.md` (Hafta 1: `docs/audit/week-01.md`). Gün 12: 9, 13, 16, 37 geçti; 8, 38 kısmi; 12, 41 karşılanmadı (`docs/handoff/day-12.md` "Kabul tablosu"). Gün 13: 1, 3, 11, 13 geçti; 8, 41, 53 kısmi; 36, 49 karşılanmadı (`docs/handoff/day-13.md` bölüm 13, `docs/audit/week-03.md`). Gün 14: 3, 19, 34 geçti; 13: alt ajan incelemesi yapıldı (kapsam: Gün 14 arayüz dosyaları), taze oturum incelemesi Gün 20'de, rapor taze oturumun yerine geçmez (`docs/handoff/day-14.md`). Gün 15: 17, 20, 21, 22 geçti; 25 Kısmi (`docs/handoff/day-15.md` bölüm 8). Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 18 (`ROADMAP.md:46`; canlı deploy yerine plan B): yukarıdaki "Gün 18 devirleri" ve Ay 2 proje seçimi sohbeti. İlk iş: `spec.md` kapsamı ve kabul 12, 36, 40 için ayrı commit. Plan ve karar Ali'ye getirilir; onaylanmadan dosya yazılmaz.
+Gün 18 (`ROADMAP.md:46`; canlı deploy yerine plan B): yukarıdaki "Gün 18 devirleri" ve Ay 2 proje seçimi sohbeti. Plan ve karar Ali'ye getirilir; onaylanmadan dosya yazılmaz.

@@ -17,7 +17,7 @@ Early development. There is no runnable code yet. The sections below describe wh
 - REST API, single-page web interface and a command-line tool (`ingest`, `eval`)
 - PostgreSQL with pgvector and full-text search, run with Docker Compose
 - Quality measured on a 50-question gold set (30 development, 20 test) across three retrieval configurations
-- Live demo
+- Demo video (not recorded yet); there is no live deployment
 
 ## Non-goals
 
