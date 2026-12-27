@@ -58,7 +58,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - ruff isort `integration`'ı birinci taraf saymıyor (import sırası); `known-first-party` önerisi, karar yok
 - Gün 13: CI güvenlik kapılarının kırmızı yolu (semgrep dahil) denenecek
 - Gün 18 öncesi, ayrı commit (Ali kararı, 21 Aralık: canlı deploy yok, `spec.md` plan B = demo videosu + `docker compose up`): `spec.md` kapsamı ve kabul 12, 36, 40 güncellenecek; henüz yapılmadı
-- Gün 17 öncesi: ham kanun metninin repoya/image'a konması kararı
+- Kapandı (Gün 17): ham kanun metni repoya ve image'a girmez; `ingest` servisi `data/` klasörünü salt okunur bağlar (`compose.yaml`)
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
 - Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)
 - Gün 19: README Status bölümü eskidi, düzeltilecek (kabul 10 de orada)
@@ -69,7 +69,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 ## Bilinen sorunlar ve sınırlar
 - Bugün boş geçen sözleşme kuralları: `generation` boş paket olduğu ve `src`'de uvicorn import'u olmadığı için bu kurallar şu an bir şey denetlemiyor (`evaluation` ve `retrieval` Gün 6'da kod aldı)
 - Çok kanunlu ingest tek transaction değil: bir kanunda hata olursa önceki kanunlar yazılmış kalır (yeniden çalıştırmak güvenli; ADR-0006)
-- `exegesis ingest`'te `SourceError`, `ParseError`, `StorageError` dışındaki beklenmeyen hatalar `sys.excepthook` ile loglanır, traceback ve mesaj basılmaz, çıkış 1 (Gün 13, `uncaught.py`); thread ve `main()` öncesi hatalar kapsanmaz; kabul 41 Kısmi: supervisor (yeniden başlatma) ve API'nin prod giriş noktasına kurulum Gün 17'dedir
+- `exegesis ingest`'te `SourceError`, `ParseError`, `StorageError` dışındaki beklenmeyen hatalar `sys.excepthook` ile loglanır, traceback ve mesaj basılmaz, çıkış 1 (Gün 13, `uncaught.py`); thread ve `main()` öncesi hatalar kapsanmaz; kabul 41 Geçti (Gün 17): kanca API'nin prod giriş noktasında da kurulu, yeniden başlatmayı Docker yapar (`restart: unless-stopped`; `docs/handoff/day-17.md`)
 - `SourceError` mesajı dosya yolunu bilerek gösterir (`source.py:33, 35, 40, 55, 68, 70`); CLI stderr'i, istemci yanıtı değil
 - semgrep test dosyalarını taramıyor (yukarıda, Açık işler)
 - `httpx2-jsfetch` doğrulanamadı (PyPI kaydında kaynak adresi yok); yalnızca emscripten için, kurulmuyor ve pip-audit'te taranmıyor

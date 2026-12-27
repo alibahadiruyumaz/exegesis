@@ -203,7 +203,7 @@ B testte geride değil: varsayılan retriever B kalır, ADR-0002'ye not gerekmez
 
 ### Ölçümler
 - Yeniden üretim dev ve testte hiç tetiklenmedi (`asked_twice` 0), `unverified` 0: faydası ve katı eşleşmenin yanlış reddi bu veriyle ölçülemedi.
-- Tepe bellek (test koşusu, süreç `PeakWorkingSetSize`, `day16_mem.py`; loglar `C:\dev\inceleme\day16-test-*.log`): retrieval A, B, C 1,91 GiB; cevap 1,92 GiB; hakem 0,10 GiB. Sınır: tek ölçüm, db konteyneri dahil değil. Gün 17 kaynak limitine (kabul 47) girdi.
+- Tepe bellek (test koşusu, süreç `PeakWorkingSetSize`, `day16_mem.py`; loglar `C:\dev\inceleme\day16-test-*.log`): retrieval A, B, C 1,91 GiB; cevap 1,92 GiB; hakem 0,10 GiB. Sınır: tek ölçüm, db konteyneri dahil değil. Gün 17 kaynak limitine (kabul 48) girdi.
 
 ### Kabul eşlemesi
 | Kabul | Sonuç | Kanıt |

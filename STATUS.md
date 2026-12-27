@@ -1,10 +1,11 @@
 # STATUS (güncel durum)
 
-Son güncelleme: 26 Aralık 2026, Gün 16 kapandı. Sıradaki: Gün 17 (aşağıdaki "Sıradaki"). Ayrıntı: `docs/handoff/day-16.md`; Gün 15: `docs/handoff/day-15.md`; kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
+Son güncelleme: 27 Aralık 2026, Gün 17 kapandı. Sıradaki: Gün 18 (aşağıdaki "Sıradaki"). Ayrıntı: `docs/handoff/day-17.md`; Gün 16: `docs/handoff/day-16.md`; kararlar ve sonraki günlerin açık işleri: `docs/status-ek.md`.
 
 Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıktı; A ve B aynı altın setle yeniden ölçüldü. Gün 9'da ürünün varsayılan retriever'ı seçilmedi; Gün 10'da B seçildi (ADR-0002). Gün 16'da test seti bir kez ölçüldü, B kaldı.
 
 ## Şu an
+- Gün: 17 kapandı (27 Aralık 2026); anlat testi "Multi-stage build neden": geçti (26 Aralık, Ali; iki ek soruyla). Süre sınırı (`d74e1de`), prod giriş noktası `api/main.py` (`41d4249`), Linux'ta CPU torch (`8c39a56`), `Dockerfile` (`e0207e4`), compose ile api ve ingest (`90cbb07`), CI'da Trivy (`73e2448`). `/ask` gerçek modelle tek soruyla denendi (4857 md. 41 atıflı cevap). Trivy: CRITICAL 0, HIGH 53 (düzeltmesi yok). Kabul 41, 45, 46, 47, 48, 49 geçti. ADR-0007 `Accepted` (27 Aralık, Ali). Ayrıntı: `docs/handoff/day-17.md`.
 - Gün: 16 kapandı (26 Aralık 2026); anlat testi "Faithfulness, değerlendirici yanlılığı, n sınırı": geçti (26 Aralık; ikinci turda depo dosyalarına bakarak). Gerçek üretici (`claude-haiku-5-5`) ve hakem (`gemini-3.5-flash-lite`) adaptörleri, cevap eval'i, ön kayıt, test koruması ve dondurma (`12e757f`, `45ebd5e`); test tek sefer ölçüldü (`bf5ee64`): Recall@5 A 0.8750, B 0.9375, C 0.6250; B cevap: doğru ret 4/4, yanlış ret 0/16, atıf 13/22, faithfulness 0.9458 (iddia 69/75). Sayılar ADR-0004 sınırlarıyla okunur. Kabul 28 ve 57 geçti. Ayrıntı: `docs/handoff/day-16.md`.
 - Gün: 15 kapandı (21 Aralık 2026). Commit'ler, hepsi push edildi (`origin/main` `76608c2`): `119d504` (docs), O-1 maske `2a0eda5`, kapsama eşiği 90 `dad43a1`, e2e `caa958b`, mutasyon testleri `f96e82a`, D2 `851bbbc`, devir notu `c39359a`, altı test adı `76608c2`. Elle mutasyon: 24/31 → testlerden sonra 31/31 (betik SHA-256 `ad57bf50…bdb3`; ham çıktılar `C:\dev\inceleme\mutation-day15-run1\` ve `mutation-day15\`). Piramit: birim 1054, entegrasyon (e2e hariç) 130, e2e 5, model 12; CI `integration` işinde e2e koştu (koşu 50753994042: `test_e2e_ask.py` 5 test, 135 passed). Kabul 17, 20, 21, 22 Geçti (21: yeşil koşular 50753994042 ve 50842975835, kırmızı koşu 50844625140, `3fe8444`, PR #1, merge edilmedi); 25 Kısmi (6 zayıf ad düzeltildi, `76608c2`; 712 adın ~500'ü okunmadı). Anlat testi "Kapsama ile mutation skoru farkı": geçti, iki takip sorusuyla (21 Aralık, Ali; ilk cevapta sınırı aşan maddenin reddedileceği sanıldı, düzeltildi; eksik kalan: mutation skoru yalnız seçilen 31 mutantı kapsar). Ayrıntı: `docs/handoff/day-15.md`.
 - Gün 15 kararları (Ali, 21 Aralık): LLM bütçesi en fazla 5 USD tek seferlik; üretici Claude Haiku 5.5, değerlendirici Gemini Flash ücretsiz katman; anahtarlar Gün 16 sabahı. Yayın: canlı deploy yok, `spec.md`'deki plan B (demo videosu + `docker compose up`).
@@ -28,10 +29,9 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 
 ## Açık işler (bu hafta)
 - Cevap metnindeki madde numaraları denetlenmiyor, yalnızca `citations` listesi (ADR-0003 açık soru 7).
-- `PassageSource`: madde tablosunda `sira` kolonu yok; arama ile metin okuma arasında yeniden ingest olursa başka parçanın metni dönebilir. Prod kablolaması yok.
+- `PassageSource`: madde tablosunda `sira` kolonu yok; arama ile metin okuma arasında yeniden ingest olursa başka parçanın metni dönebilir.
 - Gün 15 devri (reviewer, `docs/handoff/day-13.md` bölüm 13a): maske boşlukları O-1 Gün 15'te kapandı (ADR-0007 §3); D-3 (kabul 11 ifadesi), D-4..D-8 (2048 altı süre testi, S5/S10 zayıf iddialar, `test_uncaught.py` yer değiştirme, `_frame_sections` karmaşıklığı, küçük ayrıntılar).
 - Gün 15 devirleri: K7 (semgrep Windows), `p/python` sabitleme, D2 kapandı (`851bbbc`, `docs/handoff/day-15.md` bölüm 5).
-- `/ask` gerçek LLM adaptörüne ve 0,46 eşiğine bağlı değil (prod giriş noktası yok).
 - Test atıflarının 13/22'si beklenen maddelerde; diğer 9 incelenmedi. Hakem kontrolünün sınırları: ADR-0004.
 - Gün 14 sınırları: panel getirilen metnin ilk 300 karakterini gösterir; arayüzdeki üç denetim pytest korumasız; `/ui` yönlendirmesi proxy arkasında denenmedi (Gün 17-18); Windows `StaticFiles` 500 (ADR-0008).
 - Gün 14 inceleme O3: smoke aracı `<body>\n` arıyor; CRLF'li checkout'ta `/ui/` hata verir (okuma, çalıştırılmadı).
@@ -41,11 +41,17 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Gün 14 inceleme D5: HTML satır içi kod testi dar (`<style>`, büyük harf, `<img/onerror=`).
 - Gün 14 inceleme D6: CSP yol eşlemesi `root_path` sınırında `/` aramıyor (`rate_limit.py`'de aynı kalıp).
 - Gün 14 inceleme D7: `app.py:57` yorumu "every response" diyor; en dıştaki 500 hariç.
-- Gün 18 öncesi, ayrı commit: yayın kararı (plan B, canlı deploy yok) için `spec.md` kapsamı ve kabul 12, 36, 40 güncellenecek; henüz yapılmadı.
 - Gün 15 devirleri: kabul 25'te ~500 test adı okunmadı; mutation skoru yalnız seçilen 31 mutantı kapsar.
+- Gün 17 devirleri kapandı (`docs/handoff/day-17.md`). Kaynak limiti (kabul 48) girdisi: test koşusu tepe belleği retrieval 1,91 GiB, cevap 1,92 GiB, hakem 0,10 GiB (süreç `PeakWorkingSetSize`; tek ölçüm, db konteyneri dahil değil).
 - Görsel iyileştirme: yalnızca `style.css`, tek commit.
-- Gün 17 devirleri: `sys.excepthook` yalnızca CLI'da kurulu; API'nin prod giriş noktasına bağlamak, supervisor, uvicorn'un `--no-proxy-headers` ile başlatılmasını zorlamak, Trivy (kabul 49), `/ask` için toplam süre sınırı. Kaynak limiti (kabul 47) girdisi: test koşusu tepe belleği retrieval 1,91 GiB, cevap 1,92 GiB, hakem 0,10 GiB (süreç `PeakWorkingSetSize`; tek ölçüm, db konteyneri dahil değil).
-- Gün 18 devirleri: hız sınırında tutulan IP sayısı sınırı; kabul 36 (platform secret'ları).
+- Gün 18 devirleri:
+  - Yayın plan B (demo videosu + `docker compose up`, canlı deploy yok): `spec.md` kapsamı ve kabul 12, 36, 40, ayrı commit; henüz yapılmadı.
+  - Compose için model indirme servisi (temiz makinede model bugün elle indirilir).
+  - Arayüz işi: demo videosundan önce, 2-3 saat sınırıyla.
+  - Demo videosu.
+  - Hız sınırında tutulan IP sayısının sınırı (ADR-0007 açık soru 2).
+- Gün 19 devri: README kurulum adımında `EXEGESIS_MODEL_DIR` zorunlu olarak anlatılacak.
+- Gün 17 açık işleri: `Loading weights` ilerleme satırı JSON değil; cevap "Parçalara göre" diye başlıyor (istem dondurulduğu için v1.0'da değişmeyecek).
 - Bilinen sınırlar (kabul edildi): Kiril homoglif, U+3164 ve U+2800 başlıkları `sanitize()` ile etkisizleştirilmiyor (ADR-0003 açık soru 8); sonekli başlık adları (`authorization_header`, `authorizationHeader`, `cookiejar`) maskelenmiyor (ADR-0007 §3); yığın yollarındaki kullanıcı adı loga giriyor (ADR-0007 §3); sanitasyon `Mn` karakterleriyle atlatılabilir (ADR-0003 açık soru 8); cevap metnindeki madde numaraları denetlenmiyor (ADR-0003 açık soru 7).
 - Araç kilidindeki OSV kayıtları (`mcp 1.29.0`, `opentelemetry-api 1.37.0`, `wcmatch 8.5.2`; uygulamaya girmez) incelenmedi, karar bekliyor (`docs/audit/week-03.md` (d)).
 - `make check` 17 Aralık geliştirme sırasında bir kez çıkış 2 verdi, çıktısı kaydedilmedi, nedeni bilinmiyor; sonraki 14 koşuda tekrarlanmadı. Tekrarlanırsa çıktı dosyaya yazılır.
@@ -69,8 +75,10 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Diğerleri: `docs/status-ek.md`.
 
 ## Doğrulama durumu
-- CI (26 Aralık): `45ebd5e` koşu 51983015797, `bf5ee64` koşu 51984574785 success. `bb1dce6`, `fc1197a` ve kapanış commit'i henüz push edilmedi.
-- Son yerel `make check` (26 Aralık, `bb1dce6` içeriği): 1291 passed, 151 deselected (kapsama %93,81), çıkış 0.
+- CI (27 Aralık): `73e2448` koşu 52093789992 success, dört iş (`check`, `security`, `integration`, `image`). Gün 17'nin önceki koşuları: `docs/handoff/day-17.md` bölüm 1. Kapanış commit'inin CI'ı push'tan sonra.
+- CI (26 Aralık): `45ebd5e` koşu 51983015797, `bf5ee64` koşu 51984574785, `e4d0b8e` koşu 51988508456 success.
+- Son yerel `make check` (27 Aralık, `73e2448` içeriği): 1318 passed, 153 deselected (kapsama %93,95), çıkış 0. Son yerel `make test-integration` (26 Aralık, `41d4249` içeriği): 141 passed.
+- Kabul (Gün 17): 41, 45, 46, 47, 48, 49 geçti (`docs/handoff/day-17.md` bölüm 2).
 - Kabul (Gün 16): 28 ve 57 geçti (`docs/handoff/day-16.md` "Kabul eşlemesi"); 12 Kısmi.
 - CI (18 Aralık, Ali verdi): `208b06b` koşu 50250470150 success. `52a8faf`, `12eabca` ve sonraki commit'ler o tarihte push edilmemişti (aşağıdaki 21 Aralık notuna bakın).
 - CI (21 Aralık, Ali): `bb0c87b` koşu 50314152339 (#89) success, check/security/integration yeşil; `52a8faf`, `12eabca`, `c9cfcc2`, `ecdc9f8`, `bb0c87b` push edildi (`gh run list`: koşu `2026-12-18T14:20:29Z`).
@@ -100,4 +108,4 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Kabul maddeleri: Gün 1: 2, 6, 7, 14, 26 geçti; 10 kısmi. Gün 2: 1, 5, 11, 23, 24, 32 geçti. Gün 3: 17, 25, 28 geçti. Gün 4: 18, 22, 33, 42, 43 geçti. Gün 5: 13 geçti. Gün 6: 19 kısmi; kabul 4 Kısmi → Geçti (CI #17, `c195e7d`). Gün 7: 56 geçti (`eval/reports/fixed-dev-20261211T122919Z-4159331.json`). Gün 8: 56 geçti (yukarıdaki A ve B raporları); 13 geçti (bağımsız `reviewer`, `63fbb6f..ebdccad`; bloklayıcı yok, bulgular işlendi, `docs/handoff/day-08.md`). Gün 9: 28 geçti (üç ADR de `Accepted`); 56 geçti (yukarıdaki A, B, C raporları). Gün 10: 56 geçti (yukarıdaki Gün 10 A, B, C raporları; `f844e42`, `59225d7`, `5cabf48`; ortak 22 kaydı `docs/handoff/day-10.md`); 11 Geçti (CI #55: semgrep ve pip-audit success; yerel K7 Windows'ta çıkış 2, açık iş); 13: Gün 10 turu geçti (taze oturum, `ebdccad..17f304c`; Gün 5 ve Gün 8'de de geçti). Kanıtlar `docs/handoff/day-0N.md`'de; kritik maddelerin güncel durumu `docs/audit/week-02.md` (Hafta 1: `docs/audit/week-01.md`). Gün 12: 9, 13, 16, 37 geçti; 8, 38 kısmi; 12, 41 karşılanmadı (`docs/handoff/day-12.md` "Kabul tablosu"). Gün 13: 1, 3, 11, 13 geçti; 8, 41, 53 kısmi; 36, 49 karşılanmadı (`docs/handoff/day-13.md` bölüm 13, `docs/audit/week-03.md`). Gün 14: 3, 19, 34 geçti; 13: alt ajan incelemesi yapıldı (kapsam: Gün 14 arayüz dosyaları), taze oturum incelemesi Gün 20'de, rapor taze oturumun yerine geçmez (`docs/handoff/day-14.md`). Gün 15: 17, 20, 21, 22 geçti; 25 Kısmi (`docs/handoff/day-15.md` bölüm 8). Not: repo private, CI rozeti yetkili hesapla görünür
 
 ## Sıradaki
-Gün 17 (`ROADMAP.md:45`: prod Docker): multi-stage, non-root, sabit etiket, kaynak limiti, image taraması (kabul 45-49). Gün 17 devirleri yukarıda. Gün 18 öncesi: `spec.md` kapsamı ve kabul 12, 36, 40 için ayrı commit (yayın kararı, plan B). Plan ve karar Ali'ye getirilir; onaylanmadan dosya yazılmaz.
+Gün 18 (`ROADMAP.md:46`; canlı deploy yerine plan B): yukarıdaki "Gün 18 devirleri" ve Ay 2 proje seçimi sohbeti. İlk iş: `spec.md` kapsamı ve kabul 12, 36, 40 için ayrı commit. Plan ve karar Ali'ye getirilir; onaylanmadan dosya yazılmaz.

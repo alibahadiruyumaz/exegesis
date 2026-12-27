@@ -1,10 +1,10 @@
 # ADR-0007: API katmanı: hata yönetimi, request-id, log, ret eşlemesi, hız sınırı
 
-Durum: Proposed
+Durum: Accepted
 Tarih: 16 Aralık 2026
 
 ## Bağlam
-`spec.md` FR-4 `POST /ask` sözleşmesini tanımlar. Kabul 8, 9, 16, 37 ve 38 maskeleme, stack trace sızdırmama, merkezi hata yönetimi, `X-Request-ID` ve JSON log ister. Gün 12'de API sahte sağlayıcı ve sahte depolarla yazıldı; prod giriş noktası yoktur. Testler ve kanıtlar: `docs/handoff/day-12.md`.
+`spec.md` FR-4 `POST /ask` sözleşmesini tanımlar. Kabul 8, 9, 16, 37 ve 38 maskeleme, stack trace sızdırmama, merkezi hata yönetimi, `X-Request-ID` ve JSON log ister. Gün 12'de API sahte sağlayıcı ve sahte depolarla yazıldı; prod giriş noktası Gün 17'de eklendi (madde 8). Testler ve kanıtlar: `docs/handoff/day-12.md`.
 
 ## Karar ve alternatifler
 
@@ -89,10 +89,10 @@ Bilinen sınırlar:
 
 ## Sonuçlar
 - API davranışı ağsız ve anahtarsız test edilir.
-- Prod giriş noktası (madde 8) depoları ve gerçek LLM adaptörünü bağlar; `/ask` gerçek modelle henüz denenmedi.
+- Prod giriş noktası (madde 8) depoları ve gerçek LLM adaptörünü bağlar; `/ask` gerçek modelle tek gerçek soruyla denendi (26 Aralık 2026; cevap 4857 madde 41 atfıyla döndü, `docs/handoff/day-17.md`).
 - HTTPS/TLS (kabul 12) ve supervisor (kabul 41) bu kararın dışındadır.
 
 ## Açık sorular
 1. Deploy platformu ve proxy (Gün 17–18): madde 6 yeniden karar.
 2. Hız sınırında tutulan adres sayısının sınırı (Gün 18). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
-3. İstek dışı yakalanmayan hatalar: `sys.excepthook` kancası API sürecinde de kurulur (madde 8). Supervisor (Docker restart politikası) açık.
+3. İstek dışı yakalanmayan hatalar: `sys.excepthook` kancası API sürecinde de kurulur (madde 8). Supervisor Gün 17'de kapandı: `compose.yaml` `restart: unless-stopped` (kabul 41).
