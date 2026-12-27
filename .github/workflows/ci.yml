@@ -13,6 +13,11 @@ env:
   # gitleaks_<version>_checksums.txt (linux_x64 entry).
   GITLEAKS_VERSION: "8.30.1"
   GITLEAKS_SHA256: "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb"
+  # Update these two together. SHA256 comes from the release's
+  # trivy_<version>_checksums.txt (Linux-64bit.tar.gz entry).
+  # Not TRIVY_VERSION: Trivy reads that name as its --version flag.
+  TRIVY_RELEASE: "0.77.0"
+  TRIVY_RELEASE_SHA256: "c9504e6ff8184b91e8e7266c84ad8538f76347f1e5488e07cb083855883cd9a6"
 
 jobs:
   check:
@@ -99,3 +104,60 @@ jobs:
         run: uv sync --locked
       - name: Integration tests (PostgreSQL + pgvector)
         run: make test-integration
+
+  image:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # Read by Trivy as --disable-telemetry, --skip-version-check, --no-progress, --timeout.
+      TRIVY_DISABLE_TELEMETRY: "true"
+      TRIVY_SKIP_VERSION_CHECK: "true"
+      TRIVY_NO_PROGRESS: "true"
+      TRIVY_TIMEOUT: "10m"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Plant files that must stay out of the image
+        # A checkout does not have them, so the content check could not fail without this.
+        run: |
+          mkdir -p data/raw docs/context
+          touch .env src/exegesis/.env BASLANGIC.md data/raw/canary docs/context/canary
+      - name: Build the image
+        run: docker build -t exegesis:ci .
+      - name: Image runs as a non-root user
+        run: |
+          test "$(docker run --rm exegesis:ci whoami)" = "appuser"
+          test "$(docker run --rm exegesis:ci id -u)" = "10001"
+      - name: No private files in the image
+        run: |
+          docker export "$(docker create exegesis:ci)" | tar -t > "$RUNNER_TEMP/image-files.txt"
+          # Positive control: the list is complete enough to contain the application.
+          grep -q 'site-packages/exegesis/api/static/index\.html$' "$RUNNER_TEMP/image-files.txt"
+          if grep -E '(^|/)(\.env(\..*)?|BASLANGIC\.md)$|(^|/)(data/raw|docs/context)/' "$RUNNER_TEMP/image-files.txt"; then
+            echo "private files found in the image" >&2
+            exit 1
+          fi
+      - name: Install Trivy
+        run: |
+          curl --fail -sSL -o "$RUNNER_TEMP/trivy.tar.gz" \
+            "https://github.com/aquasecurity/trivy/releases/download/v${TRIVY_RELEASE}/trivy_${TRIVY_RELEASE}_Linux-64bit.tar.gz"
+          echo "${TRIVY_RELEASE_SHA256}  $RUNNER_TEMP/trivy.tar.gz" | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/trivy"
+          tar -xzf "$RUNNER_TEMP/trivy.tar.gz" -C "$RUNNER_TEMP/trivy"
+      - name: Export the image for Trivy
+        run: docker save exegesis:ci -o "$RUNNER_TEMP/image.tar"
+      - name: Vulnerability report (HIGH and CRITICAL, also without a fix)
+        run: |
+          "$RUNNER_TEMP/trivy/trivy" image --input "$RUNNER_TEMP/image.tar" \
+            --scanners vuln --severity HIGH,CRITICAL
+      - name: Fail on CRITICAL vulnerabilities that have a fix
+        run: |
+          "$RUNNER_TEMP/trivy/trivy" image --input "$RUNNER_TEMP/image.tar" \
+            --scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1
+      - name: Fail on secrets
+        # HIGH too: Trivy rates private keys as HIGH.
+        run: |
+          "$RUNNER_TEMP/trivy/trivy" image --input "$RUNNER_TEMP/image.tar" \
+            --scanners secret --severity HIGH,CRITICAL --exit-code 1 \
+            --secret-config trivy-secret.yaml
