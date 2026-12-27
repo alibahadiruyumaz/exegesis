@@ -21,6 +21,7 @@ canned reply that does not pass through the server's middleware, so those cases 
 alone: the real service cannot send a ``reason`` of ``__proto__`` or an empty disclaimer, and
 only the rate limiter sends ``Retry-After``. Any other question goes through the real stack,
 with a fake model that answers with markup in the answer, the article text and the snippet.
+Those questions meet the real rate limiter too: after 10 in a minute the next one gets a 429.
 """
 
 import json
@@ -112,17 +113,6 @@ CASES: dict[str, Case] = {
     "wrong-type": _answer("Cevap.", 17, "Madde 17 metni"),
     "html-content-type": Case(200, SCRIPT, content_type="text/html; charset=utf-8"),
 }
-
-
-class _Clock:
-    """Moves a minute on every call, so the rate limit never answers 429 during a session."""
-
-    def __init__(self) -> None:
-        self._now = 0.0
-
-    def __call__(self) -> float:
-        self._now += 61.0
-        return self._now
 
 
 async def _read_body(receive: Receive) -> bytes:
@@ -263,6 +253,4 @@ def _real_service() -> AnswerService:
 # At import time: uvicorn has configured logging by now, and this replaces it.
 configure_logging()
 
-app: Callable[[Scope, Receive, Send], Awaitable[None]] = SmokeShim(
-    create_app(_real_service(), clock=_Clock())
-)
+app: Callable[[Scope, Receive, Send], Awaitable[None]] = SmokeShim(create_app(_real_service()))
