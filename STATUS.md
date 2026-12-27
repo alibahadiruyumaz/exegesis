@@ -47,7 +47,7 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
   - Kapandı: compose ile model indirme (`docker compose run --rm model`, `exegesis_model` volume'u). 27 Aralık: boş volume'a 10 dosya 290 sn'de indi, özetler ADR-0002 ile aynı; ikinci koşu 2,7 sn, dosya zamanları değişmedi; volume'daki modelle tek gömme (1024 boyut).
   - Kapandı: yeni arayüz (`src/exegesis/api/static/`, ADR-0008; Gün 14 inceleme D2 de kapandı). Ali 27 Aralık'ta Firefox'ta sahte modelle elle denedi (künye kopyalama, Geçmiş, dar pencere geçti); Safari, gerçek telefon ve gerçek model denenmedi.
   - Demo videosu.
-  - Hız sınırında tutulan IP sayısının sınırı (ADR-0007 açık soru 2).
+  - Kapandı: hız sınırında tutulan adres sayısı 10.000 ile sınırlı; dolunca yeni adres 429 alır (ADR-0007 §5; açık soru 2 kapandı).
 - Gün 19 devri: README kurulum adımında model `docker compose run --rm model` ile anlatılacak; `EXEGESIS_MODEL_DIR` isteğe bağlı (27 Aralık'ta "zorunlu" devrinin yerine).
 - Gün 17 açık işleri: `Loading weights` ilerleme satırı JSON değil; cevap "Parçalara göre" diye başlıyor (istem dondurulduğu için v1.0'da değişmeyecek).
 - Bilinen sınırlar (kabul edildi): Kiril homoglif, U+3164 ve U+2800 başlıkları `sanitize()` ile etkisizleştirilmiyor (ADR-0003 açık soru 8); sonekli başlık adları (`authorization_header`, `authorizationHeader`, `cookiejar`) maskelenmiyor (ADR-0007 §3); yığın yollarındaki kullanıcı adı loga giriyor (ADR-0007 §3); sanitasyon `Mn` karakterleriyle atlatılabilir (ADR-0003 açık soru 8); cevap metnindeki madde numaraları denetlenmiyor (ADR-0003 açık soru 7).

@@ -49,12 +49,18 @@ Sınırlar: maskeleme biçime dayanır; anahtar adı olmadan yazılan parola mas
 - Saf ASGI middleware; sıra: güvenlik başlıkları (`SecurityHeadersMiddleware`, en dış; ADR-0008) → request-id → hata yakalama → hız sınırı → gövde sınırı (`BodyLimitMiddleware`, en iç; `api/app.py`). Hız sınırı 413 alan isteği de sayar.
 - Sayaç bellekte ve süreç başınadır; `acquire` içinde `await` olmadığı için kilit yoktur.
 - Adres sunucunun bildirdiği adrestir; uygulama hiçbir header okumaz.
+- Aynı anda en çok 10.000 adres tutulur (`MAX_TRACKED_ADDRESSES`, `api/app.py`; 27 Aralık 2026, Gün 18). Tablo doluyken yeni adres 429 alır ve kaydedilmez; kayıtlı adresler etkilenmez. `Retry-After` bir sonraki temizliğe kalan süredir (1-60 sn); her redde tablo taranmaz.
+- Dolunca seçenekler: en eski adresi silmek (silinen adresin sayacı sıfırlanır, sınır aşılabilir); yeni adreslere ortak sayaç (10 istekten sonra aynı sonuç, kod daha karmaşık); saymadan geçirmek (sınır gerektiği anda kalkar).
 
 Alternatifler: sabit pencere (dakika sınırında 20 istek geçirir); FastAPI `Depends` (gövde ayrıştırma hatası bağımlılıktan önce fırlar, o istek sayılmaz); paylaşılan depo, ör. Redis (yeni servis ve bağımlılık); hız sınırını proxy veya platforma bırakmak (bugün seçilmiş bir platform yok).
 
 Bilinen sınırlar:
 - Sayaç süreç başınadır: N worker ile sınır fiilen N katıdır; yeniden başlatmada sıfırlanır.
-- Adres değiştiren istemci (ör. IPv6) sınırı aşabilir; pencere içinde tutulan adres sayısı sınırsızdır.
+- Adres değiştiren istemci (ör. IPv6) adres başına sınırı aşabilir; tablo dolana kadar her yeni adres kendi 10 isteğini alır.
+- 10.000 adresi olan bir istemci yeni kullanıcıları bekletebilir.
+- `Retry-After` yer garantisi vermez: kayıtlı adresler aktif kalırsa yeni adres yine 429 alır. Süresi dolan adres bir sonraki temizliğe kadar yer tutar; temizlikten sonra kaydedilenler yüzünden adresler susmuş olsa bile ikinci bir pencere beklenebilir.
+- Arayüz her 429'da "Dakikada en çok 10 soru sorulabilir." yazar; tablo dolu olduğu için reddedilen yeni kullanıcıya bu metin yanlıştır.
+- Bellek (27 Aralık, `tracemalloc`, Windows, Python 3.12.10, 10.000 adres): adres başına 1 istekle 8,6 MB (IPv4) ve 8,8 MB (39 karakterlik IPv6); 10 istekle 10,7 MB ve 11,0 MB.
 - Proxy arkasında (madde 6'daki bayrakla) tüm istemciler tek adres görünür ve tek sınırı paylaşır.
 - Trafik yoksa süresi dolan kayıtlar bellekte kalır. İstemci adresi yoksa istekler tek sayacı paylaşır.
 - İstek gövdesi 16 KiB ile sınırlıdır (`BodyLimitMiddleware`, `MAX_BODY_BYTES`, `181f32d`): Content-Length veya akış sayacı aşılırsa 413 ve ortak hata gövdesi (`error` = `payload_too_large`, `request_id`).
@@ -94,5 +100,5 @@ Bilinen sınırlar:
 
 ## Açık sorular
 1. Deploy platformu ve proxy: kapandı (27 Aralık 2026). Canlı deploy ve proxy yok, port yalnızca `127.0.0.1`'e açılır (`compose.yaml`); madde 6 olduğu gibi kalır. Deploy kararı alınırsa yeniden açılır.
-2. Hız sınırında tutulan adres sayısının sınırı (Gün 18). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
+2. Hız sınırında tutulan adres sayısının sınırı: kapandı (27 Aralık 2026, Gün 18; madde 5). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
 3. İstek dışı yakalanmayan hatalar: `sys.excepthook` kancası API sürecinde de kurulur (madde 8). Supervisor Gün 17'de kapandı: `compose.yaml` `restart: unless-stopped` (kabul 41).

@@ -14,6 +14,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 from starlette.types import Receive, Scope, Send
 
+from exegesis.api import app as app_module
 from exegesis.api.app import create_app
 from exegesis.api.logs import configure_logging
 from exegesis.api.rate_limit import SlidingWindowLimiter
@@ -254,7 +255,7 @@ def test_a_rejected_request_logs_neither_the_question_nor_the_address(
 
 def test_expired_addresses_are_forgotten_at_most_once_a_minute() -> None:
     clock = Clock()
-    limiter = SlidingWindowLimiter(limit=10, window=60, clock=clock)
+    limiter = SlidingWindowLimiter(limit=10, window=60, clock=clock, max_keys=10)
     start = clock.now
 
     def request_at(seconds: float, address: str) -> int:
@@ -274,3 +275,85 @@ def test_expired_addresses_are_forgotten_at_most_once_a_minute() -> None:
 
 def test_the_default_clock_is_monotonic() -> None:
     assert inspect.signature(create_app).parameters["clock"].default is time.monotonic
+
+
+def full_app(monkeypatch: pytest.MonkeyPatch, clock: Clock) -> FastAPI:
+    """An app that remembers two addresses, both already taken."""
+    monkeypatch.setattr(app_module, "MAX_TRACKED_ADDRESSES", 2)
+    app = build_app(clock)
+    assert [ask(client(app, address)) for address in ("203.0.113.1", "203.0.113.2")] == [200, 200]
+    return app
+
+
+def test_a_new_address_is_refused_while_the_table_is_full(monkeypatch: pytest.MonkeyPatch) -> None:
+    clock = Clock()
+    app = full_app(monkeypatch, clock)
+    clock.now += 10
+
+    response = client(app, "203.0.113.3").post("/ask", json={"question": "soru"})
+
+    assert response.status_code == 429
+    assert response.json()["error"] == "too_many_requests"
+    assert response.headers["Retry-After"] == "50"
+
+
+def test_a_known_address_passes_while_the_table_is_full(monkeypatch: pytest.MonkeyPatch) -> None:
+    app = full_app(monkeypatch, Clock())
+
+    assert ask(client(app, "203.0.113.1")) == 200
+
+
+def test_a_new_address_gets_in_after_retry_after_once_the_others_expired(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = Clock()
+    app = full_app(monkeypatch, clock)
+    newcomer = client(app, "203.0.113.3")
+    clock.now += 10
+    refused = newcomer.post("/ask", json={"question": "soru"})
+    assert refused.status_code == 429
+
+    clock.now += int(refused.headers["Retry-After"])
+
+    assert ask(newcomer) == 200
+
+
+def test_retry_after_does_not_promise_room_while_the_others_stay_active(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    clock = Clock()
+    app = full_app(monkeypatch, clock)
+    newcomer = client(app, "203.0.113.3")
+    clock.now += 30
+    assert [ask(client(app, address)) for address in ("203.0.113.1", "203.0.113.2")] == [200, 200]
+    refused = newcomer.post("/ask", json={"question": "soru"})
+    assert refused.status_code == 429
+
+    clock.now += int(refused.headers["Retry-After"])
+
+    assert ask(newcomer) == 429
+
+
+def test_the_app_remembers_ten_thousand_addresses() -> None:
+    assert app_module.MAX_TRACKED_ADDRESSES == 10_000
+
+
+def test_a_refused_new_address_is_not_remembered() -> None:
+    limiter = SlidingWindowLimiter(limit=10, window=60, clock=Clock(), max_keys=2)
+    limiter.acquire("first")
+    limiter.acquire("second")
+
+    assert limiter.acquire("third") == 60
+    assert len(limiter) == 2
+
+
+def test_the_wait_for_a_full_table_is_between_one_and_sixty_seconds() -> None:
+    clock = Clock()
+    # At this reading (start + 60) - start is a hair over 60, which would round up to 61.
+    start = clock.now = 8161.962517661547
+    limiter = SlidingWindowLimiter(limit=10, window=60, clock=clock, max_keys=1)
+    limiter.acquire("first")
+
+    assert limiter.acquire("second") == 60
+    clock.now = start + 59.999
+    assert limiter.acquire("second") == 1

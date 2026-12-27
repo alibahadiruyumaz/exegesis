@@ -21,6 +21,8 @@ from exegesis.api.time_limit import AnswerLimits, QuestionAnswerer, TimeLimitedA
 # POST /ask, per client address.
 ASK_LIMIT = 10
 ASK_WINDOW_SECONDS = 60.0
+# Client addresses the limit remembers at once; a new one is refused while that many are held.
+MAX_TRACKED_ADDRESSES = 10_000
 
 # The widest legal body: 1000 characters, each escaped as a 12-byte surrogate pair, plus the
 # envelope, is about 12 KB. Whitespace around the question is stripped before its length is
@@ -52,7 +54,7 @@ def create_app(
     # body is too large, and inside the error handling, so a failure in it is a 500 with the id.
     app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
     if answer_service is not None:
-        limiter = SlidingWindowLimiter(ASK_LIMIT, ASK_WINDOW_SECONDS, clock)
+        limiter = SlidingWindowLimiter(ASK_LIMIT, ASK_WINDOW_SECONDS, clock, MAX_TRACKED_ADDRESSES)
         app.add_middleware(RateLimitMiddleware, limiter=limiter, path="/ask")
     install_error_handling(app)
     # Added after the error handling, so it wraps it: a 500 response gets the id too.
