@@ -44,13 +44,14 @@ Gün 9: C (madde bazlı + hibrit) dev sette ölçüldü ve B'nin altında çıkt
 - Gün 17 devirleri kapandı (`docs/handoff/day-17.md`). Kaynak limiti (kabul 48) girdisi: test koşusu tepe belleği retrieval 1,91 GiB, cevap 1,92 GiB, hakem 0,10 GiB (süreç `PeakWorkingSetSize`; tek ölçüm, db konteyneri dahil değil).
 - Gün 18 devirleri:
   - Kapandı: yayın plan B (canlı deploy yok) `spec.md`'ye işlendi; kabul 12 Kısmi (v1.0'da kabul edilen sınır), 36 ve 40 Uygulanamaz (27 Aralık, Ali).
-  - Compose için model indirme servisi (temiz makinede model bugün elle indirilir).
+  - Kapandı: compose ile model indirme (`docker compose run --rm model`, `exegesis_model` volume'u). 27 Aralık: boş volume'a 10 dosya 290 sn'de indi, özetler ADR-0002 ile aynı; ikinci koşu 2,7 sn, dosya zamanları değişmedi; volume'daki modelle tek gömme (1024 boyut).
   - Kapandı: yeni arayüz (`src/exegesis/api/static/`, ADR-0008; Gün 14 inceleme D2 de kapandı). Firefox ve Safari denenmedi.
   - Demo videosu.
   - Hız sınırında tutulan IP sayısının sınırı (ADR-0007 açık soru 2).
-- Gün 19 devri: README kurulum adımında `EXEGESIS_MODEL_DIR` zorunlu olarak anlatılacak.
+- Gün 19 devri: README kurulum adımında model `docker compose run --rm model` ile anlatılacak; `EXEGESIS_MODEL_DIR` isteğe bağlı (27 Aralık'ta "zorunlu" devrinin yerine).
 - Gün 17 açık işleri: `Loading weights` ilerleme satırı JSON değil; cevap "Parçalara göre" diye başlıyor (istem dondurulduğu için v1.0'da değişmeyecek).
 - Bilinen sınırlar (kabul edildi): Kiril homoglif, U+3164 ve U+2800 başlıkları `sanitize()` ile etkisizleştirilmiyor (ADR-0003 açık soru 8); sonekli başlık adları (`authorization_header`, `authorizationHeader`, `cookiejar`) maskelenmiyor (ADR-0007 §3); yığın yollarındaki kullanıcı adı loga giriyor (ADR-0007 §3); sanitasyon `Mn` karakterleriyle atlatılabilir (ADR-0003 açık soru 8); cevap metnindeki madde numaraları denetlenmiyor (ADR-0003 açık soru 7).
+- Bilinen sınır (model bağlaması, 27 Aralık): kısa bağlama yazımıyla yanlış `EXEGESIS_MODEL_DIR` yolunda Docker boş klasör oluşturabilir; api modeli bulamaz ve yeniden başlar. Denenmedi.
 - Bilinen sınırlar (yeni arayüz, 27 Aralık): ilk ekran görüntüsü koşusunda konsolda bir kez `Uncaught (in promise)` görüldü, sonraki koşularda tekrarlanmadı, kaynağı belirlenemedi. "Künyeyi kopyala" düğmesi henüz denenmedi.
 - Araç kilidindeki OSV kayıtları (`mcp 1.29.0`, `opentelemetry-api 1.37.0`, `wcmatch 8.5.2`; uygulamaya girmez) incelenmedi, karar bekliyor (`docs/audit/week-03.md` (d)).
 - `make check` 17 Aralık geliştirme sırasında bir kez çıkış 2 verdi, çıktısı kaydedilmedi, nedeni bilinmiyor; sonraki 14 koşuda tekrarlanmadı. Tekrarlanırsa çıktı dosyaya yazılır.

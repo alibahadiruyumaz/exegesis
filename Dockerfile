@@ -29,6 +29,10 @@ FROM python:3.12.16-slim-trixie@sha256:df5f432ededef71dda688441d1e57f631b2427541
 RUN groupadd --gid 10001 appuser \
     && useradd --uid 10001 --gid 10001 --no-create-home --shell /usr/sbin/nologin appuser
 
+# hf writes here when the model service downloads. A new volume takes the owner of the folder it
+# is mounted on, so the download runs without root.
+RUN install -d -o appuser -g appuser /models /models/hub /models/hub/models--BAAI--bge-m3
+
 WORKDIR /app
 
 # Owned by root: the running process cannot change its own code.

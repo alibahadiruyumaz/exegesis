@@ -36,7 +36,7 @@ Sistem hukuki tavsiye vermez; her cevapta sorumluluk reddi gösterilir.
 
 ## 5. Fonksiyonel olmayan gereksinimler
 - Gecikme: retrieval ve uçtan uca süreler ölçülür ve README'de raporlanır (sayısal hedef, ölçümden sonra konur).
-- Yeniden üretilebilirlik: bağımlılıklar lockfile ile sabit; `docker compose up` veritabanını ve API'yi başlatır. Temiz makinede bu tek başına yetmez, önce üç ayrı adım gerekir: kanun metinleri `data/raw/` altına elle konur, embedding modeli (~2,2 GB) elle indirilip `EXEGESIS_MODEL_DIR` ile gösterilir, `docker compose run --rm ingest` çalıştırılır.
+- Yeniden üretilebilirlik: bağımlılıklar lockfile ile sabit; `docker compose up` veritabanını ve API'yi başlatır. Temiz makinede bu tek başına yetmez, önce üç ayrı adım gerekir: kanun metinleri `data/raw/` altına elle konur, embedding modeli (~2,2 GB) `docker compose run --rm model` ile indirilir (veya host'taki klasör `EXEGESIS_MODEL_DIR` ile gösterilir), `docker compose run --rm ingest` çalıştırılır.
 - Gözlemlenebilirlik: JSON log, `request_id`, kişisel veri maskeleme.
 - Maliyet: LLM çağrı sayısı ve tahmini maliyet eval raporunda yer alır.
 

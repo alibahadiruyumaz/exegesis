@@ -1,6 +1,6 @@
 # db: PostgreSQL with pgvector, also used by local ingest and the integration tests.
 # api: the HTTP API and the UI on http://127.0.0.1:8000/ui/.
-# ingest: a one-off job, started only by name: docker compose run --rm ingest
+# model, ingest: one-off jobs, started only by name: docker compose run --rm model
 # Values come from .env (see .env.example); compose fails if POSTGRES_PASSWORD is unset.
 
 # libpq reads the password from PGPASSWORD, so it is not part of a URL.
@@ -8,16 +8,9 @@ x-database: &database
   EXEGESIS_DATABASE_URL: postgresql://exegesis@db:5432/exegesis
   PGPASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}
 
-# The bge-m3 folder of the host's Hugging Face cache. The default path does not exist on
-# purpose: without the variable db still starts. Docker Desktop may create that folder, empty,
-# in spite of create_host_path: false; api then finds no model and keeps restarting.
-x-model: &model
-  type: bind
-  source: ${EXEGESIS_MODEL_DIR:-./model-dir-not-set}
-  target: /models/hub/models--BAAI--bge-m3
-  read_only: true
-  bind:
-    create_host_path: false
+# The bge-m3 files, read-only: the host folder in EXEGESIS_MODEL_DIR if it is set, otherwise
+# the model volume that the model service fills. Without the files api keeps restarting.
+x-model: &model ${EXEGESIS_MODEL_DIR:-model}:/models/hub/models--BAAI--bge-m3:ro
 
 services:
   db:
@@ -77,6 +70,38 @@ services:
     mem_limit: 4g
     cpus: 4
 
+  # Downloads bge-m3 (about 2.2 GB) into the model volume; a second run finds the files there.
+  # Files and revision: ADR-0002. Not needed if EXEGESIS_MODEL_DIR points at a host folder.
+  model:
+    build: .
+    image: exegesis:0.1.0
+    profiles: [tools]
+    command:
+      - hf
+      - download
+      - BAAI/bge-m3
+      - pytorch_model.bin
+      - config.json
+      - tokenizer.json
+      - tokenizer_config.json
+      - special_tokens_map.json
+      - sentencepiece.bpe.model
+      - modules.json
+      - sentence_bert_config.json
+      - config_sentence_transformers.json
+      - 1_Pooling/config.json
+      - --revision
+      - 5617a9f61b028005a4858fdac845db406aefb181
+    environment:
+      # The image is offline; only this service may reach the Hub.
+      HF_HUB_OFFLINE: "0"
+      # Otherwise hf stores large files in /models/hub/blobs, outside the volume.
+      HF_HUB_DISABLE_SHARED_BLOBS: "1"
+    volumes:
+      - model:/models/hub/models--BAAI--bge-m3
+    mem_limit: 4g
+    cpus: 4
+
   ingest:
     build: .
     image: exegesis:0.1.0
@@ -101,3 +126,4 @@ services:
 
 volumes:
   pgdata:
+  model:
