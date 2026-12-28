@@ -158,7 +158,7 @@ Diğer:
 
 ## Scratchpad temizliği
 - 4 Aralık silindi: `ctx`, `ctx2`, `wheel`, `glk`, `glk2`.
-- 5 Aralık silindi (`9a6646e` sonrası, Ali onaylı; aksi yazılmadıkça hepsi `C:\Users\ALIBAH~1\AppData\Local\Temp\claude\s\460158319650\scratchpad\` altında). İki komut: mutlak yol, her yol için `test -d`/`test -f` guard'ı, `&&`, joker yok.
+- 5 Aralık silindi (`9a6646e` sonrası, Ali onaylı; aksi yazılmadıkça hepsi `C:\Users\<kullanıcı>\AppData\Local\Temp\claude\s\460158319650\scratchpad\` altında). İki komut: mutlak yol, her yol için `test -d`/`test -f` guard'ı, `&&`, joker yok.
   - `deleted=22`: `mut` (108M, mutasyon klonu), `close-day4` (kapanış taslakları), `importlinter-dryrun.toml`, `check_ci_yaml.py`, 10 `commit-msg-*.txt` (adr-0006, ci-integration, cli, close-day4, day4-progress, integration, layer-contracts, python-version, schema, security-python), `ruff-verbose.txt`, `ruff-files.txt`, `head-files.txt`, `adr1-head.md`, `check_adr1.py`, `ek_marker_examples.py`, `adr-0006-draft.md`; repo içinde yalnızca `C:\dev\exegesis\docs\context\adr-0006-draft.md` (Git dışı, ignore'lu, izlenmiyordu).
   - `deleted=14`: `analyze.py`, `audit-requirements.txt`, `check.log`, `cli-stderr.txt`, `cli-stdout.txt`, `leak-malformed.txt`, `leak-wrong-password.txt`, `lock_before.txt`, `lock_after.txt`, `msg.txt`, `snapshot-a.txt`, `snapshot-a2.txt`, `snapshot-b.txt`, `snapshot-c.txt`.
   - Doğrulama: 36 yoldan `remaining=0`; scratchpad `ls -la` boş; `git status --short` boş; `git fsck --no-dangling` exit 0.
