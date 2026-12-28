@@ -2,6 +2,7 @@
 
 import time
 from collections.abc import Callable
+from importlib.metadata import version
 from pathlib import Path
 from typing import Literal, cast
 
@@ -49,7 +50,7 @@ def create_app(
     ``POST /ask`` and the UI under ``/ui/`` exist only when a service is given; only
     ``/ask`` is rate limited.
     """
-    app = FastAPI(title="Exegesis")
+    app = FastAPI(title="Exegesis", version=version("exegesis"))
     # Added first, so it is the innermost: inside the rate limit, which counts a request whose
     # body is too large, and inside the error handling, so a failure in it is a 500 with the id.
     app.add_middleware(BodyLimitMiddleware, max_bytes=MAX_BODY_BYTES)
