@@ -79,7 +79,7 @@ Komutlar repo kökünde çalışır. `Makefile` yalnızca `uv run` komutlarını
   - Trivy, prod image'ını tarar (CI `image` işi). Kapı: düzeltmesi olan CRITICAL zafiyet veya HIGH/CRITICAL gizli anahtar varsa çıkış 1. Sürüm `ci.yml`'de (`TRIVY_RELEASE`) ve aşağıda birlikte güncellenir. Docker soketi verilmez: `docker save` dosyası taranır, tarama ağsız çalışır; ağa yalnızca veritabanı indirme adımı çıkar (~149 MiB). PowerShell, repo dışında bir klasörle:
     1. `$dir = "C:\dev\inceleme\trivy"; New-Item -ItemType Directory -Force $dir`
     2. `$trivy = "aquasec/trivy:0.77.0@sha256:6c905f47039ccead7e05e9c452b9a880e02d5a410d7eb6b70fa71fd9f7f54a36"`
-    3. `docker build -t exegesis:0.1.0 .`, sonra `docker save exegesis:0.1.0 -o "$dir\image.tar"`
+    3. `docker build -t exegesis:1.0.0 .`, sonra `docker save exegesis:1.0.0 -o "$dir\image.tar"`
     4. Veritabanı: `docker run --rm -v trivy-cache:/root/.cache/trivy $trivy image --download-db-only --disable-telemetry --skip-version-check --no-progress`
     5. Rapor (düzeltmesizler dahil): `docker run --rm --network none -v trivy-cache:/root/.cache/trivy -v "${dir}:/in:ro" $trivy image --input /in/image.tar --skip-db-update --skip-java-db-update --disable-telemetry --skip-version-check --no-progress --timeout 10m --scanners vuln --severity HIGH,CRITICAL`
     6. Zafiyet kapısı: 5. komut, sonu `--scanners vuln --severity CRITICAL --ignore-unfixed --exit-code 1`

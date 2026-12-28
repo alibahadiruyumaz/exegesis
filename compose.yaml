@@ -40,7 +40,7 @@ services:
 
   api:
     build: .
-    image: exegesis:0.1.0
+    image: exegesis:1.0.0
     depends_on:
       db:
         condition: service_healthy
@@ -74,7 +74,7 @@ services:
   # Files and revision: ADR-0002. Not needed if EXEGESIS_MODEL_DIR points at a host folder.
   model:
     build: .
-    image: exegesis:0.1.0
+    image: exegesis:1.0.0
     profiles: [tools]
     command:
       - hf
@@ -104,7 +104,7 @@ services:
 
   ingest:
     build: .
-    image: exegesis:0.1.0
+    image: exegesis:1.0.0
     profiles: [tools]
     command: ["exegesis", "ingest", "--embed-articles"]
     depends_on:
