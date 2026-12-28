@@ -173,12 +173,13 @@ Durum 28 Aralık 2026 (Ali): 1c açık, diğerleri kapandı. 1c için yazılı i
 6. Embedding modelinin (bge-m3) yerel çalıştırma hızı ve boyutu: **kapandı.** Ağırlık dosyası 2,27 GB (`docs/adr/0002-hibrit-arama-ve-embedding-modeli.md:16`), ilk soğuk yükleme ve gömme 33,16 sn (`:127`), tepe bellek 2,51 GiB (`:130`); soru gömme + arama p95 220,5 ms (`docs/eval/latency.md:11`).
 
 ### v1.1'e ertelenenler (28 Aralık, Ali)
-İlk ikisi kod dosyasını değiştirir; v1.0'dan önce yapılsa denetlenen commit (`22fceef`) değişir ve sunucu kanıtlarının yenilenmesi gerekirdi. Son ikisi istemi veya cevabın işlenmesini değiştirir; istem dondurulduğu için cevap ölçümü ve kabul 53 koşusu yinelenmelidir.
+İlk ikisi kod dosyasını değiştirir; v1.0'dan önce yapılsa denetlenen commit (`22fceef`) değişir ve sunucu kanıtlarının yenilenmesi gerekirdi. 3 ve 4 istemi veya cevabın işlenmesini değiştirir; istem dondurulduğu için cevap ölçümü ve kabul 53 koşusu yinelenmelidir. 5 yalnız bir test dosyasını değiştirir.
 
 1. **Eskimiş yorumlar (bağımsız inceleme, bulgu 3):** `src/exegesis/generation/refusal.py:16-17` ve `tests/unit/test_prompt_injection.py:208` ret eşiğinin ölçülmediğini veya seçilmediğini söyler. Eşik 0,46 olarak seçildi ve kullanılıyor.
 2. **Adaptör docstring'i (bulgu 4):** `src/exegesis/infrastructure/anthropic_llm.py:3-5` "the key is never sent elsewhere" der; proxy sınırı eklenecek. O zamana kadar ADR-0003'ün 28 Aralık eki geçerlidir.
 3. **İstem düzeltmesi:** reddederken saldırı metnini alıntılamama (kabul 53, A2-1) ve cevabın "Parçalara göre" diye başlaması (`docs/handoff/day-17.md:74`).
 4. **q008:** cevap doğru maddeye (6502 md. 48) atıf yaptı ama içeriği yanlış aktardı: "yöneltilmiş olması" yerine "ulaşmış olması" dedi ve bir yıllık üst sınırı yazmadı (`docs/handoff/day-19.md:58`, README "Limitations").
+5. **Sabit bekleme süresi olan test:** `tests/unit/test_api_time_limit.py:116` dört isteğin slotları alması için sabit 0,2 sn bekler; çok yavaş makinede düşebilir. Düştüğü görülmedi.
 
 ## 15. Yol haritası özeti
 Hafta 1: temel ve veri. Hafta 2: retrieval ve eval. Hafta 3: üretim, API, güvenlik, test. Hafta 4: sonuçlar, yayın, belgeler, CV. Ayrıntı: `ROADMAP.md`.

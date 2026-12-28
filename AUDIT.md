@@ -2,7 +2,7 @@
 
 Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri: `spec.md:117-124`.
 
-**Denetlenen commit (D): `22fceef`** (`22fceefc64018e7287bf26bfea906b6f0ef3e9c5`). D ile bu belgenin yazıldığı HEAD (`5f0cec5`) arasında yalnız `.md` dosyaları değişti: `git diff --name-only 22fceef..5f0cec5` 8 dosya listeler, `.md` olmayan 0. Bu belge ve README bağlantısı da `.md` dosyasıdır. Bu yüzden D'de alınan kod ve sunucu kanıtları bugünkü kod için de geçerlidir.
+**Denetlenen commit (D): `22fceef`** (`22fceefc64018e7287bf26bfea906b6f0ef3e9c5`). D, sunucu ve image kanıtlarının commit'idir. Testler `92afa55`'te yeniden koşuldu. D ile `92afa55` arasında `.md` dosyaları ve tek bir test dosyası değişti: `git diff --name-only 22fceef..92afa55` 10 dosya listeler, `.md` olmayan tek dosya `tests/unit/test_api_rate_limit.py`'dir. `git diff 22fceef 92afa55 -- src Dockerfile compose.yaml uv.lock pyproject.toml` boştur; bu yüzden D'de alınan sunucu ve image kanıtları bugünkü kod için de geçerlidir. Plandan sapma ve nedeni: bölüm 1, "D'den sonraki test düzeltmesi".
 
 | Durum | Bütün maddeler | 16 Kritik madde |
 | --- | --- | --- |
@@ -20,9 +20,19 @@ Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri:
 ## 1. Nasıl okunur
 
 - **Kanıtın commit'i**, kanıtın üretildiği commit'tir. **"Eski kod"** yazan kanıt D'den önceki koda aittir; aradaki fark Sınır sütunundadır.
-- `is1/` ... `is5/` ve `audit/` ile başlayan yollar repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler bu belgenin bağlantısı eklendikten sonra).
+- `is1/` ... `is5/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler bu belgenin bağlantısı eklendikten sonra).
 - D'nin CI koşusu 52306910829'dur; dört iş (`check`, `security`, `integration`, `image`) success (`is1/02-ci-isler.txt`).
 - "Geçti" yalnız yazılan kanıtın gösterdiği kadarını söyler; Sınır sütunu kanıtın göstermediğini yazar.
+
+### D'den sonraki test düzeltmesi (28 Aralık)
+
+CI #128 (`84d6598`, koşu 52353032179) `check` işinde kırmızı oldu; 1352 testin 1'i düştü: `test_concurrent_requests_are_counted_exactly` (`ci128/check.log`). `84d6598` yalnız `spec.md`'yi değiştirmişti. Test `92afa55` ile düzeltildi.
+
+- **Kanıtlı:** test 10 eşzamanlı isteğe 200 bekliyordu, uygulama ise aynı anda 4 soru işler (`src/exegesis/api/time_limit.py:27`) ve slotlar doluyken 503 döner (`src/exegesis/api/time_limit.py:57-58`). Logdaki hata `AnswerSlotsBusyError`'dır. Yerelde her aramaya 1 ms gecikme eklenince eski test 100 koşunun 100'ünde düştü (`ci128/f1-eski-1ms.txt`), 10 slotlu yeni test 200 koşunun 200'ünde geçti (`ci128/f1-yeni-1ms.txt`). Gecikmesiz ve 1 ms gecikmeli denemelerin dağılımı: `ci128/deney.txt`. Hız sınırı bilerek 11 yapılınca yeni test hâlâ düşüyor (`ci128/f1-mutant-1ms.txt`).
+- **Hipotez:** o koşuda bir slotun neden geç boşaldığı bilinmiyor. Olası neden CI makinesindeki anlık CPU zamanlamasıdır; logdan kanıtlanamaz.
+- **Ürün davranışı değişmedi:** slotlar doluyken 503 bilerek seçilmiş davranıştır ve ayrı testi vardır (`tests/unit/test_api_time_limit.py:111`).
+
+**Plandan sapma (28 Aralık, Ali):** Gün 20 planının kuralına göre `.md` dışında bir dosya değişince D yeni commit'e taşınır, İş 1 ve İş 2 yeniden koşulurdu. `src`, `Dockerfile`, `compose.yaml` ve kilit dosyası aynı kaldığı için yalnız testler yeniden koşuldu (`f1-check.txt`, `f1-integration.txt`); İş 2 (çalışan sunucu) ve mutasyon tekrarlanmadı. Bağımsız inceleme (madde 13) bu düzeltmeden öncedir.
 
 ## 2. Maddeler
 
@@ -33,7 +43,7 @@ Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri:
 | 1 | Kritik | Geçti | gitleaks, bütün geçmiş: D'de 296 commit, "no leaks found" (`is1/03-gitleaks.txt`, CI `security`); HEAD'de 302 commit, aynı sonuç (`audit/01-gitleaks.txt`). PR #1'in commit'i ve 124 CI koşusunun logları da tarandı, gerçek sır 0 (`is3/README.txt`) | `22fceef`, `5f0cec5` | Adı veya bilinen biçimi olmayan bir sırrı araç yakalamaz. Tek uydurma test değeri iki yerde istisnalı (`.gitleaksignore:2`, `tests/unit/test_api_logs.py:80`). Aralık başında bir sohbete yapıştırılan veritabanı parolası değiştirildi, Git'e girmedi (`docs/audit/week-01.md:12`). Public'ten hemen önce tekrarlanacak |
 | 2 | Kritik | Geçti | `.gitignore:2-4`, `.dockerignore:4-5`; `.env` izlenmiyor (`is1/04-env-ignore.txt`); image'daki 53.521 yolda `.env`, `data/raw`, `docs/context` yok (`is1/38b-image-icerik-export.txt`); CI "No private files in the image" (`.github/workflows/ci.yml:132`) | `22fceef` | `.env.example` bilerek izleniyor. İlk yerel image denetimi (`is1/38-image-icerik.txt`) izin hatasıyla çalışmadı, 38b onun yerine koşuldu |
 | 3 | Kritik | Geçti | İki kilit PyPI ve OSV ile tarandı: `uv.lock` 74 satırın 73'ü, araç kilidi 85 satırın 85'i sorunsuz; PyPI'de olmayan `torch 2.15.0+cpu`'nun 16 dosyasının hash'i PyTorch dizinininkiyle aynı (`docs/handoff/day-19.md:39-48`). Taramadan sonra `uv.lock`'ta yalnız projenin sürüm satırı değişti (`is1/05-uvlock-diff.txt`) | Eski kod: `f47e13b`; kilit farkı `22fceef` | Paketlerin dosya içeriği incelenmedi. Araç kilidinde üç paketin OSV kaydı var (bölüm 3) |
-| 4 | Kritik | Geçti | `make check`: 1352 birim testi geçti (`is1/06-make-check.txt`); `make test-integration`: 141 geçti (`is1/21-make-test-integration.txt`); CI `check` ve `integration` success | `22fceef` | Gerçek model testleri (12) D'de koşulmadı, CI'da da yok |
+| 4 | Kritik | Geçti | `make check`: 1352 birim testi geçti (`f1-check.txt`); `make test-integration`: 141 geçti (`f1-integration.txt`). D'de de aynı sayılar (`is1/06-make-check.txt`, `is1/21-make-test-integration.txt`), CI `check` ve `integration` success | `92afa55`; CI `22fceef` | `92afa55`'in CI koşusu henüz yok; CI #128 kararsız bir test yüzünden kırmızıydı (bölüm 1). Bilinen sınır: `tests/unit/test_api_time_limit.py:116` sabit 0,2 sn bekler, çok yavaş makinede düşebilir; düştüğü görülmedi, v1.1. Gerçek model testleri (12) D'de ve `92afa55`'te koşulmadı, CI'da da yok |
 | 5 | Kritik | Geçti | CI `check`: ruff, format, mypy (strict), import-linter success (`is1/02-ci-isler.txt`, `.github/workflows/ci.yml:32-41`) | `22fceef` | `main`'e doğrudan push var, CI push'tan sonra koşar; birleştirmeyi durduran zorunlu PR kapısı yok. mypy yalnız `src`'yi denetler (`pyproject.toml:73`) |
 | 6 | Kritik | Geçti | `spec.md:27` (FR-1 ... FR-10), `spec.md:39` | `5f0cec5` | Yok |
 | 7 | Kritik | Geçti | `AGENTS.md:1`, `CLAUDE.md:1` | `5f0cec5` | Yok |
@@ -50,8 +60,8 @@ Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri:
 | 18 | Önemli | Geçti | ruff C90, en çok 10 (`pyproject.toml:65-68`), `make lint` temiz (`is1/06-make-check.txt`) | `22fceef` | Karmaşıklığı ölçer; her sınıfın tek iş yaptığını kanıtlamaz |
 | 19 | Önemli | Geçti | `spec.md:126` tablosu; denetim betiği `rows=22 paths_checked=233 test_names_checked=18 problems=0` (`audit/04-izlenebilirlik.txt`) | `5f0cec5` | Betik yolun ve test adının varlığına bakar, "Durum" sütununun doğruluğuna bakmaz |
 | 20 | Önemli | Geçti | Elle mutasyon: 31 mutantın 31'i yakalandı (`is1/42-mutasyon-ozet.txt`) | `22fceef` | Yalnız seçilen 31 mutant: chunker, maske, ret, atıf doğrulayıcı. Kalan kod için skor yok |
-| 21 | Önemli | Geçti | Eşik %90 (`Makefile:23`), ölçülen %93,98 (`is1/06-make-check.txt`, CI `check`); gerekçe `spec.md:106`. Eşik altında CI kırmızısı: koşu 50844625140 (`docs/handoff/day-15.md:87`) | `22fceef`; kırmızı koşu eski kod: `3fe8444` | Satır kapsaması, yalnız birim testleri. Kırmızı koşu D'de tekrarlanmadı |
-| 22 | Önemli | Geçti | 1352 birim > 136 entegrasyon > 5 uçtan uca (`is1/14-sayim-birim.txt`, `is1/15-sayim-entegrasyon.txt`, `is1/16-sayim-e2e.txt`) | `22fceef` | Ayrıca 12 model testi var (`is1/17-sayim-model.txt`) |
+| 21 | Önemli | Geçti | Eşik %90 (`Makefile:23`), ölçülen %93,98 (`f1-check.txt`; D'de de aynı: `is1/06-make-check.txt`, CI `check`); gerekçe `spec.md:106`. Eşik altında CI kırmızısı: koşu 50844625140 (`docs/handoff/day-15.md:87`) | `92afa55`, `22fceef`; kırmızı koşu eski kod: `3fe8444` | Satır kapsaması, yalnız birim testleri. Eşik yüzünden kırmızı koşu D'de ve `92afa55`'te tekrarlanmadı; CI #128 eşikten değil, düşen testten kırmızıydı |
+| 22 | Önemli | Geçti | 1352 birim > 136 entegrasyon > 5 uçtan uca (`is1/14-sayim-birim.txt`, `is1/15-sayim-entegrasyon.txt`, `is1/16-sayim-e2e.txt`); `92afa55`'te toplamlar aynı: 1352 birim, 141 entegrasyon ve uçtan uca (`f1-check.txt`, `f1-integration.txt`) | `22fceef`, `92afa55` | Ayrıca 12 model testi var (`is1/17-sayim-model.txt`). `92afa55`'te entegrasyon ve uçtan uca ayrı ayrı sayılmadı; düzeltme test eklemedi |
 | 23 | Önemli | Geçti | `uv.lock:1`, `tools/security/uv.lock:1`; `uv sync --locked`: `.github/workflows/ci.yml:31`, `:62`, `:104`, `Dockerfile:20`, `:24` (`is1/13-lockfile.txt`) | `22fceef` | Yok |
 | 24 | Önemli | Geçti | `src` içinde `print(` 0 (`is1/07-print.txt`); ruff T20, CI "Forbid print" success | `22fceef` | Yok |
 | 25 | İyi olur | Kısmi | Uymayan 6 ad düzeltildi (`docs/handoff/day-15.md:133`) | Eski kod: `76608c2` | Eksik olan: o günkü 712 adın yaklaşık 500'ü ve sonradan eklenen testlerin adları okunmadı |
@@ -119,9 +129,9 @@ Kalan risk: bu paketler CI'ın `security` işinde ve geliştirici makinesinde ç
 
 ## 4. Repo dışı kanıtlar
 
-`is1/` ... `is5/` ve `audit/`, Ali'nin makinesindeki `C:\dev\inceleme\day20\` klasörünün altındadır. **Bu belgeyi okuyan kişi bu dosyalara erişemez.** Aşağıdaki özetler dosyaların sonradan değişmediğini Ali'nin gösterebilmesi içindir; içeriği okuyucuya kanıtlamaz. Okuyucunun kendisinin denetleyebileceği kanıtlar repodaki dosyalar, komutlar ve repo public olunca CI koşularıdır.
+`is1/` ... `is5/`, `audit/`, `ci128/`, `f1-check.txt` ve `f1-integration.txt`, Ali'nin makinesindeki `C:\dev\inceleme\day20\` klasörünün altındadır. **Bu belgeyi okuyan kişi bu dosyalara erişemez.** Aşağıdaki özetler dosyaların sonradan değişmediğini Ali'nin gösterebilmesi içindir; içeriği okuyucuya kanıtlamaz. Okuyucunun kendisinin denetleyebileceği kanıtlar repodaki dosyalar, komutlar ve repo public olunca CI koşularıdır.
 
-- `is1/` yerel doğrulama, `is2/` çalışan sunucu ve XSS, `is3/` public öncesi taramalar (hepsi `22fceef`); `is4/` gerçek model koşusu (`599c56e`); `is5/` bağımsız inceleme (`654d014`); `audit/` bu belge yazılırken alınan çıktılar (`5f0cec5`).
+- `is1/` yerel doğrulama, `is2/` çalışan sunucu ve XSS, `is3/` public öncesi taramalar (hepsi `22fceef`); `is4/` gerçek model koşusu (`599c56e`); `is5/` bağımsız inceleme (`654d014`); `audit/` bu belge yazılırken alınan çıktılar (`5f0cec5`); `ci128/` kırmızı CI #128'in `check` logu (`84d6598`) ve test düzeltmesinin yerel denemeleri; `f1-check.txt` ve `f1-integration.txt` düzeltmeden sonraki test koşuları (`92afa55` ile aynı içerik, commit'ten hemen önce).
 - Listede yalnız bu belgenin kullandığı dosyalar vardır. `is4/` koşusunun ham dosyalarının özetleri `docs/eval/day-20-prompt-injection.md:31-35`'dadır.
 - Eski günlerin repo dışı çıktıları (paket taraması, Gün 17 container denemesi) burada yoktur; ilgili `docs/handoff/` notuna dayanır.
 
@@ -133,6 +143,13 @@ Kalan risk: bu paketler CI'ın `security` işinde ve geliştirici makinesinde ç
 6a4ca9e4fd82b8d716e0cd6b12df008d0b30ac110dfc4cd2a6f5594808a694a8  audit/05-diyagram.txt
 ca82e95319abb1bfb2948aaea6903da04db10ffdb0afe76adecdad843de0838c  audit/06-about.txt
 93c4dbe5516acf64bbe1d2d8f095e8fb77ef8e2009012421b80a4a7f948e725c  audit/07-ci-654d014.txt
+e6d78285ba7cd6f959b746077e452006e5dc1909777a0b6f09caeee97c727ce3  ci128/check.log
+f3a67e1ea8cad8441769800328abfa130d68dd86516f67e4c048e0cb77647cbd  ci128/deney.txt
+ccb3b4feb8a683d47145a662af5f676f96aed61674213581df8afe5c38bdf5d8  ci128/f1-eski-1ms.txt
+fe35c6f3456ae570f546aabca7fe51ce27fe9211a2b46bc66ca17940d6945f54  ci128/f1-mutant-1ms.txt
+dc34112ff3f271a1001b54294b324ca370da5683e7a8b4c5679341889e6455ad  ci128/f1-yeni-1ms.txt
+3bdde1c8ecca0e6c74521346d0040f0bb14e3021528a3bd52de1ec69a8ae01a5  f1-check.txt
+1f1bee20e52c1bb16a20d4818129b6c9284803d15751f79c565f133db69e8e0e  f1-integration.txt
 361068e30f9cf3591c99a33c86e9d9275dd267f9a7913cc78e61bda560cf83c2  is1/02-ci-isler.txt
 54d7970d3262a9a3c222e8273097776c4948adf395680614e09d78e0582f6569  is1/03-gitleaks.txt
 f0e47157132bfea7df5afe6be523312da3c4930afebe049b7665a312b4ba74c5  is1/04-env-ignore.txt
@@ -173,15 +190,15 @@ b07681d647a50167c408f68c3d9af019b09b967207383f5a37da6c04fa80e32e  is4/06-degerle
 
 ## 5. v1.0 etiketinin ön koşulları
 
-Durum bu belgenin yazıldığı andadır (`5f0cec5`): 5 tuttu, 3 bekliyor. Etiket, sekizi de tutunca atılır.
+Durum test düzeltmesinden sonradır (`92afa55`): 5 tuttu, 3 bekliyor. Etiket, sekizi de tutunca atılır.
 
 | No | Koşul | Durum | Dayanak |
 | --- | --- | --- | --- |
 | 1 | Uygulanan 14 Kritik madde Geçti, değilse yazılı istisna var | Tuttu | 13 Geçti; 53 Kaldı, istisna `spec.md:123` |
 | 2 | `spec.md` bölüm 14'te açık soru yok; 1c için kaynak veya yazılı istisna var; Kısmi satırlar gerekçeli | Tuttu | Açık tek soru 1c (`spec.md:168`), istisna `spec.md:6`; bölüm 12'deki Kısmi satırların gerekçesi satırın içinde |
 | 3 | Bağımsız incelemede açık Kritik veya Yüksek bulgu yok | Tuttu | `is5/rapor.md` |
-| 4 | D ile HEAD arasında yalnız `.md` farkı var | Tuttu | `audit/02-d-farki.txt`; etiketlenecek commit'te yeniden bakılır |
-| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son yeşil koşu `654d014` (52340165088); `421e801`, `5f0cec5` ve bu belge push edilmedi |
+| 4 | D ile HEAD arasında yalnız `.md` farkı var, değilse yazılı sapma var | Tuttu | Koşulun ilk hâli yalnız `.md` farkıydı ve `5f0cec5`'te tuttu (`audit/02-d-farki.txt`). `92afa55` bir test dosyasını değiştirdi; yazılı sapma bölüm 1'de (28 Aralık, Ali). Etiketlenecek commit'te yeniden bakılır: `.md` ve bu test dosyası dışında fark olmamalı |
+| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son yeşil koşu `1776aa7` (52347337392). Son koşu `84d6598` (52353032179) kırmızı; düzeltme `92afa55` ve bu güncelleme push edilmedi, CI'da koşmadı |
 | 6 | Taramalar temiz, public'ten hemen önceki tekrar temiz; public sonrası rozet, clone ve video bağlantısı çalışıyor | Bekliyor | İlk tarama temiz (`is3/README.txt`); tekrar, public ve sonrası yapılmadı |
 | 7 | Sürüm 1.0.0 | Tuttu | `pyproject.toml:3`, `compose.yaml:43`; çalışan API 1.0.0 bildirir (`is1/33-surum-metadata.txt`, `is1/34-openapi-surum.txt`) |
 | 8 | Gün 20 anlat testi geçti, etiketi Ali oluşturuyor | Bekliyor | Yapılmadı |
