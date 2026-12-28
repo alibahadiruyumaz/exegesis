@@ -46,3 +46,14 @@ API `unverified` için `refused=true` döner, rapor bunu ret saymaz. Bu fark bil
 ## Sonuçlar
 - Kabul 44 Kısmi kalır (`spec.md` bölüm 11).
 - Açık iş: `Answer` için `__post_init__` denetimi. Ayrı bir kod işidir, bu ADR ile kod değişmez.
+
+## Ek: `Answer` kurucu denetimi (28 Aralık 2026)
+"Sonuçlar"daki açık iş kapandı. `Answer.__post_init__` (`src/exegesis/generation/models.py`) docstring'deki değişmezi denetler ve ihlalde `ValueError` verir:
+- `text` veya `citations` dolu, sonuç `ANSWERED` değil;
+- `refusal_reason` atanmış, sonuç `REFUSED` değil.
+
+Hata metni sabittir, cevap metnini içermez. Testler: `tests/unit/test_answer.py`.
+
+Docstring'in yasaklamadığı durumlar denetlenmez: `REFUSED` iken `refusal_reason` boş, `ANSWERED` iken `text` veya `citations` boş olabilir.
+
+Yukarıdaki "Karar anındaki durum" bölümündeki "kodda denetlenmez" cümlesi karar anını anlatır. Karar değişmedi; ret kuralı ve 1000 sınırı aynı yerlerde kaldığı için kabul 44 Kısmi kalır.

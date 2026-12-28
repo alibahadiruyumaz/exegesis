@@ -86,3 +86,11 @@ class Answer:
     citations: tuple[Citation, ...]
     refusal_reason: RefusalReason | None
     disclaimer: str
+
+    def __post_init__(self) -> None:
+        if self.text and self.outcome is not Outcome.ANSWERED:
+            raise ValueError("text needs an answered outcome")
+        if self.citations and self.outcome is not Outcome.ANSWERED:
+            raise ValueError("citations need an answered outcome")
+        if self.refusal_reason is not None and self.outcome is not Outcome.REFUSED:
+            raise ValueError("refusal_reason needs a refused outcome")
