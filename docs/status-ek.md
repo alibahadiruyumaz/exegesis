@@ -61,7 +61,7 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - Kapandı (Gün 17): ham kanun metni repoya ve image'a girmez; `ingest` servisi `data/` klasörünü salt okunur bağlar (`compose.yaml`)
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
 - Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)
-- Gün 19: README Status bölümü eskidi, düzeltilecek (kabul 10 de orada)
+- Kapandı (Gün 19): README yeniden yazıldı (`f47e13b`); kabul 10 durumu `docs/handoff/day-19.md`
 - Kullanım koşulu: FSEK md. 31 okundu (resmen yayımlanan kanunların çoğaltılması serbest); mevzuat.gov.tr telif bildirimi bulunamadı; `spec.md` açık soru 1 açık
 - `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, `day-01.md`'de) hâlâ açık
 - `README.md` kanun adları: Türkçe başlıklar dosyalarla doğrulandı; resmî İngilizce ad doğrulanamadı, açıklamalar "unofficial"
