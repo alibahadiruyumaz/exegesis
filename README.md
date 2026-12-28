@@ -249,6 +249,7 @@ This calls no model provider and writes a report to `eval/reports/`. The downloa
 
 - [Specification](spec.md): requirements, architecture and evaluation plan (Turkish)
 - [Decision records](docs/adr/) (Turkish)
+- [Final audit](AUDIT.md): status, evidence and limits of the 58 acceptance items (Turkish)
 - [Roadmap](ROADMAP.md): day-by-day schedule (Turkish)
 - [Contributing](CONTRIBUTING.md) and [Code of Conduct](CODE_OF_CONDUCT.md)
 
