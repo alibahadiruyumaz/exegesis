@@ -1,5 +1,7 @@
 # Gün 3 devir notu (3 Aralık 2026)
 
+Ham cevaplar 28 Aralık 2026'da özetlendi.
+
 ## ROADMAP Gün 3 hedefleri
 | Hedef | Durum |
 | --- | --- |
@@ -78,15 +80,8 @@ Dipnot rakamlarının metinde kaldığı çıkarımının dayandığı maskeli s
 ## Anlat testi (kapanış)
 Sorular: madde bazlı bölme neden; veri sürümü neden hash; mypy neyi yakalar; altın set nedir. Örnek cevap ve ipucu verilmedi.
 
-**Ham ilk cevaplar** (değiştirilmeden kaydedildi):
-
-```text
-1- çünkü gruplandırma yapmamız daha kolay oluyor ve aradığımızı bulmamaız da daha kolay oluyor yani kısaca belli bir düzen sağlamak için
-2- güvenliği sağlamak için hash bir tür şifrelemesistemidir direk tutsaydık veriler çalınma riski ile karşı karşıya kalabilrdi
-3- mypy tür hatalarını yakalar
-4- altın set bir modeli eğitmek için kurduğumuz önemli bilgileri içeren veri setidir
-```
-
-**Mentor değerlendirmesi:** 1 eksik, 2 yanlış, 3 eksik, 4 yanlış.
-
-**İkinci deneme:** Gün 4 açılışında yapılacak (hash ve altın set öncelikli).
+**Sonuç (ilk deneme, mentor değerlendirmesi: 1 eksik, 2 yanlış, 3 eksik, 4 yanlış):**
+- Madde bazlı bölme neden: eksik (atfın kesinleşmesi ve maddenin yarıda kesilmemesi söylenmedi); ikinci denemede geçti (`day-04.md` "Anlat testleri").
+- Veri sürümü neden hash: yanlış (hash şifreleme sanıldı); ikinci denemede ipucuyla geçti (`day-04.md` "Anlat testleri").
+- mypy neyi yakalar: eksik (yalnız tür hataları denildi, ayrıntı verilmedi).
+- Altın set nedir: yanlış (model eğitme verisi sanıldı; kaliteyi ölçen settir); 8 Aralık'taki tekrarda geçti, eksiği `day-06.md` "Anlat testi" bölümünde.

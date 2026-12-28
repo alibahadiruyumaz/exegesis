@@ -1,5 +1,7 @@
 # Gün 2 devir notu (2 Aralık 2026)
 
+Ham cevaplar 28 Aralık 2026'da özetlendi.
+
 ## Yapılanlar
 - Araç zinciri: `pyproject.toml` (`uv_build`, `src` düzeni), `uv.lock`, ruff (T20 dahil), mypy strict, pytest + kapsama
 - Beş katman paketi (`ingestion`, `retrieval`, `generation`, `evaluation`, `api`) ve `GET /health` (`create_app()` fabrikası), `test_health_returns_ok`
@@ -38,21 +40,16 @@ CI koşuları: `46839774272` (`5106cbb`), `46842059247` (`57c6dcc`), `4684550238
 `make check` kanıtı: yerelde exit 0; kasıtlı kırık test ile kırmızıya döndü, geri alındı.
 
 ## Anlat testi 1: proje ve non-goals (Gün 1 testinin Gün 2 açılışındaki ilk denemesi; yeni deneme Gün 3'te)
-Gün 1 testinin (proje 3 cümle + non-goals) Gün 2 açılışında, örnek verilmeden verilen ilk denemesi; değiştirilmeden kaydedildi.
+Gün 1 testinin (proje 3 cümle + non-goals) Gün 2 açılışında, örnek verilmeden verilen ilk denemesi.
 
-> 1. "belirli kanunlar ile ilgili soru cevap uygulaması şeklinde bir uygulamadır / bir soru eğer kanunda yoksa havada cevaplar vermez direk bu sorunun cevabı kanunda yoktur der / non goals prensibi ile çalışır"
-> 2. "projen,n kapsam ve yöntemlerini keski şekilde belirlemek için var yani asıl olan neler yapılacağı değil nelerin yapılmayacağıdır zaman ve enerji israfını önler"
-
-**Değerlendirme:** non-goals geçti. Proje anlatımı kısmen: kanun üzerinde soru-cevap ve kaynakta yoksa ret doğru; eksik: madde atfı, eval sayılarıyla kalite kanıtı, kanunların listesi (4857, 6502, 6698). Hata: "non-goals prensibi proje tanımı değil, süreç"; proje cümlelerinin içine girmez.
+**Sonuç:** non-goals geçti, proje anlatımı kısmi; eksik kalan: madde atfı, kalitenin eval sayılarıyla kanıtlanması ve kanunların listesi (4857, 6502, 6698); non-goals yanlışlıkla proje tanımına katıldı.
 
 **Claude Code notu (Ali'nin cümlelerinden ayrı):** Bu projede kodlama ajanları da var; ajanlar sormadan özellik ekleme eğiliminde. `AGENTS.md`'deki "spec.md dışında hiçbir şey ekleme" kuralı bunu da engeller. Hukuki tavsiye gibi maddeler ise ayrıca sorumluluk riski taşıdığı için dışarıda.
 
 Gün 3'te yeni deneme ayrıca eklenir; ikisi yan yana durur.
 
 ## Anlat testi 2: "CI'daki her adım neyi yakalar?"
-Soruda örnek cevap veya ipucu verilmedi. **Ham cevap:** "hatayı" / "tam olarak bilmiyorum salladım"
-
-**Durum: geçmedi** (Ali'nin kendi beyanı: tahmin). Test sonrası CI adımları adım adım anlatıldı. Gün 3 açılışında bakmadan tekrarlanacak.
+**Sonuç: geçmedi** (örnek cevap veya ipucu verilmedi; Ali'nin kendi beyanı: tahmin); eksik kalan: adımların tek tek neyi yakaladığı, test sonrası anlatıldı ve Gün 3 açılışında bakmadan tekrarlanacak.
 
 ## Kararlar ve gerekçeler
 - **Güvenlik araçları ayrı proje:** semgrep `opentelemetry-api~=1.37` ister, fastapi `>=1.44` (PyPI `requires_dist`'ten doğrulandı); tek kilitte çözülemez. Ana lock 1.45.3, `tools/security` lock'u 1.37.0.
@@ -73,26 +70,10 @@ Soruda örnek cevap veya ipucu verilmedi. **Ham cevap:** "hatayı" / "tam olarak
 - README Status bölümü eskidi, Gün 19'da düzeltilecek (kabul 10 de orada).
 
 ## Anlat testleri: Gün 3 açılışı, yeni deneme (3 Aralık 2026)
-Örnek cevap ve ipucu verilmedi; cevaplar değiştirilmeden kaydedildi.
+Örnek cevap ve ipucu verilmedi.
 
-```text
-exegesis projesi
-bir soru cevap platformudur 50 sorululuk örnek eğitim veri seti ile 3 kanun hakkında soruları atıflarla beraber cevaplayan bir platformdur eğer bu 3 kanunda ilgili bir soru sorulmamışsa ilgili uyarı verilip kulanıcıya kanunda olmadığı belirtilir 
-
-non goals projenin amaçları çizgilieri çizen çizgidir yani projenin yapması gerekeleri değil de asıl olarak yapmaması gerekenleri esas alır 
-
-* ruff (lint)     özensiz kod (kullanılmayan, tanımsız)
-* format kontrolü biçim bozuk 
-* mypy   ekrana print bırakılmış
-* pytest  davranış bozuldu
-* gitleaks  sır sızmış
-* semgrep   güvensiz kod yazılmış
-* pip-audit  güvensiz paket kurulmuş
-```
-
-**Değerlendirme (Claude Code):**
-- Test 1, kısmi: soru-cevap, atıf, 3 kanun ve ret doğru. Hata: 50 soruluk set eğitim verisi değil, kaliteyi ölçen altın settir (model eğitmek non-goal). Eksik: kanun numaraları, kalitenin eval sayılarıyla kanıtlanması. Non-goals tanımı doğru, "neden var" kısmı (kapsam şişmesini önlemek) eksik.
-- Test 2, 7 adımın 6'sı doğru. Yanlış: mypy tip hatalarını yakalar (ör. `str` beklenen yere `int`); `print`'i ruff'ın T20 kuralı (`make no-print`) yakalar. İnce ayar: pytest kapsama eşiğini de denetler; pip-audit bağımlılıklarda bilinen zafiyetleri arar.
+- Test 1 (proje ve non-goals), ikinci deneme: kısmi; altın set yanlışlıkla eğitim verisi sanıldı, eksik kalan: kanun numaraları, kalitenin eval sayılarıyla kanıtlanması ve non-goals'un neden var olduğu (kapsam şişmesini önlemek).
+- Test 2 (CI adımları), ikinci deneme: 7 adımın 6'sı doğru; yanlış olan mypy (tip hatalarını yakalar, `print`'i ruff'ın T20 kuralı yakalar), eksik kalan: pytest'in kapsama eşiğini de denetlemesi ve pip-audit'in bilinen zafiyetleri araması.
 
 ## Reviewer ajanı
 - Reddetme testi (`tool_uses: 0`): ret prompt'a dayanıyor, araç kısıtının zorlanması kanıtlanmadı. Aracın bildirdiği liste: `(Tools: Read, Grep, Glob)`; dosyada `tools: Read, Grep, Glob`. `/agents` arayüzü kaldırılmış. **Araç kısıtı zorlaması çalışma anında ölçülmedi, Gün 5 öncesi tekrar bakılacak.**
