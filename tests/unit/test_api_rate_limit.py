@@ -18,6 +18,7 @@ from exegesis.api import app as app_module
 from exegesis.api.app import create_app
 from exegesis.api.logs import configure_logging
 from exegesis.api.rate_limit import SlidingWindowLimiter
+from exegesis.api.time_limit import AnswerLimits
 from exegesis.generation.refusal import RefusalPolicy
 from exegesis.generation.service import AnswerService
 
@@ -35,7 +36,7 @@ class Clock:
         return self.now
 
 
-def build_app(clock: Clock | None = None) -> FastAPI:
+def build_app(clock: Clock | None = None, limits: AnswerLimits | None = None) -> FastAPI:
     # Nothing is retrieved, so every question is refused without a model call.
     service = AnswerService(
         retriever=FakeRetriever([]),
@@ -44,7 +45,7 @@ def build_app(clock: Clock | None = None) -> FastAPI:
         policy=RefusalPolicy(min_top_score=0.5),
         k=5,
     )
-    return create_app(service, clock=clock or Clock())
+    return create_app(service, clock=clock or Clock(), limits=limits or AnswerLimits())
 
 
 def client(app: FastAPI, address: str = ADDRESS) -> TestClient:
@@ -207,7 +208,8 @@ def test_requests_without_a_client_address_share_one_limit() -> None:
 
 
 def test_concurrent_requests_are_counted_exactly() -> None:
-    app = build_app()
+    # With fewer slots than accepted requests, slow workers would turn some 200s into 503s.
+    app = build_app(limits=AnswerLimits(slots=10))
 
     async def ask_at_once() -> list[int]:
         transport = httpx2.ASGITransport(app=app)
