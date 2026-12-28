@@ -96,6 +96,7 @@ Bilinen sınırlar:
 ## Sonuçlar
 - API davranışı ağsız ve anahtarsız test edilir.
 - Prod giriş noktası (madde 8) depoları ve gerçek LLM adaptörünü bağlar; `/ask` gerçek modelle tek gerçek soruyla denendi (26 Aralık 2026; cevap 4857 madde 41 atfıyla döndü, `docs/handoff/day-17.md`).
+  - Not (28 Aralık 2026): yukarıdaki "tek gerçek soru" 26 Aralık'ın durumudur. `/ask` bugüne kadar gerçek modelle altı soruyla denendi: o soru ve 27 Aralık'taki beş dev sorusu (dördü atıflı cevap, q014 `no_source` reddi; `docs/eval/latency.md`).
 - HTTPS/TLS (kabul 12) ve supervisor (kabul 41) bu kararın dışındadır.
 
 ## Açık sorular
