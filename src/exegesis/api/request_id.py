@@ -7,6 +7,7 @@ from starlette.datastructures import Headers, MutableHeaders
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 from exegesis.api.logs import request_id_var
+from exegesis.masking import mask
 
 HEADER = "X-Request-ID"
 _ACCEPTED = re.compile(r"[A-Za-z0-9-]{1,64}")
@@ -24,8 +25,10 @@ class RequestIdMiddleware:
             return
 
         incoming = Headers(scope=scope).get(HEADER, "")
-        # A client's value goes into the logs, so only a short, plain one is kept.
-        request_id = incoming if _ACCEPTED.fullmatch(incoming) else str(uuid.uuid4())
+        # A client's value goes into the logs, so only a short, plain one that mask() leaves
+        # alone is kept.
+        keep = _ACCEPTED.fullmatch(incoming) and mask(incoming) == incoming
+        request_id = incoming if keep else str(uuid.uuid4())
 
         async def send_with_id(message: Message) -> None:
             if message["type"] == "http.response.start":

@@ -102,3 +102,13 @@ Bilinen sınırlar:
 1. Deploy platformu ve proxy: kapandı (27 Aralık 2026). Canlı deploy ve proxy yok, port yalnızca `127.0.0.1`'e açılır (`compose.yaml`); madde 6 olduğu gibi kalır. Deploy kararı alınırsa yeniden açılır.
 2. Hız sınırında tutulan adres sayısının sınırı: kapandı (27 Aralık 2026, Gün 18; madde 5). İstek gövdesi boyutu Gün 13'te kapandı (madde 5).
 3. İstek dışı yakalanmayan hatalar: `sys.excepthook` kancası API sürecinde de kurulur (madde 8). Supervisor Gün 17'de kapandı: `compose.yaml` `restart: unless-stopped` (kabul 41).
+
+## Ek: sır gibi görünen request-id (28 Aralık 2026, Gün 20)
+Madde 2'deki kural daraltıldı. Gelen `X-Request-ID` biçime uysa da `mask()` değeri değiştiriyorsa atılır ve yerine `uuid4` verilir (`api/request_id.py`). Önceden `05321234567` gibi bir telefon numarası veya `sk-` ile başlayan bir anahtar log satırlarına ve yanıt başlığına olduğu gibi yazılıyordu.
+
+- Alternatif: değeri maskeleyip kullanmak. Seçilmedi: `[MASKED]` birçok istekte aynı olur, istekleri ayırt etmez.
+- Testler: `tests/unit/test_api_request_id.py`.
+
+Bilinen sınırlar:
+- `mask()` yalnız tanıdığı biçimleri yakalar; tanımadığı değer hâlâ olduğu gibi geçer. Denenenler: başında 0 olmayan telefon (`5321234567`), `+` işaretsiz `90` ile başlayan telefon, `AKIA` veya `AIza` ile başlayan anahtar biçimleri, sekiz karakterden kısa `sk-` değeri, biçimi olmayan düz bir parola.
+- Zararsız bir kimlik de değişebilir: 11 haneli bir sayı (ör. `20261228142`) kimlik numarası sayılır. Rastgele üretilen 1.000.000 `uuid4`'ün 3.905'i (yaklaşık %0,4) içindeki rakam dizisi telefon veya kimlik numarasına benzediği için değiştirildi. İstemci yeni kimliği yanıt başlığında görür.

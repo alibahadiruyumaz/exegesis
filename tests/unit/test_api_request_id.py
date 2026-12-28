@@ -121,6 +121,31 @@ def test_log_lines_carry_the_generated_id_of_the_response(stream: io.StringIO) -
     assert records(stream)[0]["request_id"] == response.headers["X-Request-ID"]
 
 
+@pytest.mark.parametrize("value", ["05321234567", "sk-AUDITH5abcdefgh"], ids=["phone", "api key"])
+def test_replaces_a_request_id_that_looks_like_a_secret(stream: io.StringIO, value: str) -> None:
+    client = TestClient(logging_app())
+
+    response = client.get("/sync", headers={"X-Request-ID": value})
+
+    returned = response.headers["X-Request-ID"]
+    assert value not in returned
+    assert value not in stream.getvalue()
+    assert is_new_id(returned)
+    assert [record["request_id"] for record in records(stream)] == [returned]
+
+
+@pytest.mark.parametrize("value", ["3f2b8c1e-7a4d-4e9b-9c6f-1d2e3a4b5c6d", "req-123"])
+def test_keeps_an_ordinary_request_id_in_the_response_and_the_log(
+    stream: io.StringIO, value: str
+) -> None:
+    client = TestClient(logging_app())
+
+    response = client.get("/sync", headers={"X-Request-ID": value})
+
+    assert response.headers["X-Request-ID"] == value
+    assert [record["request_id"] for record in records(stream)] == [value]
+
+
 def test_log_lines_outside_a_request_have_no_request_id(stream: io.StringIO) -> None:
     async def run() -> None:
         # The request and the line after it share one context, so a leftover id would show.
