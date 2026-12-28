@@ -88,7 +88,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - Ham metin repoda tutulacaksa lisans/kullanım notu ile, aksi halde `data/raw/` `.gitignore`'dadır.
 
 ## 8. Eval planı
-- **Altın set:** 50 soru: 40 cevabı kaynakta olan, 10 kaynakta olmayan (ret beklenen). Sorular LLM ile taslaklanır, **her cevabı Ali resmî metne karşı doğrular** ve doğru madde(leri) işaretler. Set sürümlüdür (`eval/gold_set.jsonl`).
+- **Altın set:** 50 soru: 40 cevabı kaynakta olan, 10 kaynakta olmayan (ret beklenen). Baştaki plan soruların LLM ile taslaklanmasıydı. q001–q004'ün soru cümlelerini Ali yazdı (docs/handoff/day-06.md:22). Ali birden fazla partide soru yazdığını hatırlıyor (28 Aralık), ama kalan soruların ilk taslağını kimin yazdığı soru bazında kayıtlı değil. q001, q002, q004, q007 ve q009'da ChatGPT kontrolünden gelen öneriler taslak olarak uygulandı (docs/handoff/day-06.md:25). 50 sorunun 50'sini resmî metne karşı Ali doğruladı; cevaplanabilir 40 soruda cevabı ve doğru madde(leri)ni işaretledi (eval/gold_set.jsonl, verified_by). Set sürümlüdür (`eval/gold_set.jsonl`).
 - **Dev/test ayrımı:** 30 geliştirme, 20 test. Ayar yalnızca dev sette yapılır; test seti Gün 16'ya kadar kullanılmaz.
 - **Kilit:** Dondurulmuş altın setin SHA-256'sı (`2c9225594ea2a3171b089c14cb5970706f879436862a3e763abf98c3c219f0e3`) birim testle kilitlidir; satır sonları `.gitattributes` ile LF'ye sabitlenir, böylece `core.autocrlf` hash'i değiştirmez. Dosya değişirse `make check` kırmızı olur.
 - **Yapılandırmalar:** A: sabit boy parçalama + vektör (baseline), B: madde bazlı + vektör, C: madde bazlı + hibrit (FTS + vektör + RRF).
