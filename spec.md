@@ -114,9 +114,9 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 
 ## 11. Kabul kriterleri eşlemesi
 `docs/kabul-kriterleri.md` (58 madde) için bu projedeki durum:
-- **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 37 (X-Request-ID), 38 (JSON log), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-43 (mimari bağımlılık yönü, DIP), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
+- **Uygulanır:** 1-32 (Tablo 1, tamamı), 33 (SQL injection), 34 (XSS), 37 (X-Request-ID), 38 (JSON log), 41 (yakalanmayan hata: log + sıfır olmayan çıkış + Docker restart politikası), 42-44 (mimari bağımlılık yönü, DIP, 44: zengin domain modeli), 45-49 (Docker), 53 (prompt injection), 56 (retrieval metrikleri), 57 (LLM değerlendirici).
 - **Uygulanamaz:** 35 (hesap/rol yok), 36 (secret kasası) ve 40 (deploy onay kapısı): ikisinin kapsamı "Deploy edilen backend", canlı deploy yok; sırlar yerelde `.env` ile taşınır, CI hiçbir yere yayın yapmaz; deploy kararı alınırsa ikisi yeniden açılır (27 Aralık, Ali); 39 (yazma işlemi yok), 50-52 (JVM), 54-55 (agent yok), 58 (MCP yok).
-- **ADR ile karara bağlanacak:** 44 (zengin domain modeli).
+- **Kısmi (Önemli), ADR ile karara bağlandı (28 Aralık, Ali; ADR-0005):** 44 (zengin domain modeli). Kurucu denetimi yalnız `EmbeddedChunk` ve `EmbeddedArticleChunk`'ta; ret kuralı türetmesi ve soru uzunluğu sınırı `api/schemas.py`'de; `Answer` değişmezi kodda denetlenmiyor. Zengin model şimdilik uygulanmıyor; gerekçe ve yeniden değerlendirme koşulu ADR-0005'te.
 - **Kısmi kalan Önemli madde (27 Aralık, Ali):** 12 (HTTPS/TLS). Giden TLS doğrulandı (`docs/handoff/day-16.md`). Gelen trafik HTTP'dir ve yalnızca `127.0.0.1`'e açıktır (`compose.yaml`); canlı deploy olmadığı için gelen HTTPS yoktur. v1.0'da kabul edilen sınırdır; deploy kararı alınırsa gelen HTTPS zorunlu olur.
 - **Ertelenmişken Gün 17'de kapananlar (27 Aralık, `docs/handoff/day-17.md`):** 41: `sys.excepthook` kancası API sürecinde de kurulu (`api/main.py`), hata tek satır loglanır, süreç 1 ile çıkar, Docker yeniden başlatır (`compose.yaml` `restart: unless-stopped`; boş model klasörüyle denendi); thread hataları ve `main()` öncesi hatalar kapsanmaz. 49: CI `image` işi prod image'ını Trivy ile tarar; düzeltmesi olan CRITICAL veya HIGH/CRITICAL gizli anahtar CI'yı kırmızı yapar. İlk koşu (52093789992): CRITICAL 0, HIGH 53 (hepsi taban image'ın Debian paketlerinde, düzeltmesi yok).
 
@@ -151,7 +151,7 @@ Katmanlar: `ingestion`, `retrieval`, `generation`, `evaluation`, `infrastructure
 - ADR-0002: Hibrit arama (FTS + pgvector + RRF), embedding modeli
 - ADR-0003: LLM sağlayıcı arayüzü
 - ADR-0004: Değerlendirici model ayrımı
-- ADR-0005 (gerekirse): Zengin domain modeli kararı
+- ADR-0005: Zengin domain modeli kararı
 - ADR-0006: Katmanlar ve parça deposu arayüzü
 - ADR-0007: API katmanı
 - ADR-0008: Web arayüzü ve güvenlik başlıkları
