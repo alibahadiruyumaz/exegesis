@@ -20,7 +20,7 @@ Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri:
 ## 1. Nasıl okunur
 
 - **Kanıtın commit'i**, kanıtın üretildiği commit'tir. **"Eski kod"** yazan kanıt D'den önceki koda aittir; aradaki fark Sınır sütunundadır.
-- `is1/` ... `is5/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler bu belgenin bağlantısı eklendikten sonra).
+- `is1/` ... `is5/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler demo videosu eklendikten sonra).
 - D'nin CI koşusu 52306910829'dur; dört iş (`check`, `security`, `integration`, `image`) success (`is1/02-ci-isler.txt`).
 - "Geçti" yalnız yazılan kanıtın gösterdiği kadarını söyler; Sınır sütunu kanıtın göstermediğini yazar.
 
@@ -65,8 +65,8 @@ CI #128 (`84d6598`, koşu 52353032179) `check` işinde kırmızı oldu; 1352 tes
 | 23 | Önemli | Geçti | `uv.lock:1`, `tools/security/uv.lock:1`; `uv sync --locked`: `.github/workflows/ci.yml:31`, `:62`, `:104`, `Dockerfile:20`, `:24` (`is1/13-lockfile.txt`) | `22fceef` | Yok |
 | 24 | Önemli | Geçti | `src` içinde `print(` 0 (`is1/07-print.txt`); ruff T20, CI "Forbid print" success | `22fceef` | Yok |
 | 25 | İyi olur | Kısmi | Uymayan 6 ad düzeltildi (`docs/handoff/day-15.md:133`) | Eski kod: `76608c2` | Eksik olan: o günkü 712 adın yaklaşık 500'ü ve sonradan eklenen testlerin adları okunmadı |
-| 26 | İyi olur | Geçti | `LICENSE:1` (MIT) | `5f0cec5` | Kanun metinlerini kapsamaz (`README.md:262`) |
-| 27 | İyi olur | Geçti | `README.md:21` ve `spec.md` Mermaid blokları birebir aynı, 31 satır (`audit/05-diyagram.txt`) | `5f0cec5` | Karşılaştırma iki belge arasındadır; diyagramın kodla uyumu otomatik denetlenmez |
+| 26 | İyi olur | Geçti | `LICENSE:1` (MIT) | `5f0cec5` | Kanun metinlerini kapsamaz (`README.md:264`) |
+| 27 | İyi olur | Geçti | `README.md:23` ve `spec.md` Mermaid blokları birebir aynı, 31 satır (`audit/05-diyagram.txt`) | `5f0cec5` | Karşılaştırma iki belge arasındadır; diyagramın kodla uyumu otomatik denetlenmez |
 | 28 | İyi olur | Geçti | `docs/adr/` altında 8 ADR, 8'i `Durum: Accepted` (her dosyanın 3. satırı, ör. `docs/adr/0001-madde-bazli-parcalama.md:3`) | `5f0cec5` | Yok |
 | 29 | İyi olur | Geçti | `gh repo view`: açıklama dolu, 10 konu etiketi (`audit/06-about.txt`) | `5f0cec5` | Repo ayarıdır, commit'e bağlı değildir. Repo hâlâ private. **Public sonrası kontrol: bekliyor** |
 | 30 | İyi olur | Geçti | `CONTRIBUTING.md:1`, `CODE_OF_CONDUCT.md:2`; iletişim adresine deneme e-postası ulaştı (`docs/handoff/day-19.md:33`) | `5f0cec5` | `CONTRIBUTING.md` adımları temiz klonda baştan sona denenmedi |

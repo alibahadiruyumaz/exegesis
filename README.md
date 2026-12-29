@@ -14,7 +14,9 @@ Question answering over three Turkish laws. You ask in Turkish, and the answer c
 
 ## Demo
 
-The demo video is not linked here yet. There is no live deployment.
+A 96-second silent screen recording, trimmed, from 27 December 2026: pre-release version 0.1.0 answers two questions and refuses a third, with real calls to `claude-haiku-5-5`. There is no live deployment.
+
+https://github.com/user-attachments/assets/ae5aa182-4b4e-4665-82fb-d0fad5b0dfac
 
 ## How it works
 
