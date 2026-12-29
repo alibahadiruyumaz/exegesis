@@ -62,8 +62,9 @@ Maddeler 8 Aralık'ta `STATUS.md`'den (`06a54e5`) aynen taşındı.
 - Gün 17: `.gitattributes` gerekirse değerlendirilecek (`autocrlf=true`, indeks LF)
 - Gün 18: Ay 2 proje seçimi sohbeti (hafta dosyaları, Exegesis README'si ve kabul-kriterleri.md ile)
 - Kapandı (Gün 19): README yeniden yazıldı (`f47e13b`); kabul 10 durumu `docs/handoff/day-19.md`
-- Kullanım koşulu: FSEK md. 31 okundu (resmen yayımlanan kanunların çoğaltılması serbest); mevzuat.gov.tr telif bildirimi bulunamadı; `spec.md` açık soru 1 açık
-- `spec.md` açık soruları (bölüm 14) ve Gün 1 gözden geçirme bulguları (6 madde, `day-01.md`'de) hâlâ açık
+- Kullanım koşulu: FSEK md. 31 okundu (resmen yayımlanan kanunların çoğaltılması serbest); mevzuat.gov.tr telif bildirimi bulunamadı. `spec.md` bölüm 14: 1a ve 1b kapandı, 1c (sitenin kullanım koşulları) açık; v1.0 için yazılı istisna `spec.md:6` (28 Aralık, Ali)
+- `spec.md` açık soruları (bölüm 14): 1c dışında hepsi kapandı (`5f0cec5`)
+- Gün 1 gözden geçirme bulguları (6 madde, `docs/handoff/day-01.md:33`): 1, 2 ve 3 kapandı (FR-4'te `disclaimer` ve `unverified`; eşik 0,46, vektör skoru üzerinde), 4 Uygulanamaz (kabul 36, `spec.md:120`), 6 kapandı (ADR-0005). 5 açık: dev 24+6 / test 16+4 dağılımı `spec.md` bölüm 8'e işlenmedi, yalnız `docs/eval/gold-set.md:72` ve `ROADMAP.md:30`'da yazılı
 - `README.md` kanun adları: Türkçe başlıklar dosyalarla doğrulandı; resmî İngilizce ad doğrulanamadı, açıklamalar "unofficial"
 
 ## Bilinen sorunlar ve sınırlar

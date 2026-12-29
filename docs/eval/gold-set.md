@@ -87,4 +87,4 @@ Kurallar:
 
 İstisna: hatalı bir satır bulunursa Ali onaylar; değişikliğin gerekçesi bu bölüme yazılır, yeni hash hesaplanır ve eski hash ile birlikte kayda geçer. Bu durumda dev'de yapılmış eval raporları eski hash'e ait olarak kalır.
 
-Bu kurallar kodla denetlenmiyor; hash'i hiçbir test kilitlemiyor.
+Dosyanın hash'i Gün 11'den beri birim testle kilitli (`3216872`); diğer kurallar kodla denetlenmiyor.

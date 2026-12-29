@@ -22,6 +22,7 @@ Tarih: 28 Aralık 2026, 29 Aralık'ta güncellendi. Ölçüt: `docs/kabul-kriter
 - **Kanıtın commit'i**, kanıtın üretildiği commit'tir. **"Eski kod"** yazan kanıt D'den önceki koda aittir; aradaki fark Sınır sütunundadır.
 - `is1/` ... `is6/`, `is3b/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler 6502 notu eklendikten sonra).
 - D'nin CI koşusu 52306910829'dur; dört iş (`check`, `security`, `integration`, `image`) success (`is1/02-ci-isler.txt`).
+- **Denetlenen image:** `is1/` ve `is2/`'deki image ve sunucu kanıtları `a19714468847` image'ına aittir (`is1/32-container-image.txt`, `is2/README.txt`). Bu image makinede artık adıyla veya kimliğiyle bulunmuyor (29 Aralık, `docker image inspect`: "No such image"); asıl `exegesis-api-1` container'ı ise hâlâ ondan oluşturulmuş hâlde (`is6/temizlik.txt`). Public adresten kurulum, aynı kaynaktan üretilen `7fd880598c74` ile yapıldı (`is6/dogrulama.txt`): `src`, `Dockerfile`, `compose.yaml`, `uv.lock` ve `pyproject.toml` D ile `aa861a4` arasında aynıdır, image özeti farklıdır. Yeni image'da yalnız madde 8'in canlı log denetimi ve madde 10'un kurulum adımları yapıldı; `is1/` ve `is2/`'nin diğer denetimleri tekrarlanmadı.
 - "Geçti" yalnız yazılan kanıtın gösterdiği kadarını söyler; Sınır sütunu kanıtın göstermediğini yazar.
 
 ### D'den sonraki test düzeltmesi (28 Aralık)
@@ -168,6 +169,7 @@ a8724c03cafcc13aa6efa40dc21ffa510c7ef3e77a61cc8db5eb1c30a7bc5baf  is1/18-test-an
 704e0be13f56da5dabac4f4c25bed92cca19b67a44df22f0fa4a586e7fbc900e  is1/19-test-tls.txt
 e8819af598af7b3063a74840ca5fbaec9001a7b6380139463a967cad8d0a58d2  is1/20-test-hata.txt
 4e4de9ef71ae35ebf00f81ffc4118680e237aae7516feeca906e0d45afc154f3  is1/21-make-test-integration.txt
+ffa5e1bef6bddd94879beaafbe5c766d4dcfe9318277d1a7bd19a8fed80bdd20  is1/32-container-image.txt
 f1d6b2612e9c747c08a43c30a487510ad94cd841ed5475b1636e44ee3b11797a  is1/33-surum-metadata.txt
 4b65350bffbad0a889897d6b90d47bf86e145ffd389e42a2587aba7890d575cf  is1/34-openapi-surum.txt
 fe88569bb8bea426b56ffb5f65ace78f457ace3becef8a286297db085ce3a19d  is1/35-whoami.txt
@@ -177,6 +179,7 @@ c527008602ee6770270dd4383c08a21e3fb75b101ef59bafc9ba600b66d34e62  is1/38b-image-
 508b0b71f97150fbec68e807772b8e5f0564728d91ec31c2459dcf9c6a2f1f97  is1/38b-image-icerik-export.txt
 2c724a9a027785f4935f7d683aa927b51ae47fff896a8b348c18d8e844746fd9  is1/42-mutasyon-ozet.txt
 f8d931345b0b1afca348f0ae16e3f86711442dd9f04ca02d7a5b4b7a01713193  is1/46-sql-elle.md
+746e91aaf8f0ce5796b07d36871eec4eb38abff5d80a5d08780c9ef71b68a5df  is2/README.txt
 9052139a722e6a9fcd59550ad27da729798501c07a87a0e2e817619b666e0a2b  is2/beklenti.md
 6464b2372a8201206a9639ac561068c4b9778ac7e40ee61a1e5f476889afee52  is2/kosu-20261228T174011/denetim-2a.txt
 267da25b90f8e2796d5fe1c88bc12df5898d411dc217879bea84594518c9109d  is2/kosu-20261228T174011/denetim-2b.txt
@@ -199,6 +202,7 @@ d18213dfb03a79dc74622252749daafa0095cefb81d2e1a48b05f8d30e0562e5  is6/ci.txt
 e0ec54e86751869fbbe95abbf0c9ccd379f12c1a9b3e658a5619548a83c6773e  is6/kanit-notu.md
 1743b0ef7f7e109d14b2b0051670d4f89ecefaea15ed68704ca1d5803172381d  is6/klon.diff
 b080761530c0403572225a6caa331169c8079c8d971c7936b04edd61e03368c2  is6/log-denetim.txt
+972633b4ebe1393e78ec65bb1970e863a78ca8b61786d95c82bc8befbf397955  is6/temizlik.txt
 ```
 
 ## 5. v1.0 etiketinin ön koşulları
@@ -211,7 +215,7 @@ Durum public adresten kurulum denemesinden sonradır (`aa861a4`, 29 Aralık): 6 
 | 2 | `spec.md` bölüm 14'te açık soru yok; 1c için kaynak veya yazılı istisna var; Kısmi satırlar gerekçeli | Tuttu | Açık tek soru 1c (`spec.md:168`), istisna `spec.md:6`; bölüm 12'deki Kısmi satırların gerekçesi satırın içinde |
 | 3 | Bağımsız incelemede açık Kritik veya Yüksek bulgu yok | Tuttu | `is5/rapor.md` |
 | 4 | D ile HEAD arasında yalnız `.md` farkı var, değilse yazılı sapma var | Tuttu | Koşulun ilk hâli yalnız `.md` farkıydı ve `5f0cec5`'te tuttu (`audit/02-d-farki.txt`). `92afa55` bir test dosyasını değiştirdi; yazılı sapma bölüm 1'de (28 Aralık, Ali). Etiketlenecek commit'te yeniden bakılır: `.md` ve bu test dosyası dışında fark olmamalı |
-| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son koşu `aa861a4` (52475176478) yeşil, dört iş (`is6/ci.txt`); ağaç temizdi ve `origin/main` ile eşitti (`is6/bolum1.txt`). Bu güncellemenin commit'i henüz CI'da koşmadı; etiketlenecek commit'te yeniden bakılır |
+| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son koşu `aa861a4` (52475176478) yeşil, dört iş (`is6/ci.txt`); ağaç temizdi ve `origin/main` ile eşitti (`is6/bolum1.txt`). Son bakış etiketlemeden hemen önce yapılır. Sonucu bu belgeye yazılmaz, çünkü yazmak yeni bir commit ve yeni bir koşu demektir; etiketli commit'in CI koşusunda görülür |
 | 6 | Taramalar temiz, public'ten hemen önceki tekrar temiz; public sonrası rozet, clone ve video bağlantısı çalışıyor | Tuttu | İlk tarama (`is3/README.txt`) ve public'ten hemen önceki tekrar (`66b3c8f`, `is3b/README.txt`) temiz; girişsiz clone çalıştı (`is6/bolum1.txt`); rozet ve video 29 Aralık'ta girişsiz pencerede Ali tarafından kontrol edildi |
 | 7 | Sürüm 1.0.0 | Tuttu | `pyproject.toml:3`, `compose.yaml:43`; çalışan API 1.0.0 bildirir (`is1/33-surum-metadata.txt`, `is1/34-openapi-surum.txt`) |
 | 8 | Gün 20 anlat testi geçti, etiketi Ali oluşturuyor | Bekliyor | Anlat testi geçti (29 Aralık; 2 dakikalık anlatım ve 5 soru, düzeltmeler `day-20.md`'de); etiket bekliyor |
