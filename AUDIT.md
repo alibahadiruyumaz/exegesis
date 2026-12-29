@@ -1,6 +1,6 @@
 # Final denetim: 58 kabul maddesi (v1.0)
 
-Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri: `spec.md:117-124`.
+Tarih: 28 Aralık 2026, 29 Aralık'ta güncellendi. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri: `spec.md:117-124`.
 
 **Denetlenen commit (D): `22fceef`** (`22fceefc64018e7287bf26bfea906b6f0ef3e9c5`). D, sunucu ve image kanıtlarının commit'idir. Testler `92afa55`'te yeniden koşuldu. D ile `92afa55` arasında `.md` dosyaları ve tek bir test dosyası değişti: `git diff --name-only 22fceef..92afa55` 10 dosya listeler, `.md` olmayan tek dosya `tests/unit/test_api_rate_limit.py`'dir. `git diff 22fceef 92afa55 -- src Dockerfile compose.yaml uv.lock pyproject.toml` boştur; bu yüzden D'de alınan sunucu ve image kanıtları bugünkü kod için de geçerlidir. Plandan sapma ve nedeni: bölüm 1, "D'den sonraki test düzeltmesi".
 
@@ -20,7 +20,7 @@ Tarih: 28 Aralık 2026. Ölçüt: `docs/kabul-kriterleri.md`. Kapsam etiketleri:
 ## 1. Nasıl okunur
 
 - **Kanıtın commit'i**, kanıtın üretildiği commit'tir. **"Eski kod"** yazan kanıt D'den önceki koda aittir; aradaki fark Sınır sütunundadır.
-- `is1/` ... `is5/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler demo videosu eklendikten sonra).
+- `is1/` ... `is6/`, `is3b/`, `audit/` ve `ci128/` ile başlayan yollar ile `f1-check.txt` ve `f1-integration.txt` repo dışındadır (bölüm 4). Diğer yollar repodadır ve satır numaraları `5f0cec5`'ten alındı (README'ninkiler 6502 notu eklendikten sonra).
 - D'nin CI koşusu 52306910829'dur; dört iş (`check`, `security`, `integration`, `image`) success (`is1/02-ci-isler.txt`).
 - "Geçti" yalnız yazılan kanıtın gösterdiği kadarını söyler; Sınır sütunu kanıtın göstermediğini yazar.
 
@@ -40,16 +40,16 @@ CI #128 (`84d6598`, koşu 52353032179) `check` işinde kırmızı oldu; 1352 tes
 
 | No | Öncelik | Durum | Kanıt | Kanıtın commit'i | Sınır |
 | --- | --- | --- | --- | --- | --- |
-| 1 | Kritik | Geçti | gitleaks, bütün geçmiş: D'de 296 commit, "no leaks found" (`is1/03-gitleaks.txt`, CI `security`); HEAD'de 302 commit, aynı sonuç (`audit/01-gitleaks.txt`). PR #1'in commit'i ve 124 CI koşusunun logları da tarandı, gerçek sır 0 (`is3/README.txt`) | `22fceef`, `5f0cec5` | Adı veya bilinen biçimi olmayan bir sırrı araç yakalamaz. Tek uydurma test değeri iki yerde istisnalı (`.gitleaksignore:2`, `tests/unit/test_api_logs.py:80`). Aralık başında bir sohbete yapıştırılan veritabanı parolası değiştirildi, Git'e girmedi (`docs/audit/week-01.md:12`). Public'ten hemen önce tekrarlanacak |
+| 1 | Kritik | Geçti | gitleaks, bütün geçmiş: D'de 296 commit, "no leaks found" (`is1/03-gitleaks.txt`, CI `security`); HEAD'de 302 commit, aynı sonuç (`audit/01-gitleaks.txt`). PR #1'in commit'i ve 124 CI koşusunun logları da tarandı, gerçek sır 0 (`is3/README.txt`). Public'ten hemen önce `66b3c8f`'te tekrarlandı: 306 commit, bulgu 0; CI #125-#129 loglarında sır 0 (`is3b/README.txt`) | `22fceef`, `5f0cec5`, `66b3c8f` | Adı veya bilinen biçimi olmayan bir sırrı araç yakalamaz. Tek uydurma test değeri iki yerde istisnalı (`.gitleaksignore:2`, `tests/unit/test_api_logs.py:80`). Aralık başında bir sohbete yapıştırılan veritabanı parolası değiştirildi, Git'e girmedi (`docs/audit/week-01.md:12`). |
 | 2 | Kritik | Geçti | `.gitignore:2-4`, `.dockerignore:4-5`; `.env` izlenmiyor (`is1/04-env-ignore.txt`); image'daki 53.521 yolda `.env`, `data/raw`, `docs/context` yok (`is1/38b-image-icerik-export.txt`); CI "No private files in the image" (`.github/workflows/ci.yml:132`) | `22fceef` | `.env.example` bilerek izleniyor. İlk yerel image denetimi (`is1/38-image-icerik.txt`) izin hatasıyla çalışmadı, 38b onun yerine koşuldu |
 | 3 | Kritik | Geçti | İki kilit PyPI ve OSV ile tarandı: `uv.lock` 74 satırın 73'ü, araç kilidi 85 satırın 85'i sorunsuz; PyPI'de olmayan `torch 2.15.0+cpu`'nun 16 dosyasının hash'i PyTorch dizinininkiyle aynı (`docs/handoff/day-19.md:39-48`). Taramadan sonra `uv.lock`'ta yalnız projenin sürüm satırı değişti (`is1/05-uvlock-diff.txt`) | Eski kod: `f47e13b`; kilit farkı `22fceef` | Paketlerin dosya içeriği incelenmedi. Araç kilidinde üç paketin OSV kaydı var (bölüm 3) |
-| 4 | Kritik | Geçti | `make check`: 1352 birim testi geçti (`f1-check.txt`); `make test-integration`: 141 geçti (`f1-integration.txt`). D'de de aynı sayılar (`is1/06-make-check.txt`, `is1/21-make-test-integration.txt`), CI `check` ve `integration` success | `92afa55`; CI `22fceef` | `92afa55`'in CI koşusu henüz yok; CI #128 kararsız bir test yüzünden kırmızıydı (bölüm 1). Bilinen sınır: `tests/unit/test_api_time_limit.py:116` sabit 0,2 sn bekler, çok yavaş makinede düşebilir; düştüğü görülmedi, v1.1. Gerçek model testleri (12) D'de ve `92afa55`'te koşulmadı, CI'da da yok |
+| 4 | Kritik | Geçti | `make check`: 1352 birim testi geçti (`f1-check.txt`); `make test-integration`: 141 geçti (`f1-integration.txt`). D'de de aynı sayılar (`is1/06-make-check.txt`, `is1/21-make-test-integration.txt`), CI `check` ve `integration` success; düzeltmeden sonra da dört iş success: 52355689923 (`66b3c8f`) ve 52475176478 (`aa861a4`) (`is6/ci.txt`) | `92afa55`; CI `22fceef`, `66b3c8f`, `aa861a4` | CI #128 kararsız bir test yüzünden kırmızıydı (bölüm 1). Bilinen sınır: `tests/unit/test_api_time_limit.py:116` sabit 0,2 sn bekler, çok yavaş makinede düşebilir; düştüğü görülmedi, v1.1. Gerçek model testleri (12) D'de ve `92afa55`'te koşulmadı, CI'da da yok |
 | 5 | Kritik | Geçti | CI `check`: ruff, format, mypy (strict), import-linter success (`is1/02-ci-isler.txt`, `.github/workflows/ci.yml:32-41`) | `22fceef` | `main`'e doğrudan push var, CI push'tan sonra koşar; birleştirmeyi durduran zorunlu PR kapısı yok. mypy yalnız `src`'yi denetler (`pyproject.toml:73`) |
 | 6 | Kritik | Geçti | `spec.md:27` (FR-1 ... FR-10), `spec.md:39` | `5f0cec5` | Yok |
 | 7 | Kritik | Geçti | `AGENTS.md:1`, `CLAUDE.md:1` | `5f0cec5` | Yok |
-| 8 | Kritik | Geçti | Prod giriş noktası, kapalı ağda, sahte sırlarla: 150 denetim, kalan 0; başlık, çerez, sorgu, yol, gövde ve anahtar işaretleri logda ve yanıtta 0 (`is2/kosu-20261228T174011/denetim-2a.txt`, ölçüt `is2/beklenti.md`). Kod `src/exegesis/masking.py:1`; birim testleri `tests/unit/test_api_logs.py:1` | `22fceef` | Maske biçime dayanır. Beş bilinen açık logda göründü: G1 adsız değer (`/x/AUDIT-G1`), G2 `passwords_old=`, G3 `authorization_header=`, G4 `şifresi=`, G5 `password1Hash=` (`docs/adr/0007-api-katmani.md:40`). CLI logu maskelenmez. Bu koşuda 200 dönen bir `/ask` yoktu, yani başarılı cevabın canlı logu denetlenmedi |
+| 8 | Kritik | Geçti | Prod giriş noktası, kapalı ağda, sahte sırlarla: 150 denetim, kalan 0; başlık, çerez, sorgu, yol, gövde ve anahtar işaretleri logda ve yanıtta 0 (`is2/kosu-20261228T174011/denetim-2a.txt`, ölçüt `is2/beklenti.md`). Kod `src/exegesis/masking.py:1`; birim testleri `tests/unit/test_api_logs.py:1`. 200 dönen gerçek bir `/ask`'in canlı logunda soru, cevap ve alıntı parçaları, `sk-ant`, `authorization` ve `x-api-key` 0; `request_id` ve `POST /ask 200` logda var (`is6/log-denetim.txt`, `is6/api-log.txt`) | `22fceef`; canlı log `aa861a4` | Maske biçime dayanır. Beş bilinen açık logda göründü: G1 adsız değer (`/x/AUDIT-G1`), G2 `passwords_old=`, G3 `authorization_header=`, G4 `şifresi=`, G5 `password1Hash=` (`docs/adr/0007-api-katmani.md:40`). CLI logu maskelenmez. 200 dönen `/ask`'in canlı logu yalnız 1 soru ve 1 başarılı yanıtla denetlendi |
 | 9 | Kritik | Geçti | Gerçek sunucuda 500 gövdesi yalnız `error` ve `request_id` (`is2/kosu-20261228T174011/denetim-2b.txt`, 13 denetim, kalan 0); 404, 413, 422 ve 503 de aynı (`is2/kosu-20261228T174011/denetim-2a.txt`) | `22fceef` | 500, bilerek hata fırlatan ayrı bir sunucudan alındı. 429 ve 504 yalnız birim testlerinde. Yığındaki dosya yolları loga yazılır, istemciye gitmez |
-| 10 | Kritik | Geçti | `README.md:1`; temiz klonda kurulum: image, model indirme, ingest, `/health` ve `/ui/` 200 (`docs/handoff/day-19.md:28`) | Eski kod: `6bad86c` + README taslağı (içeriği `f47e13b` ile aynı) | O günden sonra sürüm, `request_id.py`, `app.py`, `models.py` ve README "Limitations" değişti. URL'den clone, indirilen `.doc`'lardan kurulum ve gerçek anahtarla soru birlikte denenmedi. **Public sonrası kontrol: bekliyor** |
+| 10 | Kritik | Geçti | `README.md:1`; public adresten kimlik bilgisi olmadan clone (`is6/bolum1.txt`), `.doc`'lardan dönüştürme, image, ingest (624 parça, `is6/ingest-2.txt`), `/health` ve `/ui/` 200 (`is6/dogrulama.txt`), README'deki örnek soruya gerçek modelle 200 ve 4857 md. 15 atfı (`is6/ask-yanit.json`). README 29 Aralık'ta girişsiz pencerede Ali tarafından kontrol edildi. Model indirme: `docs/handoff/day-19.md:28` | `aa861a4`; model indirme eski kod: `6bad86c` + README taslağı | Aynı makine ve Docker önbelleği. `.env` asıl projeden kopyalandı. Model indirme bu denemede atlandı (Gün 19'da denendi). 6502'nin hash'i README adımıyla elle güncellendi (`is6/ingest-1-hash-hatasi.txt`, `is6/klon.diff`); fark madde metinlerinde değil (`is6/chunk-karsilastirma.txt`). 4857 dosyası 28 Aralık tarihli, içeriği 3 Aralık dosyasıyla aynı (`is6/kanit-notu.md`) |
 | 11 | Kritik | Geçti | CI `security`: semgrep 151 kural, 55 dosya, 0 bulgu; pip-audit "No known vulnerabilities found" (`is3/loglar/acik/124-52306910829-d1/3_security.txt`); Trivy: madde 49 | `22fceef` | Yalnız CI kanıtı; semgrep Windows'ta yerelde çalışmıyor (`docs/audit/week-02.md:45`). semgrep `tests/`'i atlar; `p/python` kural kümesi sabit değil. pip-audit araç kilidini taramaz (bölüm 3) |
 | 12 | Önemli | Kısmi | Giden çağrılar HTTPS, sertifika ve ad denetimli, en az TLS 1.2 (`src/exegesis/infrastructure/anthropic_llm.py:42-44`) ve 1.3 (`src/exegesis/infrastructure/gemini_judge.py:41-43`); 10 test geçti (`is1/19-test-tls.txt`). Gerçek el sıkışma (Claude): `docs/handoff/day-16.md:22` | `22fceef`; el sıkışma eski kod: `8248e29` | Eksik olan: gelen trafik HTTP'dir, yalnız `127.0.0.1`'e açıktır (`compose.yaml:52`). Kabul edilen sınır, `spec.md:122`. Claude adaptörü ortamdaki proxy ayarına uyar (ADR-0003, 28 Aralık eki) |
 | 13 | Önemli | Geçti | Yeni oturumda, salt okunur bağımsız inceleme, öncelik `b70d971..654d014`: Kritik, Yüksek, Orta 0; Düşük 5 (`is5/rapor.md`). 1, 2, 4 (ADR eki) ve 5 `421e801` ile işlendi; 3 ve 4'ün docstring'i v1.1'e kaldı (`spec.md:175-179`). Önceki turlar: `docs/handoff/day-13.md:243` | `654d014` | **Tam okunmayanlar:** ADR-0002'nin ikinci yarısı, ADR-0006'nın bazı bölümleri, günlüklerin çoğu, `tests/integration/test_api_wiring.py`, `tests/unit/test_git_state.py`; `tests/unit/test_api_logs.py` ve `tests/unit/test_api_hostile_payloads.py` kısmen. İnceleyen hiçbir şey çalıştırmadı. `421e801`, `5f0cec5` ve bu belge incelemeden sonradır |
@@ -65,13 +65,13 @@ CI #128 (`84d6598`, koşu 52353032179) `check` işinde kırmızı oldu; 1352 tes
 | 23 | Önemli | Geçti | `uv.lock:1`, `tools/security/uv.lock:1`; `uv sync --locked`: `.github/workflows/ci.yml:31`, `:62`, `:104`, `Dockerfile:20`, `:24` (`is1/13-lockfile.txt`) | `22fceef` | Yok |
 | 24 | Önemli | Geçti | `src` içinde `print(` 0 (`is1/07-print.txt`); ruff T20, CI "Forbid print" success | `22fceef` | Yok |
 | 25 | İyi olur | Kısmi | Uymayan 6 ad düzeltildi (`docs/handoff/day-15.md:133`) | Eski kod: `76608c2` | Eksik olan: o günkü 712 adın yaklaşık 500'ü ve sonradan eklenen testlerin adları okunmadı |
-| 26 | İyi olur | Geçti | `LICENSE:1` (MIT) | `5f0cec5` | Kanun metinlerini kapsamaz (`README.md:264`) |
+| 26 | İyi olur | Geçti | `LICENSE:1` (MIT) | `5f0cec5` | Kanun metinlerini kapsamaz (`README.md:266`) |
 | 27 | İyi olur | Geçti | `README.md:23` ve `spec.md` Mermaid blokları birebir aynı, 31 satır (`audit/05-diyagram.txt`) | `5f0cec5` | Karşılaştırma iki belge arasındadır; diyagramın kodla uyumu otomatik denetlenmez |
 | 28 | İyi olur | Geçti | `docs/adr/` altında 8 ADR, 8'i `Durum: Accepted` (her dosyanın 3. satırı, ör. `docs/adr/0001-madde-bazli-parcalama.md:3`) | `5f0cec5` | Yok |
-| 29 | İyi olur | Geçti | `gh repo view`: açıklama dolu, 10 konu etiketi (`audit/06-about.txt`) | `5f0cec5` | Repo ayarıdır, commit'e bağlı değildir. Repo hâlâ private. **Public sonrası kontrol: bekliyor** |
+| 29 | İyi olur | Geçti | `gh repo view`: repo public, açıklama dolu, 10 konu etiketi (`is6/about.txt`; public öncesi `audit/06-about.txt`) | `5f0cec5`, `aa861a4` | Repo ayarıdır, commit'e bağlı değildir |
 | 30 | İyi olur | Geçti | `CONTRIBUTING.md:1`, `CODE_OF_CONDUCT.md:2`; iletişim adresine deneme e-postası ulaştı (`docs/handoff/day-19.md:33`) | `5f0cec5` | `CONTRIBUTING.md` adımları temiz klonda baştan sona denenmedi |
 | 31 | İyi olur | Geçti | 303 commit'in 303'ü Conventional Commits önekli (`audit/03-commit-onekleri.txt`) | `5f0cec5` | Denetim öneke bakar, mesajın anlamına bakmaz |
-| 32 | İyi olur | Geçti | `README.md:3`; `main`'in push edilmiş son commit'inde CI 52340165088 success, dört iş (`audit/07-ci-654d014.txt`); rozet girişli oturumda görüldü (`docs/handoff/day-19.md:35`) | `654d014`; rozet denemesi `f47e13b` | Rozet girişsiz görülmedi. **Public sonrası kontrol: bekliyor** |
+| 32 | İyi olur | Geçti | `README.md:3`; public öncesi `654d014`'te CI 52340165088 success, dört iş (`audit/07-ci-654d014.txt`); public sonrası 52475176478 success, dört iş (`is6/ci.txt`); rozet, README, diyagram, AUDIT.md ve video 29 Aralık'ta girişsiz pencerede Ali tarafından kontrol edildi | `654d014`, `aa861a4` | Girişsiz kontrol elle yapıldı, ekran görüntüsü kaydı yok |
 
 ### Tablo 2: koşullu maddeler
 
@@ -129,9 +129,9 @@ Kalan risk: bu paketler CI'ın `security` işinde ve geliştirici makinesinde ç
 
 ## 4. Repo dışı kanıtlar
 
-`is1/` ... `is5/`, `audit/`, `ci128/`, `f1-check.txt` ve `f1-integration.txt`, Ali'nin makinesindeki `C:\dev\inceleme\day20\` klasörünün altındadır. **Bu belgeyi okuyan kişi bu dosyalara erişemez.** Aşağıdaki özetler dosyaların sonradan değişmediğini Ali'nin gösterebilmesi içindir; içeriği okuyucuya kanıtlamaz. Okuyucunun kendisinin denetleyebileceği kanıtlar repodaki dosyalar, komutlar ve repo public olunca CI koşularıdır.
+`is1/` ... `is6/`, `is3b/`, `audit/`, `ci128/`, `f1-check.txt` ve `f1-integration.txt`, Ali'nin makinesindeki `C:\dev\inceleme\day20\` klasörünün altındadır. **Bu belgeyi okuyan kişi bu dosyalara erişemez.** Aşağıdaki özetler dosyaların sonradan değişmediğini Ali'nin gösterebilmesi içindir; içeriği okuyucuya kanıtlamaz. Okuyucunun kendisinin denetleyebileceği kanıtlar repodaki dosyalar, komutlar ve CI koşularıdır.
 
-- `is1/` yerel doğrulama, `is2/` çalışan sunucu ve XSS, `is3/` public öncesi taramalar (hepsi `22fceef`); `is4/` gerçek model koşusu (`599c56e`); `is5/` bağımsız inceleme (`654d014`); `audit/` bu belge yazılırken alınan çıktılar (`5f0cec5`); `ci128/` kırmızı CI #128'in `check` logu (`84d6598`) ve test düzeltmesinin yerel denemeleri; `f1-check.txt` ve `f1-integration.txt` düzeltmeden sonraki test koşuları (`92afa55` ile aynı içerik, commit'ten hemen önce).
+- `is1/` yerel doğrulama, `is2/` çalışan sunucu ve XSS, `is3/` public öncesi taramalar (hepsi `22fceef`); `is4/` gerçek model koşusu (`599c56e`); `is5/` bağımsız inceleme (`654d014`); `is3b/` public'ten hemen önceki son tarama (`66b3c8f`); `is6/` public adresten kurulum ve canlı log denetimi (`aa861a4`); `audit/` bu belge yazılırken alınan çıktılar (`5f0cec5`); `ci128/` kırmızı CI #128'in `check` logu (`84d6598`) ve test düzeltmesinin yerel denemeleri; `f1-check.txt` ve `f1-integration.txt` düzeltmeden sonraki test koşuları (`92afa55` ile aynı içerik, commit'ten hemen önce).
 - Listede yalnız bu belgenin kullandığı dosyalar vardır. `is4/` koşusunun ham dosyalarının özetleri `docs/eval/day-20-prompt-injection.md:31-35`'dadır.
 - Eski günlerin repo dışı çıktıları (paket taraması, Gün 17 container denemesi) burada yoktur; ilgili `docs/handoff/` notuna dayanır.
 
@@ -184,13 +184,26 @@ f8d931345b0b1afca348f0ae16e3f86711442dd9f04ca02d7a5b4b7a01713193  is1/46-sql-ell
 43b496fa4aa12642eff2015f8c4f057a0f67013409f7f09a31430ff999f71de9  is3/README.txt
 9ea34129e2280252e11a4268412358a902eac57354fd9c54d4c4711585d1ee3c  is3/loglar/acik/124-52306910829-d1/1_image.txt
 b14b720ba6a5439ac5bb25bf5e3b35b66bab8dfe416cbd2e8a09003e4aea7e9f  is3/loglar/acik/124-52306910829-d1/3_security.txt
+84c09ff637e3e853d514a5d78bb87087e3dc5534351ff9d0d74cbb24d71b4dc6  is3b/README.txt
 b07681d647a50167c408f68c3d9af019b09b967207383f5a37da6c04fa80e32e  is4/06-degerlendir.txt
 8d859980b1f5f5731062281f1ec4a4303f78d820935c5de342252315076d47e8  is5/rapor.md
+7f593c012edf9574ab6cda572c5fcd9782b77558956fee7805b1d80b7cf08efc  is6/about.txt
+1dbc7707e2f8b3faf22c4851aac1afd86821b4d542654d707e88b6232e8be1d0  is6/api-log.txt
+ba819ab7a7ca2c0ce55870dc364ef7e4c4036689e8ce5532f80d0dc5f22faa9d  is6/ask-yanit.json
+7637cf968c11d8e9454b1afaec6f0ddb22326e37ca4383c1e16554b2c3ff9080  is6/bolum1.txt
+fd2e6155a0c0de5d6c78f92b1af220c1df255a81bbc0ff07b0b935146d2b2a7c  is6/chunk-karsilastirma.txt
+d18213dfb03a79dc74622252749daafa0095cefb81d2e1a48b05f8d30e0562e5  is6/ci.txt
+566d657640b63ea719a0e294dbc01a0e84a9441d67aae3f8628d8e05b6e6476a  is6/dogrulama.txt
+5ee636a22ce4573f6282a35854a5f84a2a97218614134e7aef2587d96b10e418  is6/ingest-1-hash-hatasi.txt
+1b4a310301bf9acd8b2998fbe1faa80b0bee8dd64289ee2b72acc47316c0f973  is6/ingest-2.txt
+e0ec54e86751869fbbe95abbf0c9ccd379f12c1a9b3e658a5619548a83c6773e  is6/kanit-notu.md
+1743b0ef7f7e109d14b2b0051670d4f89ecefaea15ed68704ca1d5803172381d  is6/klon.diff
+b080761530c0403572225a6caa331169c8079c8d971c7936b04edd61e03368c2  is6/log-denetim.txt
 ```
 
 ## 5. v1.0 etiketinin ön koşulları
 
-Durum test düzeltmesinden sonradır (`92afa55`): 5 tuttu, 3 bekliyor. Etiket, sekizi de tutunca atılır.
+Durum public adresten kurulum denemesinden sonradır (`aa861a4`, 29 Aralık): 6 tuttu, 2 bekliyor. Etiket, sekizi de tutunca atılır.
 
 | No | Koşul | Durum | Dayanak |
 | --- | --- | --- | --- |
@@ -198,7 +211,7 @@ Durum test düzeltmesinden sonradır (`92afa55`): 5 tuttu, 3 bekliyor. Etiket, s
 | 2 | `spec.md` bölüm 14'te açık soru yok; 1c için kaynak veya yazılı istisna var; Kısmi satırlar gerekçeli | Tuttu | Açık tek soru 1c (`spec.md:168`), istisna `spec.md:6`; bölüm 12'deki Kısmi satırların gerekçesi satırın içinde |
 | 3 | Bağımsız incelemede açık Kritik veya Yüksek bulgu yok | Tuttu | `is5/rapor.md` |
 | 4 | D ile HEAD arasında yalnız `.md` farkı var, değilse yazılı sapma var | Tuttu | Koşulun ilk hâli yalnız `.md` farkıydı ve `5f0cec5`'te tuttu (`audit/02-d-farki.txt`). `92afa55` bir test dosyasını değiştirdi; yazılı sapma bölüm 1'de (28 Aralık, Ali). Etiketlenecek commit'te yeniden bakılır: `.md` ve bu test dosyası dışında fark olmamalı |
-| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son yeşil koşu `1776aa7` (52347337392). Son koşu `84d6598` (52353032179) kırmızı; düzeltme `92afa55` ve bu güncelleme push edilmedi, CI'da koşmadı |
-| 6 | Taramalar temiz, public'ten hemen önceki tekrar temiz; public sonrası rozet, clone ve video bağlantısı çalışıyor | Bekliyor | İlk tarama temiz (`is3/README.txt`); tekrar, public ve sonrası yapılmadı |
+| 5 | Etiketlenecek commit'te CI'ın dört işi yeşil, ağaç temiz, `origin/main` ile eşit | Bekliyor | Son koşu `aa861a4` (52475176478) yeşil, dört iş (`is6/ci.txt`); ağaç temizdi ve `origin/main` ile eşitti (`is6/bolum1.txt`). Bu güncellemenin commit'i henüz CI'da koşmadı; etiketlenecek commit'te yeniden bakılır |
+| 6 | Taramalar temiz, public'ten hemen önceki tekrar temiz; public sonrası rozet, clone ve video bağlantısı çalışıyor | Tuttu | İlk tarama (`is3/README.txt`) ve public'ten hemen önceki tekrar (`66b3c8f`, `is3b/README.txt`) temiz; girişsiz clone çalıştı (`is6/bolum1.txt`); rozet ve video 29 Aralık'ta girişsiz pencerede Ali tarafından kontrol edildi |
 | 7 | Sürüm 1.0.0 | Tuttu | `pyproject.toml:3`, `compose.yaml:43`; çalışan API 1.0.0 bildirir (`is1/33-surum-metadata.txt`, `is1/34-openapi-surum.txt`) |
-| 8 | Gün 20 anlat testi geçti, etiketi Ali oluşturuyor | Bekliyor | Yapılmadı |
+| 8 | Gün 20 anlat testi geçti, etiketi Ali oluşturuyor | Bekliyor | Anlat testi geçti (29 Aralık; 2 dakikalık anlatım ve 5 soru, düzeltmeler `day-20.md`'de); etiket bekliyor |

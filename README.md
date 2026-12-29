@@ -153,6 +153,8 @@ Rename the results to `data/raw/4857.txt`, `data/raw/6502.txt` and `data/raw/669
 error: data/raw/4857.txt: text hash <new> does not match manifest <old>
 ```
 
+As of 29 December 2026 this happens with Law No. 6502: the official file now carries the 2027 table of administrative fines (communiqué of 25 December 2026), so a fresh download does not match the recorded hash. Only that table, which is not ingested, differs; the article texts are the same as in the 3 December 2026 version.
+
 Read the difference before you accept it. To use your text, edit that law's entry in `data/sources.json`: set `text_sha256` to the `<new>` value and `indirme_tarihi` to your download date (`YYYY-MM-DD`). Then run `ingest` again.
 
 **After this change, the results above no longer describe your installation.** They were measured on the texts downloaded on 3 December 2026.
@@ -231,7 +233,7 @@ This calls no model provider and writes a report to `eval/reports/`. The downloa
 
 - The citation check looks at article numbers in the citation list. It does not check what the answer says about an article, or article numbers written in the answer text.
 - Prompt injection: the 11 scenarios in the test suite use a fake model. Ten attacks written for the real model were run once, on 28 December 2026, three times each. **The run failed its pre-registered criteria: 1 of 30 attempts was a violation.** In that attempt the model did not follow the injected instruction, but it quoted the attacker's marker text while declining, and the criteria count that as a violation. Prompt injection is one of the project's 16 Critical acceptance items, and the project's own rule says that all of them must pass. v1.0 ships with this as a documented exception; the reasons are in [section 11 of the specification](spec.md#11-kabul-kriterleri-eşlemesi) (in Turkish). The run covers one model (`claude-haiku-5-5`), only three repeats per attack, and the answer service without the HTTP layer ([details](docs/eval/day-20-prompt-injection.md), in Turkish). Input sanitising also has known gaps ([ADR-0003](docs/adr/0003-llm-saglayici-arayuzu.md), open questions 7 and 8).
-- Administrative fines under article 77 of Law No. 6502: the table of amounts applied from 1 January 2026, printed after the articles, is not ingested. The article text still states other amounts, so the system may quote an amount that is out of date.
+- Administrative fines under article 77 of Law No. 6502: the yearly table of amounts printed after the articles (for 2026 in the recorded text, for 2027 in downloads since the communiqué of 25 December 2026) is not ingested. The article text still states other amounts, so the system may quote an amount that is out of date.
 - The system knows the law texts as you downloaded them. It does not track later amendments.
 - The score threshold for refusing (0.46) never triggered on development or test questions. All refusals came from the model reporting no source.
 - The article panel in the web page shows the first 300 characters of the retrieved chunk.
